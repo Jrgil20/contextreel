@@ -298,9 +298,9 @@ Cobertura de las pruebas:
 Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 
 - `pnpm test`: **48/48** pruebas aprobadas.
-- `pnpm test:integration`: ver `docs/ARTICULO-DISCORD-VIDEO.md` / salida del comando.
+- `pnpm test:integration`: **1/1** aprobada (render real 1280×720 silencioso en 40,2 s).
 - Video de ejemplo (`--project-id demo-test3`): 20,98 s, 720×1280, 1,8 MB, H.264 + AAC, 4 pasadas de QA, 1 corrección automática (`READING_TIME_ADDED`), check final limpio.
-- Video académico (`--project-id articulo-discord-v1`): ver `docs/ARTICULO-DISCORD-VIDEO.md`.
+- Video académico (`--project-id articulo-discord-v2`): **365,09 s (6:05)**, 1280×720, H.264 + AAC, 22,54 MB, volumen medio −17,8 dB / pico −1,1 dB; 29 escenas, 928 palabras, 11 paneles de datos; **3 pasadas de QA aprobadas, 0 hallazgos, 0 cambios**; 5/5 checks de `ffprobe`. Detalle y evidencia en `docs/ARTICULO-DISCORD-VIDEO.md` y `entregables/`.
 
 ---
 
