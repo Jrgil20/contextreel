@@ -18,7 +18,19 @@
 | Repositorio | https://github.com/Jrgil20/contextreel |
 
 <!-- V2_RESULTS_START -->
-_(Resultados de la corrida final v2 pendientes de completar al terminar el render.)_
+### Corrida final v2 (QA limpio)
+
+- **Estado:** `completed` (16-dic-2026, 17:46:20 → 18:00:28 UTC; 14 min 9 s de tiempo de pared).
+- **Duración:** **365,09 s (6:05)** — dentro del rango exigido de 5–7 minutos; objetivo 360 s, límite de duración 432,8 s.
+- **Formato:** **1280×720 (16:9)**, 30 fps, **H.264 + AAC** (estéreo, 48 kHz), 22,54 MB (23 634 609 bytes), ≈ 518 kbps.
+- **Voz:** Kokoro local `ef_dora`, velocidad 0.95, 29 clips normalizados a −16 LUFS. Volumen final medido con `volumedetect`: **medio −17,8 dB, pico −1,1 dB**.
+- **Guion:** 29 escenas, 928 palabras, 11 paneles visuales (9 de métricas + 2 de barras), 120 fragmentos de subtítulo.
+- **Auto-revisión:** **3 pasadas** (guion → voz → composición), las tres `passed=true`, con **0 hallazgos y 0 cambios**. El `hyperframes check` final quedó limpio en todas las secciones: `lint`, `runtime`, `layout`, `motion`, `contrast`, `craft` y `audio` con 0 errores y 0 avisos.
+- **Verificación `ffprobe`:** 5/5 comprobaciones OK (tamaño, H.264, dimensiones 1280×720, duración 365,10 s frente a 365,09 s esperados, pista AAC).
+- **Tiempos por etapa:** síntesis Kokoro en lote 4 min 37 s; normalización de volumen 11 s; `hyperframes check` 29 s; render + verificación ≈ 8 min 51 s.
+- **Composición:** 29 sub-composiciones, 29 etiquetas `<audio>`, GSAP local (72 927 bytes), cero URLs externas en `index.html`.
+- **UI:** el proyecto v2 se abre en el estudio local con 29 escenas, 3 pasadas, QA «sin hallazgos» y reproductor 1280×720.
+- **Copia para entrega:** `G:\work\contextreel\entregables\Video_Explicativo_Discord_Cache_Tekhne.mp4` (junto con portada, guion, evidencia QA y artículo fuente).
 <!-- V2_RESULTS_END -->
 
 ### Corrida de respaldo (v1)
@@ -88,8 +100,8 @@ El comando crea un nuevo proyecto en `data/projects/<timestamp>-<hex>/` (o usa `
 - `pnpm test`: **48/48** pruebas aprobadas (brief, calidad y contraste WCAG, compositor local/LLM, guion largo, subtítulos, composición, configuración, servidor/SSE/Range, seguridad de secretos).
 - `pnpm test:integration`: render real corto silencioso 1280×720 aprobado en ≈ 40 s.
 - `pnpm doctor`: HyperFrames 0.10.46, FFmpeg/FFprobe 9.1, Chrome headless y Python/Kokoro disponibles; render en CPU sin GPU dedicada ni Docker.
-- **Video v2:** ver bloque de resultados al inicio de este documento (se completa con la salida real de `ffprobe` y `volumedetect`).
-- **UI:** comprobada con Playwright contra el servidor local: sin errores de consola, reproduce el MP4 (1280×720, duración 369 s en v1), muestra 29 escenas, 5 pasadas y el historial de auto-revisión; sin desbordamiento horizontal en móvil (430 px).
+- **Video v2:** ver bloque de resultados al inicio de este documento (salida real de `ffprobe` y `volumedetect`: 365,10 s, 1280×720, H.264 + AAC, 22,54 MB, volumen medio −17,8 dB / pico −1,1 dB; 5/5 checks).
+- **UI:** comprobada con Playwright contra el servidor local: sin errores de consola; el proyecto v2 se reproduce (1280×720, 365 s) y muestra 29 escenas, 3 pasadas, 0 correcciones y la insignia «QA sin hallazgos»; también se probó la vista móvil (430 px) sin desbordamiento horizontal.
 
 ## 6. Pendientes fuera del repositorio
 
