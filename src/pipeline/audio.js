@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runCommand } from "./proc.js";
-import { estimateSpeechSeconds, round2, scenePad, truncateWords } from "./quality.js";
+import { estimateSpeechSeconds, round2, scenePad } from "./quality.js";
 
 export function requireFfmpeg(runtime) {
   const { ffmpegPath, ffprobePath } = runtime.tools;
@@ -183,5 +183,3 @@ export async function verifyRenderedVideo(runtime, file, { format, resolution = 
     hasAudio: info.hasAudio,
   };
 }
-
-export { truncateWords };
