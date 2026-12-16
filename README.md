@@ -6,7 +6,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 46 pruebas unitarias/de servidor aprobadas · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 48 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -236,7 +236,7 @@ contextreel/
 ├── docs/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 46 pruebas unitarias/servidor + integración de render
+├── test/                      # 48 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -280,7 +280,7 @@ Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 46 pruebas unitarias y de servidor (sin render)
+pnpm test               # 48 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -297,7 +297,7 @@ Cobertura de las pruebas:
 
 Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 
-- `pnpm test`: **46/46** pruebas aprobadas.
+- `pnpm test`: **48/48** pruebas aprobadas.
 - `pnpm test:integration`: ver `docs/ARTICULO-DISCORD-VIDEO.md` / salida del comando.
 - Video de ejemplo (`--project-id demo-test3`): 20,98 s, 720×1280, 1,8 MB, H.264 + AAC, 4 pasadas de QA, 1 corrección automática (`READING_TIME_ADDED`), check final limpio.
 - Video académico (`--project-id articulo-discord-v1`): ver `docs/ARTICULO-DISCORD-VIDEO.md`.
@@ -312,6 +312,7 @@ Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 - La voz Kokoro local no sustituye una locución humana profesional: para un trabajo académico conviene revisar pronunciación, ritmo y cifras antes de entregar.
 - El render en CPU es aproximadamente 2× el tiempo real del video a 720p (un video de 6 min puede tardar 12–15 min); 1080p multiplica el coste.
 - El render usa `quality=looks` y 30 fps fijos; no hay edición multi-pista ni música de fondo todavía.
+- HyperFrames serializa renders concurrentes con un lock por usuario: la cola del servidor ya ordena los trabajos, pero no lances `pnpm test:integration` en paralelo con un render largo (el segundo esperará al primero).
 
 ---
 
