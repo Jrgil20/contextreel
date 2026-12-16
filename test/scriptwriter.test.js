@@ -182,6 +182,18 @@ test("splitCaptionChunks respeta palabras y caracteres, sin perder texto", () =>
   assert.ok(portraitChunks.length >= chunks.length, "portrait usa chunks más pequeños");
 });
 
+test("splitCaptionChunks equilibra fragmentos y evita una última línea diminuta", () => {
+  const closing =
+    "En resumen, mejorar el algoritmo de reemplazo y usar LRU con dieciséis megas ofrece la mejor relación práctica entre rendimiento y recursos. El artículo completo, con anexos de mediciones y cálculos, está disponible para su descarga.";
+  const chunks = splitCaptionChunks(closing, fmtLandscape);
+  assert.ok(chunks.length >= 4);
+  assert.equal(chunks.join(" "), closing);
+  assert.ok(chunks.every((chunk) => wordCount(chunk) <= fmtLandscape.captionChunkWords));
+  assert.ok(chunks.every((chunk) => chunk.length <= fmtLandscape.captionChunkChars));
+  const last = chunks[chunks.length - 1];
+  assert.ok(wordCount(last) >= 6, `la última línea debe tener palabras suficientes: "${last}"`);
+});
+
 test("writePlan usa el guion explícito sin llamar al LLM", async () => {
   const brief = normalizeBrief({ format: "landscape", duration: 60 });
   let called = false;
