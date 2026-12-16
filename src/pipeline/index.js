@@ -1,0 +1,520 @@
+import fs from "node:fs";
+import path from "node:path";
+import { detectCapabilities } from "../config.js";
+import { FORMATS, normalizeBrief } from "./brief.js";
+import { buildOfflinePlan, writePlan } from "./scriptwriter.js";
+import {
+  allowedDuration,
+  computePalette,
+  estimatePlanDuration,
+  evaluatePlan,
+  evaluateTiming,
+  normalizeCheckReport,
+  planVisualRepairs,
+  revisePlan,
+  round2,
+} from "./quality.js";
+import { synthesizePlan, requireEngine } from "./tts.js";
+import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
+import { writeComposition } from "./composition.js";
+import { runCheck, renderComposition } from "./hyperframes.js";
+import {
+  newProjectId,
+  projectPaths,
+  writeJsonFile,
+} from "./store.js";
+
+function cleanError(error) {
+  return String(error?.message || error || "Error desconocido");
+}
+
+function syncTimelineVisuals(timeline, plan) {
+  timeline.scenes.forEach((timelineScene, index) => {
+    const planScene = plan.scenes[index];
+    if (!planScene) return;
+    timelineScene.headline = planScene.headline;
+    timelineScene.body = planScene.body;
+    timelineScene.kicker = planScene.kicker;
+  });
+}
+
+function sceneSummary(timeline) {
+  return timeline.scenes.map((scene) => ({
+    id: scene.id,
+    number: scene.number,
+    role: scene.role,
+    kicker: scene.kicker,
+    headline: scene.headline,
+    body: scene.body,
+    voice: scene.voice,
+    caption: scene.caption,
+    start: scene.start,
+    end: scene.end,
+    duration: scene.duration,
+    audioDuration: scene.audioDuration,
+    hasAudio: scene.hasAudio,
+    ...(scene.visual ? { visual: scene.visual } : {}),
+  }));
+}
+
+/**
+ * Full lightweight pipeline: context -> script -> voice -> audio-first timeline -> HyperFrames
+ * composition -> automatic check/repair loop -> MP4 -> ffprobe verification.
+ */
+export async function createVideo(runtime, briefInput, options = {}) {
+  const {
+    onEvent = () => {},
+    fetchImpl = fetch,
+    projectId = newProjectId(),
+    script = null,
+    scriptSource = "script",
+    maxPlanPasses = 3,
+    maxVoicePasses = 2,
+    maxVisualPasses = 3,
+    overwrite = true,
+  } = options;
+  const createdAt = new Date().toISOString();
+  const startedAt = Date.now();
+  const brief = normalizeBrief(briefInput?.brief && typeof briefInput.brief === "object" ? briefInput.brief : briefInput);
+  const format = FORMATS[brief.format] || FORMATS.portrait;
+  const paths = projectPaths(runtime, projectId);
+  if (fs.existsSync(paths.dir)) {
+    if (overwrite) fs.rmSync(paths.dir, { recursive: true, force: true });
+    else throw new Error(`El proyecto ${projectId} ya existe.`);
+  }
+  fs.mkdirSync(paths.dir, { recursive: true });
+  fs.mkdirSync(paths.reportsDir, { recursive: true });
+  fs.mkdirSync(paths.outputDir, { recursive: true });
+  fs.mkdirSync(paths.compositionDir, { recursive: true });
+  writeJsonFile(paths.briefFile, brief);
+
+  const iterations = [];
+  const events = [];
+  let stage = "contexto";
+  let currentPlan = null;
+  let currentTimeline = null;
+  let currentPalette = null;
+
+  const emit = (type, payload = {}) => {
+    const event = { type, projectId, at: new Date().toISOString(), ...payload };
+    events.push(event);
+    try {
+      fs.appendFileSync(paths.eventsFile, JSON.stringify(event) + "\n", "utf8");
+    } catch {
+      // Event logging must never break video creation.
+    }
+    try {
+      onEvent(event);
+    } catch {
+      // UI listener errors are not fatal.
+    }
+    return event;
+  };
+  const progress = (nextStage, value, message, extra = {}) => {
+    stage = nextStage;
+    emit("progress", { stage: nextStage, progress: value, message, ...extra });
+  };
+  const recordIteration = (entry) => {
+    iterations.push(entry);
+    writeJsonFile(paths.iterationsFile, iterations);
+    emit("iteration", { iteration: entry });
+  };
+
+  let failedError = null;
+  try {
+    progress("contexto", 4, "Contexto recibido. Preparando guion, voz y composición…", {
+      format: format.id,
+      durationTarget: brief.duration,
+      resolution: brief.resolution,
+    });
+    requireEngine(runtime);
+    requireFfmpeg(runtime);
+    const caps = await detectCapabilities(runtime);
+    emit("info", {
+      message: `Motor: HyperFrames ${runtime.tools.hyperframesVersion || ""} + FFmpeg. Guion: ${runtime.llm.label}. Voz: ${caps.tts.selectionReason}`,
+    });
+
+    // ------------------------------------------------------------------
+    // 1. Script draft (LLM if configured, otherwise local context composer)
+    // ------------------------------------------------------------------
+    progress("guion", 10, `Redactando guion con contexto (${runtime.llm.label})…`);
+    let plan = await writePlan(brief, runtime, {
+      fetchImpl,
+      useLlm: options.useLlm !== false,
+      script,
+      scriptSource,
+      onEvent: (ev) => emit(ev.type || "info", { message: ev.message || String(ev) }),
+    });
+    const draftPlan = structuredClone(plan);
+    const initialPalette = computePalette(brief);
+    const paletteChanges = initialPalette.adjustments.map((adjustment) => ({
+      code: "PALETTE_ADJUSTED",
+      action: "accessible_palette",
+      target: "palette",
+      detail: adjustment.detail,
+    }));
+
+    // ------------------------------------------------------------------
+    // 2. Stage A: plan pass + deterministic auto-revision loop
+    // ------------------------------------------------------------------
+    for (let attempt = 0; attempt < maxPlanPasses; attempt += 1) {
+      progress(
+        "guion",
+        13 + attempt * 2,
+        attempt === 0
+          ? "Revisando longitudes, legibilidad y duración estimada del guion…"
+          : `Verificando correcciones de guion (pasada ${attempt + 1}/${maxPlanPasses})…`,
+      );
+      const evaluation = evaluatePlan(plan, brief, format);
+      const canRetry = attempt < maxPlanPasses - 1;
+      let nextPlan = plan;
+      let repairChanges = [];
+      let didRepair = false;
+      if (!evaluation.passed && canRetry) {
+        const revision = revisePlan(plan, brief, evaluation.issues, format);
+        if (revision.changed) {
+          nextPlan = revision.plan;
+          repairChanges = revision.changes;
+          didRepair = true;
+        }
+      }
+      const changes = [...(attempt === 0 ? paletteChanges : []), ...repairChanges];
+      const entry = {
+        n: iterations.length + 1,
+        stage: "guion",
+        stageLabel: "Guion y duración estimada",
+        passed: evaluation.passed,
+        accepted: evaluation.passed,
+        issues: evaluation.issues,
+        changes,
+        metrics: evaluation.metrics,
+        at: new Date().toISOString(),
+      };
+      recordIteration(entry);
+      if (evaluation.passed) break;
+      if (!didRepair) break;
+      plan = nextPlan;
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Stage B: audio-first voice synthesis + actual timing pass
+    // ------------------------------------------------------------------
+    let audioResult = null;
+    let timeline = null;
+    let timingEval = null;
+    for (let attempt = 0; attempt < maxVoicePasses; attempt += 1) {
+      progress(
+        "voz",
+        28,
+        attempt === 0
+          ? `Generando locución (${caps.tts.selected === "silent" ? "sin voz" : caps.tts.selected}) y midiendo su duración real…`
+          : `Regenerando locución tras ajustar el guion (pasada ${attempt + 1}/${maxVoicePasses})…`,
+      );
+      audioResult = await synthesizePlan(runtime, plan, brief, paths.compositionDir, {
+        onEvent: (ev) => {
+          if (ev.type === "info") emit("info", { message: ev.message });
+          else if (ev.type === "warning") emit("warning", { message: ev.message });
+        },
+        fetchImpl,
+        caps,
+      });
+      timeline = buildTimeline(plan, audioResult, brief, format);
+      timingEval = evaluateTiming(timeline, brief, format);
+      const canRetry = attempt < maxVoicePasses - 1;
+      let nextPlan = plan;
+      let repairChanges = [];
+      let didRepair = false;
+      if (!timingEval.passed && canRetry) {
+        const currentEstimate = estimatePlanDuration(plan, { language: brief.language });
+        const durationLimit = Math.min(
+          allowedDuration(brief.duration) - 0.5,
+          Math.max(6, currentEstimate - 0.6),
+        );
+        const revision = revisePlan(plan, brief, timingEval.issues, format, {
+          durationLimit,
+          forceDuration: true,
+        });
+        if (revision.changed) {
+          nextPlan = revision.plan;
+          repairChanges = revision.changes;
+          didRepair = true;
+        }
+      }
+      const entry = {
+        n: iterations.length + 1,
+        stage: "voz",
+        stageLabel: "Voz, duración real y subtítulos",
+        passed: timingEval.passed,
+        accepted: timingEval.passed,
+        issues: timingEval.issues,
+        changes: repairChanges,
+        metrics: {
+          ...timingEval.metrics,
+          provider: audioResult.provider,
+          providerLabel: audioResult.providerLabel,
+          voice: audioResult.voice,
+          voiceLabel: audioResult.voiceLabel,
+          hasAudio: audioResult.hasAudio,
+          audioWarnings: audioResult.warnings || [],
+        },
+        at: new Date().toISOString(),
+      };
+      recordIteration(entry);
+      if (timingEval.passed || !didRepair) break;
+      plan = nextPlan;
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Stage C: composition + HyperFrames check + visual auto-repair loop
+    // ------------------------------------------------------------------
+    let state = { density: 0, forceHighContrast: false, trimPass: 0 };
+    let visualEval = null;
+    let latestCheck = null;
+    let palette = initialPalette;
+    for (let attempt = 0; attempt < maxVisualPasses; attempt += 1) {
+      progress(
+        "composicion",
+        45 + attempt * 5,
+        attempt === 0
+          ? "Montando escenas HyperFrames sincronizadas con la voz…"
+          : `Aplicando correcciones y re-verificando la composición (pasada ${attempt + 1}/${maxVisualPasses})…`,
+      );
+      palette = computePalette(brief, { highContrast: state.forceHighContrast });
+      syncTimelineVisuals(timeline, plan);
+      writeComposition(runtime, paths.compositionDir, {
+        brief,
+        plan,
+        timeline,
+        palette,
+        format,
+        state,
+        projectId,
+      });
+      progress(
+        "composicion",
+        48 + attempt * 5,
+        `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft) · pasada ${attempt + 1}…`,
+      );
+      latestCheck = await runCheck(runtime, paths.compositionDir);
+      writeJsonFile(path.join(paths.reportsDir, `check-${attempt + 1}.json`), latestCheck.report);
+      visualEval = normalizeCheckReport(latestCheck.report);
+      const canRetry = attempt < maxVisualPasses - 1;
+      let repair = { state, plan, timeline, changes: [] };
+      if (visualEval.totalFindings > 0 && canRetry) {
+        repair = planVisualRepairs(visualEval, state, { plan, timeline, brief, format });
+      }
+      const entry = {
+        n: iterations.length + 1,
+        stage: "composicion",
+        stageLabel: "Composición y control de calidad",
+        passed: visualEval.totalFindings === 0,
+        accepted: visualEval.accepted,
+        issues: visualEval.findings,
+        changes: repair.changes,
+        metrics: {
+          errors: visualEval.errors,
+          warnings: visualEval.warnings,
+          infos: visualEval.infos,
+          totalFindings: visualEval.totalFindings,
+          sections: visualEval.sections,
+          checkMs: latestCheck.elapsedMs,
+          attempt: attempt + 1,
+        },
+        at: new Date().toISOString(),
+      };
+      recordIteration(entry);
+      if (entry.passed) break;
+      if (!repair.changes.length) break;
+      state = repair.state;
+      plan = repair.plan;
+      timeline = repair.timeline;
+    }
+    if (!visualEval?.accepted) {
+      const failure = visualEval
+        ? `${visualEval.errors} error(es) y ${visualEval.warnings} aviso(s) en HyperFrames check tras ${maxVisualPasses} pasada(s).`
+        : "HyperFrames check no se ejecutó.";
+      throw new Error(`Control de calidad de composición falló: ${failure}`);
+    }
+
+    // Persist the final script + timing that generated the rendered composition.
+    writeJsonFile(paths.scriptFile, {
+      ...plan,
+      timing: {
+        totalDuration: timeline.totalDuration,
+        hasAudio: timeline.hasAudio,
+        provider: timeline.provider,
+        voice: timeline.voice,
+        scenes: timeline.scenes.map((scene) => ({
+          id: scene.id,
+          start: scene.start,
+          duration: scene.duration,
+          audioDuration: scene.audioDuration,
+        })),
+      },
+    });
+
+    currentPlan = plan;
+    currentTimeline = timeline;
+    currentPalette = palette;
+
+    // ------------------------------------------------------------------
+    // 5. Render + verification
+    // ------------------------------------------------------------------
+    progress(
+      "render",
+      70,
+      `Renderizando MP4 ${brief.resolution === "1080p" ? "Full HD 1080p" : "ligero 720p"} con HyperFrames + FFmpeg (${timeline.totalDuration.toFixed(1)} s, ${timeline.scenes.length} escenas)…`,
+    );
+    const renderResult = await renderComposition(runtime, paths.compositionDir, paths.videoFile, {
+      format,
+      resolution: brief.resolution,
+      fps: timeline.fps,
+      quality: "looks",
+    });
+    emit("info", {
+      message: `Render completado en ${(renderResult.elapsedMs / 1000).toFixed(1)} s. Verificando archivo con ffprobe…`,
+    });
+    progress("verificacion", 90, "Verificando códecs, resolución, duración y audio del MP4…");
+    const verification = await verifyRenderedVideo(runtime, paths.videoFile, {
+      format,
+      resolution: brief.resolution,
+      expectedDuration: timeline.totalDuration,
+      hasAudio: timeline.hasAudio,
+    });
+    if (!verification.ok) {
+      throw new Error(`El MP4 renderizado no superó la verificación: ${verification.problems.join("; ")}`);
+    }
+    const posterAt = Math.min(1.1, Math.max(0.25, timeline.totalDuration * 0.25));
+    const posterOk = await extractPoster(runtime, paths.videoFile, paths.posterFile, posterAt);
+    emit("info", {
+      message: `MP4 verificado: ${verification.width}x${verification.height}, ${verification.duration.toFixed(2)} s, ${Math.round(verification.sizeBytes / 1024)} KB${posterOk ? ", portada extraída" : ""}.`,
+    });
+
+    const summarizeChanges = (list) => list.flatMap((entry) => entry.changes || []);
+    const allChanges = summarizeChanges(iterations);
+    const finalIterations = iterations.map((entry) => ({
+      ...entry,
+      // Only changes that were verified in a later pass kept their `changes`; last-pass entries carry none.
+      changes: entry.changes || [],
+    }));
+    const completedAt = new Date().toISOString();
+    const expectedDims = outputDimensions(format, brief.resolution);
+    const project = {
+      id: projectId,
+      status: "completed",
+      createdAt,
+      completedAt,
+      durationMs: Date.now() - startedAt,
+      appVersion: runtime.version,
+      brief,
+      format: {
+        id: format.id,
+        label: format.label,
+        baseWidth: format.width,
+        baseHeight: format.height,
+        resolution: brief.resolution,
+        width: expectedDims.width,
+        height: expectedDims.height,
+      },
+      writer: {
+        ...(plan.meta || {}),
+        llmConfigured: Boolean(runtime.llm.configured),
+        label: plan.meta?.writerLabel || runtime.llm.label,
+      },
+      style: {
+        id: palette.styleId,
+        label: palette.label,
+        palette: {
+          ground: palette.ground,
+          groundAlt: palette.groundAlt,
+          surface: palette.surface,
+          text: palette.text,
+          muted: palette.muted,
+          accent: palette.accent,
+          accentInk: palette.accentInk,
+          captionText: palette.captionText,
+        },
+      },
+      voice: {
+        provider: audioResult?.provider || timeline.provider,
+        providerLabel: audioResult?.providerLabel || "Sin locución",
+        voice: audioResult?.voice || timeline.voice,
+        voiceLabel: audioResult?.voiceLabel || "Sin locución",
+        speed: audioResult?.speed ?? null,
+        hasAudio: timeline.hasAudio,
+      },
+      timeline: {
+        totalDuration: timeline.totalDuration,
+        sceneCount: timeline.scenes.length,
+        fps: timeline.fps,
+        targetDuration: brief.duration,
+        allowedDuration: round2(allowedDuration(brief.duration)),
+      },
+      scenes: sceneSummary(timeline),
+      iterations: finalIterations,
+      summary: {
+        iterations: finalIterations.length,
+        changes: allChanges.length,
+        autoCorrected: allChanges.length > 0,
+        checkPassed: visualEval.accepted,
+        cleanCheck: visualEval.totalFindings === 0,
+        checkWarnings: visualEval.warnings,
+        checkErrors: visualEval.errors,
+        passes: finalIterations.map((entry) => ({
+          n: entry.n,
+          stage: entry.stage,
+          passed: entry.passed,
+          accepted: entry.accepted !== false,
+          changes: (entry.changes || []).length,
+        })),
+      },
+      video: verification,
+      outputs: {
+        video: "output/video.mp4",
+        poster: posterOk ? "output/poster.jpg" : null,
+        script: "script.json",
+        brief: "brief.json",
+        iterations: "iterations.json",
+        composition: "composition/index.html",
+        reports: finalIterations
+          .filter((entry) => entry.stage === "composicion")
+          .map((_, index) => `reports/check-${index + 1}.json`),
+        videoUrl: `/media/${projectId}/video.mp4`,
+        posterUrl: posterOk ? `/media/${projectId}/poster.jpg` : null,
+        downloadVideoUrl: `/api/projects/${projectId}/download/video`,
+        downloadScriptUrl: `/api/projects/${projectId}/download/script`,
+      },
+      estimatedDraftDuration: round2(estimatePlanDuration(draftPlan, { language: brief.language })),
+    };
+    writeJsonFile(paths.projectFile, project);
+    progress("listo", 100, "Video listo para previsualizar y descargar.", {
+      iterations: finalIterations.length,
+      changes: allChanges.length,
+    });
+    emit("done", { project });
+    return project;
+  } catch (error) {
+    failedError = error;
+    const failed = {
+      id: projectId,
+      status: "failed",
+      createdAt,
+      completedAt: new Date().toISOString(),
+      durationMs: Date.now() - startedAt,
+      stage,
+      error: cleanError(error),
+      brief,
+      iterations,
+      outputs: {},
+    };
+    try {
+      writeJsonFile(paths.projectFile, failed);
+    } catch {
+      // ignore persistence errors while reporting a failure
+    }
+    emit("error", { message: cleanError(error), stage });
+    throw error;
+  }
+}
+
+export { buildOfflinePlan };

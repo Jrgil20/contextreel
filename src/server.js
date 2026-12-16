@@ -1,0 +1,578 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { createRuntime, detectCapabilities } from "./config.js";
+import { DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, normalizeBrief, STYLES, TONES } from "./pipeline/brief.js";
+import { createVideo } from "./pipeline/index.js";
+import {
+  listStoredProjects,
+  newProjectId,
+  projectPaths,
+  readStoredProject,
+  SAFE_ID,
+  writeJsonFile,
+} from "./pipeline/store.js";
+
+const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "web");
+const MAX_BODY_BYTES = 1_000_000;
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8",
+  ".mp4": "video/mp4",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+};
+
+function safePublicCapabilities(caps) {
+  return {
+    engine: caps.engine,
+    llm: {
+      configured: caps.llm.configured,
+      label: caps.llm.label,
+      scriptwriterMode: caps.llm.scriptwriterMode,
+      model: caps.llm.model,
+    },
+    tts: {
+      preference: caps.tts.preference,
+      selected: caps.tts.selected,
+      selectionReason: caps.tts.selectionReason,
+      available: {
+        elevenlabs: { available: caps.tts.available.elevenlabs.available },
+        kokoro: { available: caps.tts.available.kokoro.available },
+        sapi: { available: caps.tts.available.sapi.available },
+        silent: { available: true },
+      },
+    },
+    node: caps.node,
+  };
+}
+
+function summaryOf(project, job) {
+  const base = job
+    ? {
+        id: job.id,
+        status: job.status,
+        createdAt: job.createdAt,
+        brief: job.brief,
+        timeline: job.project?.timeline || null,
+        summary: job.project?.summary || null,
+        error: job.error || null,
+        outputs: job.project?.outputs || {},
+      }
+    : project;
+  return {
+    id: base.id,
+    status: base.status,
+    createdAt: base.createdAt instanceof Date ? base.createdAt.toISOString() : base.createdAt,
+    title: base.brief?.title || "(sin título)",
+    duration: base.timeline?.totalDuration ?? null,
+    iterations: base.iterations?.length ?? job?.iterations?.length ?? 0,
+    changes: base.summary?.changes ?? null,
+    error: base.error || null,
+    posterUrl: base.outputs?.posterUrl || null,
+    stage: job?.stage || null,
+    progress: job?.progress ?? null,
+    message: job?.message || null,
+  };
+}
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Length": Buffer.byteLength(body),
+  });
+  res.end(body);
+}
+
+function sendText(res, status, text, contentType = "text/plain; charset=utf-8") {
+  res.writeHead(status, { "Content-Type": contentType, "Cache-Control": "no-store" });
+  res.end(text);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error("El cuerpo de la petición es demasiado grande."), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (!chunks.length) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        reject(Object.assign(new Error("JSON inválido en el cuerpo de la petición."), { statusCode: 400 }));
+      }
+    });
+    req.on("error", (error) => reject(error));
+  });
+}
+
+function serveFile(req, res, file, { contentType, downloadName = null, allowRange = false } = {}) {
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    sendJson(res, 404, { error: "Archivo no encontrado." });
+    return;
+  }
+  const stat = fs.statSync(file);
+  const mime = contentType || MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+  const headers = {
+    "Content-Type": mime,
+    "Accept-Ranges": allowRange ? "bytes" : "none",
+    "Cache-Control": allowRange ? "private, max-age=60" : "no-store",
+  };
+  if (downloadName) {
+    const ascii = downloadName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, "");
+    headers["Content-Disposition"] = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(downloadName)}`;
+  }
+  if (allowRange && req.headers.range) {
+    const match = String(req.headers.range).match(/^bytes=(\d*)-(\d*)$/);
+    if (match) {
+      let start = match[1] === "" ? null : Number(match[1]);
+      let end = match[2] === "" ? null : Number(match[2]);
+      if (start === null && end !== null) {
+        start = Math.max(0, stat.size - end);
+        end = stat.size - 1;
+      } else {
+        if (start === null) start = 0;
+        if (end === null) end = stat.size - 1;
+      }
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && end < stat.size) {
+        res.writeHead(206, {
+          ...headers,
+          "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+          "Content-Length": end - start + 1,
+        });
+        if (req.method === "HEAD") res.end();
+        else fs.createReadStream(file, { start, end }).pipe(res);
+        return;
+      }
+      res.writeHead(416, { "Content-Range": `bytes */${stat.size}` });
+      res.end();
+      return;
+    }
+  }
+  res.writeHead(200, { ...headers, "Content-Length": stat.size });
+  if (req.method === "HEAD") res.end();
+  else fs.createReadStream(file).pipe(res);
+}
+
+function openBrowser(url) {
+  try {
+    if (process.platform === "win32") {
+      spawn("cmd.exe", ["/c", "start", "", url], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    } else if (process.platform === "darwin") {
+      spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
+    } else {
+      spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+    }
+  } catch {
+    // opening the browser is a convenience only
+  }
+}
+
+export async function startServer(options = {}) {
+  const runtime = options.runtime || createRuntime({ dataDir: options.dataDir });
+  const host = options.host || runtime.env.CONTEXTREEL_HOST || "127.0.0.1";
+  const requestedPort =
+    options.port !== undefined
+      ? Number(options.port)
+      : Number(runtime.env.CONTEXTREEL_PORT || 4317);
+  const quiet = Boolean(options.quiet);
+
+  const capabilities = await detectCapabilities(runtime, { refresh: true });
+
+  // Jobs live in memory while the server runs; finished results live on disk.
+  const jobs = new Map();
+  const queue = [];
+  let activeId = null;
+
+  // Any project persisted as queued/running without a live job was interrupted by a restart.
+  for (const stored of listStoredProjects(runtime)) {
+    if (stored.status === "queued" || stored.status === "running") {
+      stored.status = "failed";
+      stored.error = "La generación se interrumpió al reiniciar el servidor. Vuelve a lanzar el video.";
+      stored.completedAt = new Date().toISOString();
+      try {
+        writeJsonFile(projectPaths(runtime, stored.id).projectFile, stored);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  function publicJob(job) {
+    return {
+      id: job.id,
+      status: job.status,
+      stage: job.stage,
+      progress: job.progress,
+      message: job.message,
+      createdAt: job.createdAt,
+      brief: job.brief,
+      events: job.events,
+      iterations: job.iterations,
+      project: job.project,
+      error: job.error,
+    };
+  }
+
+  function broadcast(job, event) {
+    const payload = `data: ${JSON.stringify(event)}\n\n`;
+    for (const listener of job.listeners) {
+      try {
+        listener.write(payload);
+      } catch {
+        // closed sockets are cleaned up on their close event
+      }
+    }
+  }
+
+  function handleJobEvent(job, event) {
+    if (job.events.length < 800) job.events.push(event);
+    if (event.type === "progress") {
+      job.stage = event.stage;
+      job.progress = event.progress;
+      job.message = event.message;
+    } else if (event.type === "iteration") {
+      if (job.iterations.length < 100) job.iterations.push(event.iteration);
+      job.stage = event.iteration.stage;
+    } else if (event.type === "done") {
+      job.status = "completed";
+      job.stage = "listo";
+      job.progress = 100;
+      job.message = "Video listo para previsualizar y descargar.";
+      job.project = event.project;
+    } else if (event.type === "error") {
+      job.status = "failed";
+      job.stage = "error";
+      job.error = event.message;
+      job.message = event.message;
+    }
+    broadcast(job, event);
+  }
+
+  async function runJob(job) {
+    try {
+      const project = await createVideo(runtime, job.brief, {
+        projectId: job.id,
+        script: job.script || undefined,
+        scriptSource: job.script ? "api" : undefined,
+        onEvent: (event) => handleJobEvent(job, event),
+      });
+      job.project = project;
+      if (job.status !== "completed") {
+        job.status = "completed";
+        job.stage = "listo";
+        job.progress = 100;
+      }
+      broadcast(job, { type: "state", job: publicJob(job) });
+    } catch (error) {
+      // createVideo normally emits an `error` event before throwing; cover failures before that point.
+      if (job.status !== "failed") {
+        job.status = "failed";
+        job.stage = "error";
+        job.error = String(error?.message || error);
+        job.message = job.error;
+        const errorEvent = { type: "error", message: job.error, at: new Date().toISOString(), projectId: job.id };
+        job.events.push(errorEvent);
+        broadcast(job, errorEvent);
+      }
+      broadcast(job, { type: "state", job: publicJob(job) });
+    }
+  }
+
+  function pump() {
+    if (activeId || !queue.length) return;
+    const id = queue.shift();
+    const job = jobs.get(id);
+    if (!job) {
+      pump();
+      return;
+    }
+    activeId = id;
+    job.status = "running";
+    job.stage = "contexto";
+    job.progress = 2;
+    job.message = "Iniciando generación…";
+    broadcast(job, { type: "state", job: publicJob(job) });
+    runJob(job).finally(() => {
+      activeId = null;
+      pump();
+    });
+  }
+
+  function createJob(briefInput, scriptInput = null) {
+    const brief = normalizeBrief(briefInput);
+    const id = newProjectId();
+    const createdAt = new Date().toISOString();
+    const paths = projectPaths(runtime, id);
+    fs.mkdirSync(paths.dir, { recursive: true });
+    // Persist an initial record so history survives a reload; createVideo replaces it at the end.
+    writeJsonFile(paths.projectFile, {
+      id,
+      status: "queued",
+      createdAt,
+      brief,
+      iterations: [],
+      outputs: {},
+    });
+    const job = {
+      id,
+      status: "queued",
+      stage: "cola",
+      progress: 1,
+      message: "En cola para generar…",
+      createdAt,
+      brief,
+      script: scriptInput,
+      events: [],
+      iterations: [],
+      listeners: new Set(),
+      project: null,
+      error: null,
+    };
+    jobs.set(id, job);
+    queue.push(id);
+    pump();
+    return job;
+  }
+
+  function findJob(id) {
+    return jobs.get(id) || null;
+  }
+
+  function listProjects() {
+    const stored = listStoredProjects(runtime);
+    const byId = new Map();
+    for (const project of stored) {
+      const job = findJob(project.id);
+      byId.set(project.id, summaryOf(job ? job.project || project : project, job));
+    }
+    // Include in-memory jobs even if their initial record was replaced mid-run.
+    for (const job of jobs.values()) {
+      if (!byId.has(job.id)) byId.set(job.id, summaryOf(job.project || { id: job.id, status: job.status, createdAt: job.createdAt, brief: job.brief, outputs: {} }, job));
+    }
+    return [...byId.values()].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+      const pathname = decodeURIComponent(url.pathname);
+      const method = req.method || "GET";
+
+      if (method === "GET" && pathname === "/api/status") {
+        sendJson(res, 200, {
+          app: "ContextReel",
+          version: runtime.version,
+          capabilities: safePublicCapabilities(capabilities),
+          demoBrief: DEMO_BRIEF,
+          options: {
+            formats: Object.values(FORMATS).map((f) => ({ id: f.id, label: f.label, width: f.width, height: f.height })),
+            tones: TONES,
+            styles: STYLES,
+            durations: DURATION_OPTIONS,
+            languages: LANGUAGES,
+            resolutions: ["720p", "1080p"],
+          },
+        });
+        return;
+      }
+
+      if (method === "GET" && pathname === "/api/projects") {
+        sendJson(res, 200, { projects: listProjects() });
+        return;
+      }
+
+      if (method === "POST" && pathname === "/api/projects") {
+        const body = await readJsonBody(req);
+        const briefInput = body && typeof body.brief === "object" && body.brief !== null ? body.brief : body;
+        if (!briefInput || typeof briefInput !== "object" || Array.isArray(briefInput)) {
+          sendJson(res, 400, { error: "Envía un objeto `brief` con el contexto del video." });
+          return;
+        }
+        const scriptInput =
+          body && body.script && typeof body.script === "object" ? body.script : null;
+        const job = createJob(briefInput, scriptInput);
+        sendJson(res, 202, { projectId: job.id, project: publicJob(job) });
+        return;
+      }
+
+      const projectMatch = pathname.match(/^\/api\/projects\/([^/]+)(?:\/(events|download\/video|download\/script))?$/);
+      if (projectMatch) {
+        const id = projectMatch[1];
+        const suffix = projectMatch[2] || "";
+        if (!SAFE_ID.test(id)) {
+          sendJson(res, 400, { error: "Identificador inválido." });
+          return;
+        }
+        if (suffix === "events" && method === "GET") {
+          const job = findJob(id);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+            "X-Accel-Buffering": "no",
+          });
+          res.write(": conectado\n\n");
+          if (job) {
+            res.write(`data: ${JSON.stringify({ type: "state", job: publicJob(job) })}\n\n`);
+            job.listeners.add(res);
+            const heartbeat = setInterval(() => {
+              try {
+                res.write(": ping\n\n");
+              } catch {
+                // ignore
+              }
+            }, 15000);
+            if (typeof heartbeat.unref === "function") heartbeat.unref();
+            req.on("close", () => {
+              clearInterval(heartbeat);
+              job.listeners.delete(res);
+            });
+          } else {
+            const stored = readStoredProject(runtime, id);
+            if (!stored) {
+              res.write(`data: ${JSON.stringify({ type: "error", message: "Proyecto no encontrado." })}\n\n`);
+            } else {
+              res.write(`data: ${JSON.stringify({ type: "state", job: { id: stored.id, status: stored.status, project: stored.status === "completed" ? stored : null, error: stored.error || null, events: [], iterations: stored.iterations || [] } })}\n\n`);
+            }
+            res.end();
+          }
+          return;
+        }
+        if (suffix === "download/video" && method === "GET") {
+          const paths = projectPaths(runtime, id);
+          serveFile(req, res, paths.videoFile, { contentType: "video/mp4", downloadName: `contextreel-${id}.mp4`, allowRange: true });
+          return;
+        }
+        if (suffix === "download/script" && method === "GET") {
+          const paths = projectPaths(runtime, id);
+          serveFile(req, res, paths.scriptFile, { contentType: "application/json; charset=utf-8", downloadName: `contextreel-${id}-guion.json` });
+          return;
+        }
+        if (!suffix && method === "GET") {
+          const job = findJob(id);
+          const stored = readStoredProject(runtime, id);
+          if (job) {
+            const projectOut =
+              job.project || (stored && (stored.status === "failed" || stored.status === "completed") ? stored : null);
+            sendJson(res, 200, { projectId: id, job: publicJob(job), project: projectOut });
+            return;
+          }
+          if (!stored) {
+            sendJson(res, 404, { error: "Proyecto no encontrado." });
+            return;
+          }
+          sendJson(res, 200, { projectId: id, job: null, project: stored });
+          return;
+        }
+      }
+
+      const mediaMatch = pathname.match(/^\/media\/([^/]+)\/(video\.mp4|poster\.jpg)$/);
+      if (mediaMatch && (method === "GET" || method === "HEAD")) {
+        const id = mediaMatch[1];
+        if (!SAFE_ID.test(id)) {
+          sendJson(res, 400, { error: "Identificador inválido." });
+          return;
+        }
+        const paths = projectPaths(runtime, id);
+        if (mediaMatch[2] === "video.mp4") {
+          serveFile(req, res, paths.videoFile, { contentType: "video/mp4", allowRange: true });
+        } else {
+          serveFile(req, res, paths.posterFile, { contentType: "image/jpeg" });
+        }
+        return;
+      }
+
+      if (method === "GET" || method === "HEAD") {
+        const staticMap = {
+          "/": "index.html",
+          "/index.html": "index.html",
+          "/app.js": "app.js",
+          "/styles.css": "styles.css",
+          "/favicon.svg": "favicon.svg",
+        };
+        const relative = staticMap[pathname];
+        if (relative) {
+          serveFile(req, res, path.join(WEB_DIR, relative));
+          return;
+        }
+      }
+
+      sendJson(res, 404, { error: "Ruta no encontrada." });
+    } catch (error) {
+      const status = error.statusCode || 500;
+      if (!res.headersSent) {
+        sendJson(res, status, { error: String(error.message || error) });
+      } else {
+        try {
+          res.end();
+        } catch {
+          // ignore
+        }
+      }
+    }
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(requestedPort, host, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+
+  const address = server.address();
+  const actualPort = typeof address === "object" && address ? address.port : requestedPort;
+  const displayHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+  const url = `http://${displayHost}:${actualPort}`;
+
+  if (!quiet) {
+    console.log(`ContextReel ${runtime.version} · estudio local en ${url}`);
+    console.log(`  Datos: ${runtime.dataDir}`);
+    console.log(`  Guion: ${capabilities.llm.label}`);
+    console.log(`  Voz:   ${capabilities.tts.selected} (${capabilities.tts.selectionReason})`);
+    console.log("  Pulsa Ctrl+C para detener el servidor.");
+  }
+  if (options.open) openBrowser(url);
+
+  return {
+    server,
+    url,
+    port: actualPort,
+    host,
+    runtime,
+    async close() {
+      for (const job of jobs.values()) {
+        for (const listener of job.listeners) {
+          try {
+            listener.end();
+          } catch {
+            // ignore
+          }
+        }
+        job.listeners.clear();
+      }
+      await new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}

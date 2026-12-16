@@ -1,0 +1,274 @@
+{
+  "title": "Discord bajo la lupa: rendimiento y caché",
+  "label": "Guion explicativo del artículo (ContextReel + DeepSeek)",
+  "longform": true,
+  "source": "Artículo: Castellano, Chirinos, Gil, Guilarte y Hurtado (UCAB, 2026). Evaluación del rendimiento técnico de Discord y optimización estadística de su subsistema de caché.",
+  "scenes": [
+    {
+      "kicker": "Evaluación de Sistemas · UCAB",
+      "headline": "Discord bajo la lupa",
+      "body": "Rendimiento técnico y optimización estadística de la caché cliente · Castellano, Chirinos, Gil, Guilarte y Hurtado.",
+      "voice": "¿Qué pasa cuando cien colaboradores usan Discord a la vez? Evaluamos su rendimiento y optimizamos la caché con estadística y análisis operacional."
+    },
+    {
+      "kicker": "Ruta del video",
+      "headline": "Del problema a la recomendación en seis minutos",
+      "body": "Problema, método experimental, resultados estadísticos, análisis operacional, límites y uso de inteligencia artificial.",
+      "voice": "Veremos el problema, el diseño experimental, los resultados y la recomendación práctica para la comunidad."
+    },
+    {
+      "kicker": "Contexto y problema",
+      "headline": "Cien colaboradores coordinados por Discord",
+      "body": "En eventos de alta demanda aparecen fallas de audio, retrasos en mensajes y archivos, demoras en webhooks y mayor consumo de RAM y CPU.",
+      "voice": "En la UCAB, cien colaboradores de Ingeniería Informática usan Discord para conferencias, talleres y bots. En alta demanda aparecen fallas de audio, retrasos y mayor consumo de RAM y CPU."
+    },
+    {
+      "kicker": "Pregunta, objetivo e hipótesis",
+      "headline": "¿Concurrencia, red o caché local?",
+      "body": "Objetivo: evaluar el rendimiento y medir el efecto de la caché cliente. Hipótesis: la política de reemplazo pesa más que ampliar la memoria.",
+      "voice": "¿El cuello de botella está en la concurrencia, la red o la caché? Nuestra hipótesis: la política de reemplazo influye más que ampliar la memoria."
+    },
+    {
+      "kicker": "Arquitectura y servicios",
+      "headline": "Cómo funciona Discord y qué servicios evaluamos",
+      "body": "WebSocket Gateway (mensajes), voz UDP/Opus y adjuntos en la nube. Evaluamos voz, texto, archivos y webhooks; excluimos video y roles admin.",
+      "voice": "Discord usa WebSocket Gateway para mensajes y señalización, UDP con Opus para voz y la nube para adjuntos. Evaluamos voz, mensajería, archivos y webhooks; excluimos video y administración de roles."
+    },
+    {
+      "kicker": "Marco de evaluación",
+      "headline": "Marco factorial multi-servicio",
+      "body": "Usuarios 15/50/100 · red LAN o remota (150 ms, 2 % pérdida) · archivos 1/20 MB. Entorno: Core i7, 16 GB, Windows 11, Brasil, QoS < 100 ms.",
+      "voice": "Formulamos un marco factorial con quince, cincuenta y cien usuarios; red LAN o remota con ciento cincuenta milisegundos y dos por ciento de pérdida; y archivos de uno y veinte megas."
+    },
+    {
+      "kicker": "Fase empírica · Caché",
+      "headline": "Factorial 3 × 3 con 50 réplicas por celda",
+      "body": "Factor A: caché de 4, 8 y 16 MB. Factor B: FIFO, LRU y Óptimo. Se excluyó la medición 51 duplicada de 4 MB sin cambiar las conclusiones.",
+      "voice": "La fase empírica se concentró en la caché local: factorial tres por tres con cachés de cuatro, ocho y dieciséis megas, y algoritmos FIFO, LRU y Óptimo. Excluimos una medición duplicada.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "3 × 3", "label": "factorial completo: 9 tratamientos" },
+          { "value": "50", "label": "réplicas independientes por cada celda" },
+          { "value": "N = 450", "label": "observaciones válidas y balanceadas" }
+        ]
+      }
+    },
+    {
+      "kicker": "Vocabulario técnico",
+      "headline": "FIFO, LRU y Óptimo: cómo se desaloja la caché",
+      "body": "FIFO desaloja lo más antiguo; LRU, lo menos usado; Óptimo (Belady), lo que se usará más tarde. Exige conocer el futuro: cota teórica.",
+      "voice": "FIFO desaloja lo más antiguo; LRU, lo menos usado; y Óptimo, o Belady, lo que se usará más tarde. Como necesita conocer el futuro, Óptimo es solo una cota teórica."
+    },
+    {
+      "kicker": "Variables y pruebas estadísticas",
+      "headline": "ANOVA, Tukey HSD, Levene y η² con α = 0,05",
+      "body": "Medimos latencia, jitter, pérdida de voz, sincronización, transferencia, webhooks, CPU, RAM y tiempo de caché. ANOVA, Tukey, Levene y η².",
+      "voice": "Medimos latencia, jitter y pérdida de voz, sincronización de texto, transferencia, webhooks, CPU, RAM y tiempo de caché. Aplicamos ANOVA de uno y dos factores, Tukey, Levene y tamaño del efecto."
+    },
+    {
+      "kicker": "Análisis operacional",
+      "headline": "De los tiempos medios a la capacidad del sistema",
+      "body": "X_sat = 1 / S · U = X · S, evaluada a X = 10 ops/s · λ_max = X_sat / N para N = 15, 50 y 100 usuarios.",
+      "voice": "Aplicamos análisis operacional: productividad de saturación igual a uno sobre S; utilización igual a X por S, con diez operaciones por segundo; y tasa por usuario igual a X de saturación entre N."
+    },
+    {
+      "kicker": "Resultados · Tabla 1",
+      "headline": "El tiempo cae de 89,47 a 30,06 ms",
+      "body": "Medias por configuración (n = 50 por celda). La reducción total entre 4 MB FIFO y 16 MB Óptimo es de 66,4 %.",
+      "voice": "Los tiempos caen de forma monótona: de ochenta y nueve coma cuarenta y siete milisegundos con cuatro megas y FIFO, a treinta coma cero seis con dieciséis megas y Óptimo: una reducción del sesenta y seis coma cuatro por ciento.",
+      "visual": {
+        "type": "bars",
+        "items": [
+          { "label": "4 MB FIFO", "value": 89.47, "display": "89,47 ms" },
+          { "label": "8 MB FIFO", "value": 79.56, "display": "79,56 ms" },
+          { "label": "8 MB LRU", "value": 59.98, "display": "59,98 ms" },
+          { "label": "16 MB LRU", "value": 49.02, "display": "49,02 ms" },
+          { "label": "16 MB Óptimo", "value": 30.06, "display": "30,06 ms" }
+        ]
+      }
+    },
+    {
+      "kicker": "Resultados · Medias",
+      "headline": "Cada algoritmo y cada tamaño mueven la aguja",
+      "body": "Medias por algoritmo (n = 150): FIFO 79,50 ms · LRU 59,51 ms · Óptimo 39,69 ms. Por caché: 4 MB 69,49 ms · 8 MB 59,70 ms · 16 MB 49,52 ms.",
+      "voice": "Por algoritmo, las medias son setenta y nueve coma cinco, cincuenta y nueve coma cinco y treinta y nueve coma siete milisegundos. Duplicar la caché reduce el tiempo medio unos diez milisegundos.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "79,50 ms", "label": "FIFO · media de 150 observaciones" },
+          { "value": "59,51 ms", "label": "LRU · media de 150 observaciones" },
+          { "value": "39,69 ms", "label": "Óptimo · media de 150 observaciones" }
+        ]
+      }
+    },
+    {
+      "kicker": "ANOVA de un factor",
+      "headline": "F(2, 447) = 883,49 · p ≈ 4,98 × 10⁻¹⁵⁶",
+      "body": "Se rechaza la igualdad de medias entre algoritmos (F crítico = 3,016; α = 0,05; 150 datos por grupo).",
+      "voice": "El ANOVA de un factor por algoritmo obtuvo F de ochocientos ochenta y tres coma cuarenta y nueve y un valor p prácticamente nulo. Rechazamos la igualdad de medias entre los tres algoritmos."
+    },
+    {
+      "kicker": "Post-hoc · Tukey HSD",
+      "headline": "Los tres algoritmos difieren entre sí",
+      "body": "HSD = 2,23 ms. Todos los contrastes tienen p < 0,001; las diferencias entre algoritmos vecinos rondan 20 ms.",
+      "voice": "Tukey, con un HSD de dos coma veintitrés milisegundos, confirmó diferencias en los tres pares: cerca de veinte milisegundos entre algoritmos vecinos y casi cuarenta entre FIFO y Óptimo.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "19,99 ms", "label": "FIFO − LRU · IC 95 % [17,76; 22,22]" },
+          { "value": "39,81 ms", "label": "FIFO − Óptimo · IC 95 % [37,58; 42,04]" },
+          { "value": "19,82 ms", "label": "LRU − Óptimo · IC 95 % [17,59; 22,05]" }
+        ]
+      }
+    },
+    {
+      "kicker": "ANOVA bifactorial",
+      "headline": "El algoritmo explica el 79,81 % de la varianza",
+      "body": "Algoritmo (B): F = 236 312,30; p < 0,0001. Caché (A): F = 59 501,24; p < 0,0001. Interacción (A × B): F = 29,58; p = 8,25 × 10⁻²².",
+      "voice": "El ANOVA bifactorial separa ambos efectos: el algoritmo explica el setenta y nueve coma ochenta y uno por ciento de la varianza; la caché, el veinte coma diez por ciento.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "79,81 %", "label": "Algoritmo (B) · F = 236 312,30; p < 0,0001" },
+          { "value": "20,10 %", "label": "Caché (A) · F = 59 501,24; p < 0,0001" },
+          { "value": "0,02 %", "label": "Interacción (A × B) · F = 29,58; p < 0,0001" }
+        ]
+      }
+    },
+    {
+      "kicker": "Interacción A × B",
+      "headline": "Significativa en lo estadístico, despreciable en lo práctico",
+      "body": "Solo 0,02 % de la varianza. Los efectos por celda no superan 0,44 ms y las rectas de la Figura 1 son casi paralelas: efectos casi aditivos.",
+      "voice": "La interacción es significativa, con F de veintinueve coma cincuenta y ocho, pero explica solo cero coma cero dos por ciento de la varianza. Los efectos por celda no superan cero coma cuarenta y cuatro milisegundos."
+    },
+    {
+      "kicker": "Relevancia práctica y Levene",
+      "headline": "Valores p diminutos no siempre implican efectos grandes",
+      "body": "Error mínimo (CM = 2,51 × 10⁻⁷) y n = 50. Levene: W = 29,81; p < 0,0001, con mayor dispersión en 16 MB (DE 0,59–0,90 ms).",
+      "voice": "El valor p de la interacción es diminuto porque el error experimental es muy pequeño y la muestra es grande. Levene detectó heterocedasticidad, pero el diseño balanceado mantiene robusta la inferencia.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "W = 29,81", "label": "Levene · p < 0,0001 (heterocedasticidad)" },
+          { "value": "0,59–0,90 ms", "label": "desviación estándar observada en 16 MB" },
+          { "value": "0,24–0,58 ms", "label": "desviación estándar en 4 MB y 8 MB" }
+        ]
+      }
+    },
+    {
+      "kicker": "Análisis operacional · X_sat",
+      "headline": "Productividad de saturación: de 11,18 a 33,27 ops/s",
+      "body": "X_sat = 1 / S. 4 MB FIFO: 11,18 ops/s · 16 MB LRU: 20,40 ops/s · 16 MB Óptimo: 33,27 ops/s (cota teórica).",
+      "voice": "La productividad de saturación pasa de once coma dieciocho operaciones por segundo con cuatro megas y FIFO, a veinte coma cuarenta con dieciséis megas y LRU, y treinta y tres coma veintisiete con Óptimo.",
+      "visual": {
+        "type": "bars",
+        "items": [
+          { "label": "4 MB FIFO", "value": 11.18, "display": "11,18 ops/s" },
+          { "label": "8 MB FIFO", "value": 12.57, "display": "12,57 ops/s" },
+          { "label": "8 MB LRU", "value": 16.67, "display": "16,67 ops/s" },
+          { "label": "16 MB LRU", "value": 20.4, "display": "20,40 ops/s" },
+          { "label": "16 MB Óptimo", "value": 33.27, "display": "33,27 ops/s" }
+        ]
+      }
+    },
+    {
+      "kicker": "Planificación de capacidades",
+      "headline": "LRU 16 MB baja la utilización del 89,5 % al 49,0 %",
+      "body": "Carga de referencia X = 10 ops/s. 4 MB FIFO: U = 89,5 % (crítico). 16 MB LRU: U = 49,0 % (óptimo); λ(100) = 0,204 ops/s por usuario.",
+      "voice": "Con diez operaciones por segundo, cuatro megas con FIFO operan al ochenta y nueve coma cinco por ciento de utilización. Dieciséis megas con LRU bajan al cuarenta y nueve por ciento, con tasa de cero coma dos cero cuatro por usuario.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "89,5 %", "label": "utilización con 4 MB FIFO a 10 ops/s · crítico" },
+          { "value": "49,0 %", "label": "utilización con 16 MB LRU a 10 ops/s · óptimo" },
+          { "value": "0,204", "label": "λ(100) con 16 MB LRU · ops/s por usuario" }
+        ]
+      }
+    },
+    {
+      "kicker": "Contraste de hipótesis",
+      "headline": "El efecto del algoritmo cuadruplica al de la caché",
+      "body": "79,81 % frente a 20,10 % de la varianza total. La hipótesis se confirma: la política de reemplazo domina y los efectos son casi aditivos.",
+      "voice": "Los resultados confirman la hipótesis: la política de reemplazo tiene un efecto casi cuatro veces mayor que el tamaño de la caché, y ambos factores actúan de forma aditiva."
+    },
+    {
+      "kicker": "Discusión · Implicación práctica",
+      "headline": "Cambiar FIFO por LRU en 8 MB: +32,7 % de capacidad",
+      "body": "El tiempo de servicio baja 19,59 ms (79,56 → 59,98 ms) y la capacidad sube de 12,57 a 16,67 ops/s sin hardware adicional.",
+      "voice": "En ocho megas, cambiar FIFO por LRU reduce el tiempo diecinueve coma cincuenta y nueve milisegundos y eleva la capacidad de doce coma cincuenta y siete a dieciséis coma sesenta y siete operaciones por segundo: treinta y dos coma siete por ciento más.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "−19,59 ms", "label": "menor tiempo de servicio con LRU y 8 MB" },
+          { "value": "+32,7 %", "label": "capacidad: 12,57 → 16,67 ops/s" },
+          { "value": "0 $", "label": "de hardware adicional: solo cambia la política" }
+        ]
+      }
+    },
+    {
+      "kicker": "Discusión · Coste-beneficio",
+      "headline": "Óptimo es una cota; LRU 16 MB es la recomendación",
+      "body": "Duplicar caché 8→16 MB con FIFO reduce 10,09 ms (+14,5 %). Óptimo (Belady) es teórico. LRU 16 MB: 49,02 ms; 20,40 ops/s; U = 49,0 %.",
+      "voice": "Duplicar la caché de ocho a dieciséis megas con FIFO reduce unos diez milisegundos y mejora la capacidad un catorce coma cinco por ciento. Recomendamos LRU con dieciséis megas: cuarenta y nueve coma cero dos milisegundos y utilización bajo el setenta por ciento.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "49,02 ms", "label": "tiempo medio con LRU y 16 MB" },
+          { "value": "20,40 ops/s", "label": "productividad de saturación (X_sat)" },
+          { "value": "49,0 %", "label": "utilización con 100 usuarios a 10 ops/s" }
+        ]
+      }
+    },
+    {
+      "kicker": "Discusión · Ingeniería",
+      "headline": "Optimizar software y memoria de forma independiente",
+      "body": "Clientes web o Electron mantienen cachés de historial, recursos estáticos y colas WebSocket. La política es una palanca de software.",
+      "voice": "Los clientes web mantienen cachés locales de historial, recursos estáticos y colas de eventos. Si los efectos son aditivos, podemos optimizar la política de software y la memoria por separado."
+    },
+    {
+      "kicker": "Limitaciones y trabajo futuro",
+      "headline": "Medición empírica de caché; la red queda como protocolo",
+      "body": "Red: factorial de RTT, jitter y pérdida (15/50/100 usuarios; servidores de Brasil), listo para telemetría de campo. UIT-T G.114: 100 ms RTT.",
+      "voice": "Como limitación, las mediciones empíricas cubren la caché del cliente; el diseño factorial de red queda como protocolo para telemetría de campo. Integrar ambas capas permitirá validar el límite de cien milisegundos de la UIT-T."
+    },
+    {
+      "kicker": "Conclusiones",
+      "headline": "La eficiencia algorítmica sostiene la estabilidad",
+      "body": "Con 450 mediciones se cumplieron los objetivos. El método permite diagnosticar cuellos de botella, justificar inversiones y definir SLA.",
+      "voice": "En respuesta al problema, la eficiencia algorítmica del cliente resulta determinante para sostener la estabilidad bajo alta demanda. El método permite diagnosticar cuellos de botella, justificar inversiones y definir acuerdos de servicio."
+    },
+    {
+      "kicker": "Referencias clave",
+      "headline": "Fuentes que sostienen el estudio",
+      "body": "Jain (1991) · Montgomery (2020) · Denning y Buzen (1978) · Menascé et al. (2004) · UIT-T G.114 (2003) · RFC 6716 · Discord Docs (2025).",
+      "voice": "El artículo se apoya en Jain, Montgomery, Denning y Buzen, Menascé, la recomendación G.114 de la UIT-T y la RFC 6716 del códec Opus."
+    },
+    {
+      "kicker": "Uso de inteligencia artificial",
+      "headline": "Qué herramientas produjeron este video",
+      "body": "OpenCode + DeepSeek: pipeline y guion · ContextReel + HyperFrames + FFmpeg: composición y render · Kokoro-82M: voz local en español.",
+      "voice": "Este video fue producido con inteligencia artificial: OpenCode con DeepSeek construyó el pipeline y redactó el guion; ContextReel, con HyperFrames y FFmpeg, compuso y renderizó; Kokoro generó la voz.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "OpenCode", "label": "OpenCode con DeepSeek: pipeline y guion" },
+          { "value": "HyperFrames", "label": "composición HTML/GSAP y render con FFmpeg" },
+          { "value": "Kokoro-82M", "label": "voz neuronal local en español (Dora)" }
+        ]
+      }
+    },
+    {
+      "kicker": "Proceso asistido por IA",
+      "headline": "Del artículo al MP4, con revisión automática",
+      "body": "Contexto → guion → voz → subtítulos → composición → auto-revisión → render. Cifras del artículo y anexos; revisión final de los autores.",
+      "voice": "El proceso fue extraer el contexto del artículo, redactar el guion, sintetizar la voz, sincronizar subtítulos, componer las escenas y ejecutar una auto-revisión de legibilidad, contraste y encuadre antes de renderizar. Las cifras provienen del artículo; la revisión final corresponde a los autores."
+    },
+    {
+      "kicker": "Cierre",
+      "headline": "Discord rinde más cuando la caché se gestiona mejor",
+      "body": "Artículo y anexos: Castellano, Chirinos, Gil, Guilarte y Hurtado · Evaluación de Sistemas Informáticos (INFO 02027), UCAB, 2026.",
+      "voice": "En resumen, mejorar el algoritmo de reemplazo y usar LRU con dieciséis megas ofrece la mejor relación práctica entre rendimiento y recursos. El artículo completo, con anexos de mediciones y cálculos, está disponible para su descarga."
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "Discord bajo la lupa: rendimiento y caché",
+  "bigIdea": "Evaluación del rendimiento técnico de Discord y optimización estadística de su subsistema de caché cliente en una comunidad universitaria de 100 colaboradores.",
+  "audience": "comunidad de Ingeniería Informática de la UCAB y evaluadores del caso de estudio",
+  "goal": "explicar los aspectos clave del artículo científico, su método y sus resultados",
+  "tone": "didactico",
+  "language": "es",
+  "format": "landscape",
+  "duration": 360,
+  "style": "nocturno",
+  "resolution": "720p",
+  "brand": {
+    "name": "Evaluación de Sistemas · UCAB",
+    "handle": "INFO 02027"
+  }
+}

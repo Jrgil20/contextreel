@@ -1,2 +1,320 @@
-# contextreel
-Creador de videos ligero, audio-first y con contexto: un brief se convierte en guion, voz, escenas y MP4; se auto-revisa y corrige sin prompts encadenados. HyperFrames + FFmpeg.
+# ContextReel
+
+**Un brief. Cero idas y vueltas. MP4 listo.**
+
+ContextReel es un **creador de videos ligero, local y *audio-first***: escribes el contexto una sola vez (tema, audiencia, objetivo, puntos clave, marca y CTA) y el estudio se encarga de todo lo demás —guion, voz, subtítulos, escenas, auto-revisión y render— sin pedirte un prompt en cada iteración.
+
+No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
+
+> **Estado:** v0.1.0 · 46 pruebas unitarias/de servidor aprobadas · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+
+---
+
+## 1. Lo que resuelve
+
+| Problema habitual | Cómo lo resuelve ContextReel |
+| --- | --- |
+| El usuario tiene que mandar prompt tras prompt para afinar el video. | Un **bucle de auto-revisión** dentro de la misma ejecución: evalúa, corrige y vuelve a comprobar guion, duración real de la voz y composición. El usuario solo ve el historial de lo que se corrigió. |
+| El texto se desincroniza de la voz. | **Audio-first**: primero se sintetiza cada escena y se mide su duración real con `ffprobe`; las escenas, subtítulos y barras de progreso se construyen contra esos tiempos. |
+| El video queda largo o apretado para la duración pedida. | Se estima y se mide la duración; si excede el límite, se quitan conectores, se condensan puntos o se acortan locuciones y se regenera la voz. |
+| Subtítulos que no caben o textos que se leen demasiado rápido. | Subtítulos en fragmentos (chunks) para videos largos, y una reparación automática que **amplía la permanencia de la escena** cuando HyperFrames detecta `line_unread`. |
+| Colores de marca ilegibles. | Paleta accesible WCAG calculada por contraste; si un color propio falla, se ajusta y el cambio queda anotado. |
+| Depender de la nube o de un editor pesado. | Servidor web local sin framework, UI en HTML/CSS/JS plano, HyperFrames + FFmpeg locales, GSAP incluido dentro de HyperFrames (sin CDN) y datos en `./data/projects/`. |
+
+### El bucle de auto-revisión (sin prompts encadenados)
+
+Cada ejecución registra una bitácora de **pasadas** (`iterations`) con hallazgos, métricas y correcciones. Cada corrección se aplica y se verifica en la pasada siguiente:
+
+| Etapa | Qué comprueba | Correcciones automáticas |
+| --- | --- | --- |
+| **Guion** | Longitud de titulares, cuerpos, etiquetas y locución; duración estimada frente al objetivo; contraste de la paleta de marca. | Recorta textos, ajusta paleta WCAG, elimina conectores hablados, condensa o descarta puntos si no cabe la duración. |
+| **Voz y duración real** | Duraciones reales medidas con `ffprobe`; límite de duración con la voz sintetizada. | Recorta locuciones y regenera la voz (máximo de pasadas configurable). |
+| **Composición** | `hyperframes check --json`: lint, runtime, layout, movimiento, contraste WCAG, craft (legibilidad) y audio. | Amplía tiempo de lectura por escena (`READING_TIME_ADDED`), activa paleta de alto contraste (`CONTRAST_BOOST`), reduce densidad tipográfica o acorta texto visual (`LAYOUT_DENSIFY`, `COPY_SHORTENED`). |
+| **Render y verificación** | `ffprobe` sobre el MP4: códec H.264, dimensiones esperadas, duración ±3 %, pista AAC si hay locución y tamaño. | Si la verificación falla, el proyecto queda como `failed` con el detalle; no se entrega un MP4 roto. |
+
+La última pasada debe quedar sin errores (`accepted`) para renderizar. Los avisos menores no bloqueantes quedan visibles en el historial.
+
+---
+
+## 2. Inicio rápido
+
+### Requisitos
+
+- **Node.js ≥ 22.19** y **pnpm** (este repositorio se gestiona con `pnpm`; no usa `npm`/`npx`).
+- **FFmpeg y FFprobe** en el `PATH` o definidos en `.env` como `HYPERFRAMES_FFMPEG_PATH` / `HYPERFRAMES_FFPROBE_PATH`.
+- **Chrome headless de HyperFrames**: HyperFrames lo descarga/verifica en su primer `check`/`render` (o ejecuta `pnpm exec hyperframes browser ensure`).
+- **Voz local opcional (recomendada, sin API key):**
+  ```powershell
+  python -m pip install --user kokoro-onnx soundfile
+  ```
+  El modelo `kokoro-v1.0.onnx` (≈310 MB) y las voces se descargan en `~/.cache/hyperframes/tts/` en la primera síntesis. ContextReel los reutiliza en lote.
+- **Opcional:** `ELEVENLABS_API_KEY` para voz ElevenLabs y variables `CONTEXTREEL_LLM_*` / `DEEPSEEK_API_KEY` para guion con LLM. Ver `.env.example`.
+
+### Instalación y primer video
+
+```powershell
+pnpm install
+Copy-Item .env.example .env    # ajusta rutas de FFmpeg o claves si hace falta
+pnpm doctor                    # comprueba motor, FFmpeg, Chrome, guion y voz
+pnpm demo                      # crea un video vertical de ~20 s en ./data/projects/
+pnpm start                     # abre el estudio local en http://127.0.0.1:4317
+```
+
+`pnpm demo` usa el brief de ejemplo (4 puntos, 20 s, 720×1280, voz Kokoro en español). En una máquina con 4 núcleos el proceso completo tarda ≈ 80 s: guion, voz, dos pasadas de `hyperframes check`, render y verificación.
+
+---
+
+## 3. El estudio web
+
+`pnpm start` (o `pnpm dev` para abrir el navegador) levanta un servidor local en `127.0.0.1:4317`:
+
+- **Formulario de contexto**: tema, idea central, audiencia, objetivo, puntos clave (hasta 5, formato `Titular | explicación`), contexto adicional, CTA, tono, formato, duración, calidad (720p ligero / 1080p), estilo visual, idioma, voz y marca/colores propios.
+- **Un solo botón**: *Crear video*. El formulario ya viene cargado con el ejemplo para probar en un clic. Al terminar, el botón pasa a *Regenerar con estos cambios*: editas lo que quieras y vuelves a lanzar; no hay que reescribir prompts.
+- **Progreso en vivo por SSE**: etapas (contexto → guion → voz → composición → render → verificación), bitácora, barras de progreso y tarjetas de auto-revisión en tiempo real.
+- **Resultado**: reproductor MP4, descarga del MP4, descarga del guion JSON, métricas (duración, formato, escenas, voz, guion, pasadas y correcciones), **historial de auto-revisión** con hallazgos y cambios, y desglose de escenas con su locución.
+- **Biblioteca local**: videos recientes persistidos en `data/projects/`; se pueden reabrir aunque el servidor se haya reiniciado.
+- **Privacidad**: por defecto escucha solo en `127.0.0.1`; los archivos y claves nunca salen de la máquina salvo las llamadas opcionales a ElevenLabs o al LLM que tú configures. El endpoint `/api/status` no devuelve claves.
+
+Rutas principales de la API:
+
+| Método y ruta | Uso |
+| --- | --- |
+| `GET /api/status` | Capacidades detectadas, brief de ejemplo y opciones del formulario. |
+| `POST /api/projects` | Crea un video: `{ "brief": {…}, "script": {…}? }`. Responde `202` con `projectId`. |
+| `GET /api/projects` | Biblioteca de proyectos (estado, duración, pasadas, cambios). |
+| `GET /api/projects/:id` | Proyecto completo o instantánea del trabajo en curso. |
+| `GET /api/projects/:id/events` | Stream SSE con estado, progreso, pasadas, avisos, `done`/`error`. |
+| `GET /media/:id/video.mp4` | MP4 con soporte de `Range` (necesario para el reproductor). |
+| `GET /api/projects/:id/download/video` | Descarga del MP4. |
+| `GET /api/projects/:id/download/script` | Descarga del guion final en JSON. |
+
+El campo opcional `script` de `POST /api/projects` permite lanzar videos largos con guion estructurado desde la API o la CLI (ver sección 4).
+
+---
+
+## 4. Contexto, guion y videos largos
+
+### 4.1 Brief corto (compositor local o LLM)
+
+Sin `script`, ContextReel construye un guion corto con `hook + puntos clave + cta`:
+
+- **Compositor local** (por defecto, sin red): convierte el brief en 3–6 escenas breves. Acepta `Titular | explicación`, `Titular: explicación` o `Titular — explicación`; si faltan puntos, extrae frases del contexto adicional.
+- **LLM opcional** (compatible con OpenAI: DeepSeek, OpenAI, Ollama local…): se activa con `CONTEXTREEL_LLM_BASE_URL`, `CONTEXTREEL_LLM_API_KEY` (opcional en `localhost`) y `CONTEXTREEL_LLM_MODEL`, o automáticamente con `DEEPSEEK_API_KEY`. Pide JSON estricto, lo valida, reintenta una vez si no es JSON válido y, si falla, continúa con el compositor local sin romper el pipeline.
+- El **ajuste creativo** del formulario solo se envía al LLM; el compositor local sigue el contexto estructurado.
+
+### 4.2 Guion estructurado y modo largo (video explicativo / académico)
+
+Para videos de varios minutos, el pipeline acepta un guion explícito (`--script guion.json` o `script` en la API). El resto del pipeline sigue siendo el mismo: controles de guion, voz, subtítulos, auto-revisión y render.
+
+```json
+{
+  "title": "Mi explicativo",
+  "longform": true,
+  "scenes": [
+    {
+      "kicker": "Contexto",
+      "headline": "Titular de la escena",
+      "body": "Texto de apoyo en pantalla (máx. 140 caracteres en horizontal).",
+      "voice": "Locución completa de la escena. Puede tener varias frases; se parte automáticamente en subtítulos por fragmentos.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "79,81 %", "label": "varianza explicada por el algoritmo" },
+          { "value": "20,10 %", "label": "varianza explicada por la caché" }
+        ]
+      }
+    },
+    {
+      "kicker": "Resultados",
+      "headline": "Comparación de tiempos",
+      "body": "Texto de apoyo.",
+      "voice": "Otra locución.",
+      "visual": {
+        "type": "bars",
+        "items": [
+          { "label": "4 MB FIFO", "value": 89.47, "display": "89,47 ms" },
+          { "label": "16 MB LRU", "value": 49.02, "display": "49,02 ms" }
+        ]
+      }
+    }
+  ]
+}
+```
+
+- **Modo `longform`**: se activa con `longform: true`, con `duration > 75` s o si alguna locución supera el límite corto. Permite hasta 56 palabras / 340 caracteres por escena (horizontal) y parte cada locución en fragmentos de ~9 palabras que se turnan en la banda de subtítulos con `data-start`/`data-duration` por escena.
+- **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, o `"bars"` con 2–5 barras animadas): se renderizan en el formato horizontal 16:9 como infografías a la derecha del texto. El saneador recorta valores/labels para que no rompan el diseño.
+- Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
+- `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
+- En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
+
+---
+
+## 5. Voz, composición y render
+
+### 5.1 Motores de voz
+
+Orden automático (`CONTEXTREEL_TTS=auto`): **ElevenLabs → Kokoro local → Windows SAPI → sin locución**.
+
+| Motor | Requisitos | Notas |
+| --- | --- | --- |
+| `elevenlabs` | `ELEVENLABS_API_KEY`, opcional `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL_ID` | Modo audio-first; un MP3 por escena; reintento simple ante 429/5xx. |
+| `kokoro` | `python -m pip install --user kokoro-onnx soundfile` | Voz local (español: `ef_dora`; inglés: `af_heart`, `am_adam`, etc.). Reutiliza el modelo cacheado de HyperFrames; sintetiza todas las escenas en un solo proceso Python (`scripts/kokoro-batch.py`) y, si el caché no está, cae al `hyperframes tts` escena por escena. `CONTEXTREEL_TTS_SPEED` (0.7–1.25) regula la velocidad. |
+| `sapi` | Windows + PowerShell | Respaldo con voces instaladas del sistema (`scripts/sapi-tts.ps1`). |
+| `silent` | — | Video sin locución, útil para pruebas. |
+
+Tras sintetizar, **cada clip se normaliza con FFmpeg a −16 LUFS y −1.5 dBTP** para que el volumen sea claro y uniforme entre escenas. Después se mide su duración real con `ffprobe`.
+
+### 5.2 Composición HyperFrames
+
+- Composición raíz `index.html` + una **sub-composición por escena** (`compositions/sN.html`), con `data-start`, `data-duration` y línea de tiempo GSAP pausada registrada en `window.__timelines`. Esto mantiene el `lint` de HyperFrames limpio y permite editar/inspeccionar cada escena por separado.
+- **GSAP se copia del paquete HyperFrames** a `assets/gsap.min.js`: cero CDN, cero peticiones de red durante el render.
+- Fuentes del sistema (`Inter` empaquetada por HyperFrames como respaldo), sin `@import` remoto.
+- Zonas seguras para TikTok/Reels/Shorts en 9:16; `data-layout-ignore` solo en el fondo decorativo.
+- Subtítulo único cuando la locución es corta; subtítulos por fragmentos con `visibility`/`opacity` controladas por GSAP cuando es larga.
+- **Render:** `hyperframes render --format mp4 --fps 30 --quality looks`; en 1080p añade `--resolution` según el formato (portrait / 1080p / 1080p-square). La salida es H.264 + AAC.
+- **Verificación:** `ffprobe` comprueba tamaño, códec de video, dimensiones, duración (±3 %) y pista de audio; se extrae una portada JPG del primer tramo.
+
+---
+
+## 6. Ejemplo real: video del artículo (Revista Tekhné)
+
+El repositorio incluye el caso de estudio real guardado en `docs/ENCARGO-TEKHNE.md` y su producción en `docs/ARTICULO-DISCORD-VIDEO.md`:
+
+- **Artículo:** *Evaluación del rendimiento técnico de Discord y optimización estadística de su subsistema de caché* — Gabriel Castellano, Santiago Chirinos, Jesús Gil, Andrés Guilarte y Ainhoa Hurtado (UCAB, Evaluación de Sistemas Informáticos INFO 02027, diciembre 2026).
+- **Brief:** `examples/articulo-discord/brief.json`
+- **Guion:** `examples/articulo-discord/guion.json` (29 escenas, modo longform, paneles de datos, cierre con divulgación de IA)
+- **Comando de reproducción:**
+  ```powershell
+  pnpm create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95
+  ```
+- **Resultado de la corrida de referencia:** ver `docs/ARTICULO-DISCORD-VIDEO.md` (duración final, QA, rutas del MP4 y hallazgos automáticos).
+
+El video explica problema, método, resultados (ANOVA, Tukey, Levene, análisis operacional), discusión, limitaciones y conclusiones, e incluye escenas explícitas sobre **qué herramientas de IA se usaron y cómo fue el proceso**, tal como exige el encargo.
+
+---
+
+## 7. Encargo académico registrado (Revista Tekhné)
+
+El enunciado completo y la rúbrica de 20 puntos están guardados en **[`docs/ENCARGO-TEKHNE.md`](docs/ENCARGO-TEKHNE.md)**. Resumen:
+
+- **Artículo** de máximo 5 páginas: Resumen/Abstract, Introducción, Materiales y métodos (al menos dos herramientas/técnicas de clase + pruebas estadísticas como ANOVA o comparación de medias), Resultados, Discusión, Conclusiones y Bibliografía.
+- **Video** de máximo 7 minutos (rúbrica: 5–7 min) explicando los aspectos clave; si se genera con IA debe mencionar **qué herramienta** y **cómo fue el proceso**.
+- **Anexos** con soportes de mediciones y cálculos (ANOVA, comparación de medias, etc.).
+- **Entrega:** artículo descargable + enlace del video en el aula virtual.
+
+Criterios de la rúbrica: Introducción (1,5), Materiales y métodos (8), Resultados, discusión y conclusiones (8), Claridad al hablar (0,5), Vocabulario técnico (0,5), Volumen de la voz (0,5), Comprensión del tema y duración 5–7 min (0,5), Calidad de imagen y apoyo visual (0,5). Total: 20 puntos.
+
+---
+
+## 8. Arquitectura y estructura del repositorio
+
+```text
+contextreel/
+├── src/
+│   ├── cli.js                 # serve · create · demo · doctor · projects
+│   ├── server.js              # servidor HTTP local, API, SSE, cola de trabajos, Range
+│   ├── config.js              # .env, rutas de herramientas, detección de capacidades
+│   ├── web/                   # UI sin build: index.html, styles.css, app.js, favicon.svg
+│   └── pipeline/
+│       ├── brief.js           # normalización del brief, formatos y límites
+│       ├── scriptwriter.js    # compositor local, guion explícito, validación LLM
+│       ├── llm.js             # cliente OpenAI-compatible + reparación de JSON
+│       ├── quality.js         # WCAG, evaluación de plan/tiempos, auto-reparaciones
+│       ├── tts.js             # ElevenLabs, Kokoro (lote/individual), SAPI, loudness
+│       ├── audio.js           # ffprobe, línea de tiempo, verificación, portada
+│       ├── composition.js     # HTML/CSS/GSAP HyperFrames, subtítulos y paneles
+│       ├── hyperframes.js     # invocaciones check / render / doctor
+│       ├── proc.js            # ejecución de procesos y parseo de JSON
+│       ├── store.js           # persistencia de proyectos
+│       └── index.js           # orquestador del pipeline y bucle de auto-revisión
+├── scripts/
+│   ├── kokoro-batch.py        # síntesis Kokoro en lote (carga el modelo una vez)
+│   └── sapi-tts.ps1           # respaldo de voz Windows SAPI
+├── examples/
+│   ├── brief-demo-es.json
+│   └── articulo-discord/      # brief.json + guion.json del video académico
+├── docs/
+│   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
+│   └── ARTICULO-DISCORD-VIDEO.md
+├── test/                      # 46 pruebas unitarias/servidor + integración de render
+├── .env.example
+├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
+└── package.json
+```
+
+Cada proyecto generado se guarda en `data/projects/<id>/`:
+
+```text
+project.json        # brief, guion, voz, línea de tiempo, pasadas, QA, verificación
+brief.json
+script.json         # guion final + tiempos por escena
+iterations.json     # bitácora de auto-revisión
+events.ndjson       # eventos de progreso
+composition/        # proyecto HyperFrames (index.html, compositions/, assets/)
+reports/check-N.json
+output/video.mp4
+output/poster.jpg
+```
+
+---
+
+## 9. Variables de entorno
+
+| Variable | Uso |
+| --- | --- |
+| `HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH` | Rutas explícitas de FFmpeg/FFprobe. |
+| `CONTEXTREEL_DATA_DIR` | Carpeta de proyectos (por defecto `./data`). |
+| `CONTEXTREEL_PORT`, `CONTEXTREEL_HOST` | Puerto (4317) e interfaz (127.0.0.1) del servidor. |
+| `CONTEXTREEL_TTS` | `auto` (defecto), `elevenlabs`, `kokoro`, `sapi` o `silent`. Si se fuerza un motor no disponible, el pipeline falla con mensaje claro. |
+| `CONTEXTREEL_TTS_SPEED` | Velocidad de Kokoro, 0.7–1.25 (1.0 por defecto; 0.95 usada en el video académico). |
+| `CONTEXTREEL_SCRIPTWRITER` | `auto` (defecto), `llm` u `offline`. |
+| `CONTEXTREEL_LLM_BASE_URL`, `CONTEXTREEL_LLM_MODEL`, `CONTEXTREEL_LLM_API_KEY` | Endpoint compatible con OpenAI para el guion. |
+| `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` | Atajos para configurar el LLM; `DEEPSEEK_API_KEY` asume `https://api.deepseek.com/v1` y `deepseek-chat`. |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID` | Voz ElevenLabs. |
+| `CONTEXTREEL_PYTHON`, `CONTEXTREEL_POWERSHELL`, `CONTEXTREEL_SAPI_RATE` | Rutas/ajustes de los motores locales. |
+
+Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `.gitignore`).
+
+---
+
+## 10. Pruebas y verificación
+
+```powershell
+pnpm test               # 46 pruebas unitarias y de servidor (sin render)
+pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
+pnpm doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
+```
+
+Cobertura de las pruebas:
+
+- **`test/brief.test.js`**: normalización de brief, límites, marca y colores.
+- **`test/quality.test.js`**: contraste WCAG de todos los estilos y colores propios, evaluación y revisión de planes (incluido longform), tiempos reales, normalización de `check`, reparaciones de lectura/contraste/densidad y retiming.
+- **`test/scriptwriter.test.js`**: compositor local (español/inglés, contexto, compresión), guion estructurado, saneo de visuales, subtítulos por fragmentos, generación HTML/GSAP sin CDN, escapado de HTML, audio silencioso y densidades.
+- **`test/llm.test.js`**: extracción de JSON, prompt, reintento de corrección y errores HTTP.
+- **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
+- **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
+- **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.
+
+Evidencia de la corrida de referencia en este nodo (16-dic-2026):
+
+- `pnpm test`: **46/46** pruebas aprobadas.
+- `pnpm test:integration`: ver `docs/ARTICULO-DISCORD-VIDEO.md` / salida del comando.
+- Video de ejemplo (`--project-id demo-test3`): 20,98 s, 720×1280, 1,8 MB, H.264 + AAC, 4 pasadas de QA, 1 corrección automática (`READING_TIME_ADDED`), check final limpio.
+- Video académico (`--project-id articulo-discord-v1`): ver `docs/ARTICULO-DISCORD-VIDEO.md`.
+
+---
+
+## 11. Limitaciones conocidas
+
+- Los paneles visuales (`metrics` / `bars`) están optimizados para el formato horizontal 16:9; en vertical/cuadrado se muestran solo titular, cuerpo y subtítulos.
+- El compositor local de contexto no “entiende” fuentes externas: para explicativos largos conviene aportar un guion estructurado o conectar un LLM. No navega URLs ni extrae PDFs/DOCX por sí solo.
+- La descarga de modelos de voz y del Chrome headless depende de la red en la primera ejecución; después el render es completamente local.
+- La voz Kokoro local no sustituye una locución humana profesional: para un trabajo académico conviene revisar pronunciación, ritmo y cifras antes de entregar.
+- El render en CPU es aproximadamente 2× el tiempo real del video a 720p (un video de 6 min puede tardar 12–15 min); 1080p multiplica el coste.
+- El render usa `quality=looks` y 30 fps fijos; no hay edición multi-pista ni música de fondo todavía.
+
+---
+
+## 12. Licencia
+
+MIT © 2026 Jesús Gil (Jrgil20) y colaboradores. Ver [`LICENSE`](LICENSE).

@@ -1,0 +1,307 @@
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const DEFAULT_ELEVENLABS_VOICE_ID = "21m00Tcm4TlvDq8ikWAM";
+
+const require = createRequire(import.meta.url);
+
+/** Parse a simple KEY=VALUE .env file. Does not override variables already present in env. */
+export function loadEnvFile(file, env = process.env) {
+  if (!file || !fs.existsSync(file)) return env;
+  const text = fs.readFileSync(file, "utf8");
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || Object.prototype.hasOwnProperty.call(env, key)) continue;
+    let value = line.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
+function readJson(file, fallback = null) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function cleanPathValue(value) {
+  return String(value || "").trim().replace(/^"(.*)"$/, "$1");
+}
+
+function isFile(file) {
+  try {
+    return Boolean(file) && fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function resolveExecutable({ envValues = [], names = [], extraCandidates = [], env, exeNames = [] } = {}) {
+  const candidates = [];
+  for (const value of envValues) {
+    const raw = cleanPathValue(value);
+    if (!raw) continue;
+    try {
+      if (fs.statSync(raw).isDirectory()) {
+        for (const exe of exeNames) candidates.push(path.join(raw, exe));
+      } else {
+        candidates.push(raw);
+      }
+    } catch {
+      candidates.push(raw);
+    }
+  }
+  for (const dir of String(env.PATH || env.Path || "").split(path.delimiter)) {
+    if (!dir) continue;
+    for (const name of names) candidates.push(path.join(dir.replace(/^"|"$/g, ""), name));
+  }
+  for (const candidate of extraCandidates) candidates.push(candidate);
+  for (const candidate of candidates) {
+    if (isFile(candidate)) return path.resolve(candidate);
+  }
+  return null;
+}
+
+export function resolveTools(env = process.env) {
+  const isWin = process.platform === "win32";
+  const ffmpegExe = isWin ? "ffmpeg.exe" : "ffmpeg";
+  const ffprobeExe = isWin ? "ffprobe.exe" : "ffprobe";
+  const commonFfmpegDirs = isWin
+    ? [
+        "C:\\ffmpeg\\bin",
+        path.join(process.env.ProgramFiles || "C:\\Program Files", "ffmpeg", "bin"),
+        path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links"),
+      ]
+    : ["/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"];
+  const ffmpegPath = resolveExecutable({
+    envValues: [env.HYPERFRAMES_FFMPEG_PATH, env.CONTEXTREEL_FFMPEG_PATH],
+    names: [ffmpegExe, "ffmpeg"],
+    exeNames: [ffmpegExe, "ffmpeg"],
+    extraCandidates: commonFfmpegDirs.map((dir) => path.join(dir, ffmpegExe)),
+    env,
+  });
+  const ffprobePath = resolveExecutable({
+    envValues: [env.HYPERFRAMES_FFPROBE_PATH, env.CONTEXTREEL_FFPROBE_PATH],
+    names: [ffprobeExe, "ffprobe"],
+    exeNames: [ffprobeExe, "ffprobe"],
+    extraCandidates: commonFfmpegDirs.map((dir) => path.join(dir, ffprobeExe)),
+    env,
+  });
+  const pythonPath = resolveExecutable({
+    envValues: [env.CONTEXTREEL_PYTHON],
+    names: isWin ? ["python.exe", "python", "python3.exe"] : ["python3", "python"],
+    exeNames: isWin ? ["python.exe"] : ["python3"],
+    env,
+  });
+  const powershellPath = isWin
+    ? resolveExecutable({
+        envValues: [env.CONTEXTREEL_POWERSHELL],
+        names: ["powershell.exe", "powershell", "pwsh.exe", "pwsh"],
+        exeNames: ["powershell.exe"],
+        env,
+      })
+    : null;
+
+  let hyperframesDir = null;
+  let hyperframesCli = null;
+  let hyperframesVersion = null;
+  let gsapPath = null;
+  try {
+    const pkgFile = require.resolve("hyperframes/package.json");
+    hyperframesDir = path.dirname(pkgFile);
+    const pkg = readJson(pkgFile, {});
+    hyperframesVersion = pkg.version || null;
+    const binEntry = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.hyperframes;
+    if (binEntry) hyperframesCli = path.join(hyperframesDir, binEntry);
+    const vendorRoot = path.join(hyperframesDir, "dist", "vendor", "npm");
+    if (fs.existsSync(vendorRoot)) {
+      const gsapDirs = fs
+        .readdirSync(vendorRoot)
+        .filter((name) => name.startsWith("gsap@"))
+        .sort()
+        .reverse();
+      for (const dir of gsapDirs) {
+        const candidate = path.join(vendorRoot, dir, "dist", "gsap.min.js");
+        if (isFile(candidate)) {
+          gsapPath = candidate;
+          break;
+        }
+      }
+    }
+  } catch {
+    // HyperFrames missing: doctor reports it.
+  }
+
+  return {
+    ffmpegPath,
+    ffprobePath,
+    pythonPath,
+    powershellPath,
+    hyperframesDir,
+    hyperframesCli,
+    hyperframesVersion,
+    gsapPath,
+  };
+}
+
+export function resolveLlmConfig(env = process.env) {
+  const scriptwriterMode = String(env.CONTEXTREEL_SCRIPTWRITER || "auto").toLowerCase();
+  const baseUrlRaw =
+    cleanPathValue(env.CONTEXTREEL_LLM_BASE_URL) ||
+    (env.DEEPSEEK_API_KEY ? "https://api.deepseek.com/v1" : "") ||
+    (env.OPENAI_API_KEY ? "https://api.openai.com/v1" : "");
+  const apiKey =
+    cleanPathValue(env.CONTEXTREEL_LLM_API_KEY) ||
+    cleanPathValue(env.DEEPSEEK_API_KEY) ||
+    cleanPathValue(env.OPENAI_API_KEY) ||
+    "";
+  let defaultModel = "";
+  if (baseUrlRaw.includes("deepseek")) defaultModel = "deepseek-chat";
+  else if (baseUrlRaw.includes("openai.com")) defaultModel = "gpt-4o-mini";
+  const model = cleanPathValue(env.CONTEXTREEL_LLM_MODEL) || defaultModel;
+  const baseUrl = baseUrlRaw.replace(/\/+$/, "");
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(baseUrl);
+  const configured =
+    scriptwriterMode !== "offline" && Boolean(baseUrl && model && (apiKey || isLocal));
+  return {
+    configured,
+    scriptwriterMode,
+    label: configured ? `LLM (${model})` : "Compositor local",
+    baseUrl: configured ? baseUrl : null,
+    model: configured ? model : null,
+    apiKey: configured ? apiKey : "",
+  };
+}
+
+export function createRuntime({ dataDir, env = {}, useDotEnv = true, tools } = {}) {
+  const mergedEnv = { ...process.env };
+  if (useDotEnv) loadEnvFile(path.join(ROOT_DIR, ".env"), mergedEnv);
+  for (const [key, value] of Object.entries(env || {})) {
+    if (value !== undefined) mergedEnv[key] = String(value);
+  }
+  const resolvedDataDir = path.resolve(
+    dataDir || mergedEnv.CONTEXTREEL_DATA_DIR || path.join(ROOT_DIR, "data"),
+  );
+  const resolvedTools = tools || resolveTools(mergedEnv);
+  const pkg = readJson(path.join(ROOT_DIR, "package.json"), {});
+  return {
+    rootDir: ROOT_DIR,
+    env: mergedEnv,
+    dataDir: resolvedDataDir,
+    tools: resolvedTools,
+    llm: resolveLlmConfig(mergedEnv),
+    ttsPreference: String(mergedEnv.CONTEXTREEL_TTS || "auto").toLowerCase(),
+    version: pkg.version || "0.0.0",
+    _capabilities: null,
+  };
+}
+
+export function childEnv(runtime, extra = {}) {
+  const env = { ...runtime.env, ...extra };
+  if (runtime.tools.ffmpegPath) env.HYPERFRAMES_FFMPEG_PATH = runtime.tools.ffmpegPath;
+  if (runtime.tools.ffprobePath) env.HYPERFRAMES_FFPROBE_PATH = runtime.tools.ffprobePath;
+  return env;
+}
+
+function probeKokoro(runtime) {
+  const python = runtime.tools.pythonPath;
+  if (!python) return false;
+  try {
+    const res = spawnSync(python, ["-c", "import kokoro_onnx, soundfile"], {
+      env: childEnv(runtime),
+      timeout: 10000,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    return res.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function detectCapabilities(runtime, { refresh = false, probeTts = true } = {}) {
+  if (runtime._capabilities && !refresh) return runtime._capabilities;
+  const env = runtime.env;
+  const tools = runtime.tools;
+  const engine = {
+    hyperframes: Boolean(tools.hyperframesCli),
+    hyperframesVersion: tools.hyperframesVersion,
+    gsap: Boolean(tools.gsapPath),
+    ffmpeg: tools.ffmpegPath,
+    ffprobe: tools.ffprobePath,
+    ready: Boolean(tools.hyperframesCli && tools.ffmpegPath && tools.ffprobePath),
+  };
+
+  const elevenlabsKey = cleanPathValue(env.ELEVENLABS_API_KEY);
+  const elevenlabs = {
+    available: Boolean(elevenlabsKey),
+    voiceId: cleanPathValue(env.ELEVENLABS_VOICE_ID) || DEFAULT_ELEVENLABS_VOICE_ID,
+    modelId: cleanPathValue(env.ELEVENLABS_MODEL_ID) || "eleven_multilingual_v2",
+  };
+  const kokoro = probeTts ? probeKokoro(runtime) : false;
+  const sapi = { available: process.platform === "win32" && Boolean(tools.powershellPath) };
+  const silent = { available: true };
+  const available = { elevenlabs, kokoro: { available: kokoro }, sapi, silent };
+
+  const preference = runtime.ttsPreference || "auto";
+  const prefAvailable =
+    preference !== "auto" &&
+    Boolean(available[preference]) &&
+    (preference === "silent" || Boolean(available[preference].available));
+  let selected;
+  let selectionReason;
+  if (prefAvailable) {
+    selected = preference;
+    selectionReason = `Motor de voz forzado por CONTEXTREEL_TTS=${preference}.`;
+  } else if (elevenlabs.available) {
+    selected = "elevenlabs";
+    selectionReason = "ElevenLabs detectado (ELEVENLABS_API_KEY); se prioriza en modo audio-first.";
+  } else if (kokoro) {
+    selected = "kokoro";
+    selectionReason = "Kokoro local disponible vía HyperFrames TTS; no requiere API key.";
+  } else if (sapi.available) {
+    selected = "sapi";
+    selectionReason = "Voz del sistema Windows (SAPI) disponible como respaldo local.";
+  } else {
+    selected = "silent";
+    selectionReason = "Sin motores de voz disponibles; se usará video sin locución.";
+  }
+  if (preference !== "auto" && !prefAvailable) {
+    selectionReason = `CONTEXTREEL_TTS=${preference} no está disponible; ${selectionReason}`;
+  }
+
+  const caps = {
+    engine,
+    tts: { preference, selected, selectionReason, available },
+    llm: runtime.llm,
+    node: process.version,
+  };
+  runtime._capabilities = caps;
+  return caps;
+}
+
+export function getTtsSettings(runtime) {
+  const env = runtime.env;
+  return {
+    elevenlabsVoiceId:
+      cleanPathValue(env.ELEVENLABS_VOICE_ID) || DEFAULT_ELEVENLABS_VOICE_ID,
+    elevenlabsModelId:
+      cleanPathValue(env.ELEVENLABS_MODEL_ID) || "eleven_multilingual_v2",
+  };
+}

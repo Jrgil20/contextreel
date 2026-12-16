@@ -1,0 +1,12 @@
+node_modules/
+data/
+output/
+.env
+*.log
+.hyperframes/
+.pnpm-store/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.pytest_cache/

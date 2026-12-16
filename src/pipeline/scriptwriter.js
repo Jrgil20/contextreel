@@ -1,0 +1,594 @@
+import { FORMATS } from "./brief.js";
+import { requestLlmPlan } from "./llm.js";
+import {
+  lowerFirst,
+  reindexPlan,
+  shortenText,
+  trimToCharLimit,
+  truncateWords,
+  wordCount,
+} from "./quality.js";
+
+const COPY = {
+  es: {
+    tones: {
+      cercano: {
+        hookKicker: "Para ti",
+        ctaKicker: "Siguiente paso",
+        connectors: ["Primero,", "Segundo,", "Tercero,", "Además,", "Y también,"],
+      },
+      energico: {
+        hookKicker: "No te lo pierdas",
+        ctaKicker: "Hazlo ahora",
+        connectors: ["Uno:", "Dos:", "Tres:", "Cuatro:", "Cinco:"],
+      },
+      didactico: {
+        hookKicker: "En 20 segundos",
+        ctaKicker: "Paso a paso",
+        connectors: ["Primero,", "Segundo,", "Tercero,", "Cuarto,", "Quinto,"],
+      },
+      profesional: {
+        hookKicker: "Puntos clave",
+        ctaKicker: "Siguiente paso",
+        connectors: ["En primer lugar,", "En segundo lugar,", "En tercer lugar,", "Además,", "Por último,"],
+      },
+    },
+    pointLabel: "Punto",
+    defaultCta: "Guarda este video y compártelo.",
+    fallbackPoints: (brief, fmt) => {
+      const points = [];
+      const idea = shortenText(brief.bigIdea && brief.bigIdea !== brief.title ? brief.bigIdea : `Una mirada clara a ${brief.title}.`, fmt.bodyMax);
+      points.push({ title: "La idea clave", detail: idea });
+      points.push({
+        title: "Para quién es",
+        detail: shortenText(`Pensado para ${lowerFirst(brief.audience)}.`, fmt.bodyMax),
+      });
+      points.push({
+        title: "Qué resuelve",
+        detail: shortenText(
+          brief.goal ? `Ayuda a ${lowerFirst(brief.goal)}.` : "Convierte una idea suelta en un mensaje claro.",
+          fmt.bodyMax,
+        ),
+      });
+      return points;
+    },
+    syntheticDetail: (index, brief, fmt) => {
+      const templates = [
+        brief.goal ? `Clave para ${lowerFirst(brief.goal)}.` : "La base de todo el mensaje.",
+        `Pensado para ${lowerFirst(brief.audience)}.`,
+        "Así el contexto se vuelve una historia clara.",
+        "Menos fricción y más foco en el mensaje.",
+        "El detalle que hace que todo encaje.",
+      ];
+      return shortenText(templates[index % templates.length], fmt.bodyMax);
+    },
+    toSentence: (text) => {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean) return "";
+      return /[.!?…]$/.test(clean) ? clean : `${clean.replace(/[\s,;:.\-–—]+$/u, "")}.`;
+    },
+    capitalizeFirst: (text) => (text ? text[0].toLocaleUpperCase("es") + text.slice(1) : text),
+  },
+  en: {
+    tones: {
+      cercano: {
+        hookKicker: "For you",
+        ctaKicker: "Next step",
+        connectors: ["First,", "Second,", "Third,", "Also,", "And finally,"],
+      },
+      energico: {
+        hookKicker: "Don't miss this",
+        ctaKicker: "Do it now",
+        connectors: ["One:", "Two:", "Three:", "Four:", "Five:"],
+      },
+      didactico: {
+        hookKicker: "In 20 seconds",
+        ctaKicker: "Step by step",
+        connectors: ["First,", "Second,", "Third,", "Fourth,", "Fifth,"],
+      },
+      profesional: {
+        hookKicker: "Key points",
+        ctaKicker: "Next step",
+        connectors: ["First,", "Second,", "Third,", "Also,", "Finally,"],
+      },
+    },
+    pointLabel: "Point",
+    defaultCta: "Save this video and share it.",
+    fallbackPoints: (brief, fmt) => {
+      const points = [];
+      const idea = shortenText(brief.bigIdea && brief.bigIdea !== brief.title ? brief.bigIdea : `A clear look at ${brief.title}.`, fmt.bodyMax);
+      points.push({ title: "The key idea", detail: idea });
+      points.push({
+        title: "Who it is for",
+        detail: shortenText(`Made for ${lowerFirst(brief.audience)}.`, fmt.bodyMax),
+      });
+      points.push({
+        title: "What it solves",
+        detail: shortenText(
+          brief.goal ? `Helps you ${lowerFirst(brief.goal)}.` : "Turns a loose idea into a clear message.",
+          fmt.bodyMax,
+        ),
+      });
+      return points;
+    },
+    syntheticDetail: (index, brief, fmt) => {
+      const templates = [
+        brief.goal ? `Key to ${lowerFirst(brief.goal)}.` : "The foundation of the whole message.",
+        `Made for ${lowerFirst(brief.audience)}.`,
+        "This is how context becomes a clear story.",
+        "Less friction and more focus on the message.",
+        "The detail that makes everything click.",
+      ];
+      return shortenText(templates[index % templates.length], fmt.bodyMax);
+    },
+    toSentence: (text) => {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean) return "";
+      return /[.!?…]$/.test(clean) ? clean : `${clean.replace(/[\s,;:.\-–—]+$/u, "")}.`;
+    },
+    capitalizeFirst: (text) => (text ? text[0].toLocaleUpperCase("en") + text.slice(1) : text),
+  },
+};
+
+function stripTrailingPunctuation(text) {
+  return String(text || "").replace(/\s+/g, " ").replace(/[\s,;:.\-–—]+$/u, "").trim();
+}
+
+/** Split "Título | explicación", "Título: explicación" or "Título — explicación". */
+export function parseKeyPointLine(raw) {
+  let line = String(raw || "").replace(/\r/g, "").replace(/^\s*[-*•·–—>]+\s*/, "").replace(/^\s*\d+[.)]\s+/, "").trim();
+  line = line.replace(/\s+/g, " ");
+  if (!line) return null;
+  let title = line;
+  let detail = "";
+  const pipe = line.indexOf("|");
+  if (pipe > 0) {
+    title = line.slice(0, pipe).trim();
+    detail = line.slice(pipe + 1).trim();
+  } else {
+    const colon = line.indexOf(": ");
+    if (colon > 0 && colon <= 46) {
+      title = line.slice(0, colon).trim();
+      detail = line.slice(colon + 2).trim();
+    } else {
+      const dashMatch = line.match(/^(.{4,44}?)\s+[—–-]\s+(.+)$/u);
+      if (dashMatch) {
+        title = dashMatch[1].trim();
+        detail = dashMatch[2].trim();
+      }
+    }
+  }
+  title = stripTrailingPunctuation(title);
+  detail = stripTrailingPunctuation(detail);
+  if (!title) return null;
+  return { title, detail };
+}
+
+function splitContextLines(context) {
+  const out = [];
+  const lines = String(context || "").split(/\n+/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const bullet = /^[-*•·–—>]+\s+/.test(line) || /^\d+[.)]\s+/.test(line);
+    if (bullet || line.length <= 170) {
+      out.push(line);
+    } else {
+      const sentences = line.split(/(?<=[.!?…])\s+/);
+      for (const sentence of sentences) if (sentence.trim().length >= 12) out.push(sentence.trim());
+    }
+  }
+  return out;
+}
+
+function extractPointsFromContext(context, limit = 6) {
+  const points = [];
+  const seen = new Set();
+  for (const line of splitContextLines(context)) {
+    const parsed = parseKeyPointLine(line);
+    if (!parsed) continue;
+    let title = parsed.title;
+    let detail = parsed.detail;
+    if (!detail && (title.length > 54 || wordCount(title) > 10)) {
+      detail = title;
+      title = shortenText(title, 46);
+    }
+    title = shortenText(title, 58);
+    const key = title.toLocaleLowerCase("es");
+    if (!title || key.length < 4 || seen.has(key)) continue;
+    seen.add(key);
+    points.push({ title, detail });
+    if (points.length >= limit) break;
+  }
+  return points;
+}
+
+function buildPointList(brief, cpy, fmt) {
+  const explicit = (brief.keyPoints || [])
+    .map((line) => parseKeyPointLine(line))
+    .filter(Boolean);
+  const points = explicit.map((point) => ({ ...point, fromContext: false }));
+  if (points.length < 3 && brief.context) {
+    for (const candidate of extractPointsFromContext(brief.context)) {
+      if (points.length >= 3) break;
+      const duplicate = points.some(
+        (point) => point.title.toLocaleLowerCase("es") === candidate.title.toLocaleLowerCase("es"),
+      );
+      if (!duplicate) points.push({ ...candidate, fromContext: true });
+    }
+  }
+  if (!points.length) {
+    return cpy.fallbackPoints(brief, fmt).map((point) => ({ ...point, fromContext: false }));
+  }
+  return points.slice(0, 5);
+}
+
+function fitVoice(buildCandidates, fmt) {
+  const fits = (text) =>
+    text.length <= fmt.voiceMaxChars && wordCount(text) <= fmt.voiceMaxWords;
+  for (const candidate of buildCandidates) {
+    const clean = candidate.replace(/\s+/g, " ").trim();
+    if (fits(clean)) return clean;
+  }
+  const fallback = buildCandidates[buildCandidates.length - 1].replace(/\s+/g, " ").trim();
+  return trimToCharLimit(truncateWords(fallback, fmt.voiceMaxWords), fmt.voiceMaxChars);
+}
+
+function hookVoiceFor(brief, cpy, fmt, titleCandidates) {
+  const d = brief.duration;
+  const sentence = cpy.toSentence;
+  const lower = lowerFirst;
+  const cap = cpy.capitalizeFirst;
+  const candidates = [];
+  for (const title of titleCandidates) {
+    const base = stripTrailingPunctuation(title);
+    if (brief.language === "en") {
+      if (brief.tone === "energico") candidates.push(sentence(`Listen up: ${lower(base)}`));
+      else if (brief.tone === "didactico") candidates.push(sentence(`In ${d} seconds: ${lower(base)}`));
+      else if (brief.tone === "profesional") candidates.push(`${sentence(base)} Key ideas in ${d} seconds.`);
+      else candidates.push(`${sentence(`Got ${d} seconds? ${cap(base)}`)}`);
+    } else {
+      if (brief.tone === "energico") candidates.push(sentence(`¡Atención! ${lower(base)}`));
+      else if (brief.tone === "didactico") candidates.push(sentence(`En ${d} segundos: ${lower(base)}`));
+      else if (brief.tone === "profesional") candidates.push(`${sentence(base)} Claves en ${d} segundos.`);
+      else candidates.push(sentence(`¿Tienes ${d} segundos? ${lower(base)}`));
+    }
+  }
+  return fitVoice(candidates, fmt);
+}
+
+function pointVoiceFor(title, index, toneCopy, cpy, fmt) {
+  const connector = toneCopy.connectors[index] || toneCopy.connectors[toneCopy.connectors.length - 1];
+  const buckets = [62, 52, 44, 36, 28, 20];
+  const candidates = [];
+  for (const max of buckets) {
+    const base = stripTrailingPunctuation(shortenText(title, max));
+    candidates.push(cpy.toSentence(`${connector} ${lowerFirst(base)}`));
+  }
+  // If the connector makes the line too long, allow speaking just the point.
+  for (const max of [52, 40, 30]) {
+    candidates.push(cpy.toSentence(lowerFirst(stripTrailingPunctuation(shortenText(title, max)))));
+  }
+  const voice = fitVoice(candidates, fmt);
+  return { voice, connector };
+}
+
+export function buildOfflinePlan(brief, format = FORMATS[brief.format] || FORMATS.portrait, { variant } = {}) {
+  const fmt = format;
+  const lang = brief.language === "en" ? "en" : "es";
+  const cpy = COPY[lang];
+  const toneCopy = cpy.tones[brief.tone] || cpy.tones.cercano;
+  const pointList = buildPointList(brief, cpy, fmt);
+  const titleCandidates = [
+    shortenText(brief.title, fmt.titleVoiceMax),
+    shortenText(brief.title, 38),
+    shortenText(brief.title, 28),
+    shortenText(brief.title, 20),
+  ];
+  const hookHeadline = shortenText(brief.title, fmt.headlineMax);
+  const hookKickerBase = brief.tone === "didactico" && lang === "es"
+    ? `En ${brief.duration} segundos`
+    : brief.tone === "didactico" && lang === "en"
+      ? `In ${brief.duration} seconds`
+      : toneCopy.hookKicker;
+  const hookBody =
+    brief.bigIdea && brief.bigIdea.trim().toLowerCase() !== brief.title.trim().toLowerCase()
+      ? shortenText(brief.bigIdea, fmt.bodyMax)
+      : "";
+
+  const scenes = [
+    {
+      id: "s1",
+      role: "hook",
+      kicker: shortenText(hookKickerBase, fmt.kickerMax),
+      headline: hookHeadline,
+      body: hookBody,
+      voice: hookVoiceFor(brief, cpy, fmt, titleCandidates),
+      layout: "hero",
+    },
+  ];
+
+  pointList.forEach((point, index) => {
+    const { voice, connector } = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
+    const hasDetail = Boolean(point.detail);
+    const body = hasDetail
+      ? shortenText(point.detail, fmt.bodyMax)
+      : cpy.syntheticDetail(index, brief, fmt);
+    scenes.push({
+      id: `s${scenes.length + 1}`,
+      role: "point",
+      pointIndex: index + 1,
+      kicker: `${cpy.pointLabel} ${String(index + 1).padStart(2, "0")}`,
+      headline: shortenText(point.title, fmt.headlineMax),
+      body,
+      voice,
+      layout: "point",
+      connector,
+      syntheticDetail: !hasDetail,
+      fromContext: Boolean(point.fromContext),
+    });
+  });
+
+  const ctaText = brief.cta || cpy.defaultCta;
+  const ctaCandidates = [70, 56, 44, 32].map((max) =>
+    cpy.toSentence(stripTrailingPunctuation(shortenText(ctaText, max))),
+  );
+  scenes.push({
+    id: `s${scenes.length + 1}`,
+    role: "cta",
+    kicker: shortenText(toneCopy.ctaKicker, fmt.kickerMax),
+    headline: shortenText(ctaText, fmt.headlineMax),
+    body: brief.brand.handle ? shortenText(brief.brand.handle, fmt.bodyMax) : "",
+    voice: fitVoice(ctaCandidates, fmt),
+    layout: "cta",
+  });
+
+  const plan = {
+    version: 1,
+    mode: "short",
+    title: shortenText(brief.title, 90),
+    language: lang,
+    tone: brief.tone,
+    style: brief.style,
+    scenes,
+    meta: {
+      writer: "offline",
+      writerLabel: "Compositor local de contexto",
+      variant: variant || "default",
+      tone: brief.tone,
+    },
+  };
+  reindexPlan(plan, lang);
+  return plan;
+}
+
+/** Sanitize optional data panels used by long-form explainer scenes (landscape infographics). */
+export function sanitizeVisual(rawVisual) {
+  if (!rawVisual || typeof rawVisual !== "object") return null;
+  const type = String(rawVisual.type || "").toLowerCase();
+  if (type === "metrics") {
+    const rawItems = Array.isArray(rawVisual.items) ? rawVisual.items : [];
+    const items = rawItems
+      .slice(0, 3)
+      .map((item) => ({
+        value: shortenText(String(item?.value ?? item?.valor ?? ""), 12),
+        label: shortenText(String(item?.label ?? item?.etiqueta ?? ""), 46),
+      }))
+      .filter((item) => item.value && item.label);
+    return items.length >= 2 ? { type: "metrics", items } : null;
+  }
+  if (type === "bars") {
+    const rawItems = Array.isArray(rawVisual.items) ? rawVisual.items : [];
+    const items = rawItems
+      .slice(0, 5)
+      .map((item) => {
+        const numeric = Number(item?.value ?? item?.valor);
+        const value = Number.isFinite(numeric) && numeric > 0 ? numeric : 1;
+        const label = shortenText(String(item?.label ?? item?.etiqueta ?? ""), 22);
+        const fallbackDisplay = Number.isFinite(numeric) ? String(numeric).replace(".", ",") : "";
+        const display = shortenText(String(item?.display ?? item?.texto ?? fallbackDisplay), 14);
+        return { label, value, display };
+      })
+      .filter((item) => item.label && item.display);
+    if (items.length < 2) return null;
+    const explicitMax = Number(rawVisual.max);
+    const max = Number.isFinite(explicitMax) && explicitMax > 0 ? explicitMax : Math.max(...items.map((item) => item.value));
+    return {
+      type: "bars",
+      items: items.map((item) => ({
+        ...item,
+        pct: Math.round((Math.max(3, Math.min(100, (item.value / max) * 100)) + Number.EPSILON) * 10) / 10,
+      })),
+    };
+  }
+  return null;
+}
+
+/**
+ * Normalize an explicitly authored script (long-form explainers, academic videos, etc.).
+ * The rest of the pipeline still applies its plan checks, auto-revisions, voice-first timing,
+ * visual QA, repair loop and rendering.
+ */
+export function normalizeScriptPlan(scriptInput, brief, format = FORMATS[brief.format] || FORMATS.portrait, options = {}) {
+  const raw = Array.isArray(scriptInput) ? { scenes: scriptInput } : scriptInput;
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.scenes)) {
+    throw new Error('El guion debe ser un objeto con "scenes" (o un arreglo de escenas).');
+  }
+  const rawScenes = raw.scenes.filter((scene) => scene && typeof scene === "object");
+  if (rawScenes.length < 2) throw new Error("El guion necesita al menos 2 escenas.");
+  if (rawScenes.length > 200) throw new Error("El guion supera el máximo de 200 escenas.");
+  const lang = brief.language === "en" ? "en" : "es";
+  const scenes = rawScenes.map((scene, index) => {
+    const headline = String(scene.headline ?? scene.titular ?? "").replace(/\s+/g, " ").trim();
+    const voice = String(scene.voice ?? scene.locucion ?? scene.narration ?? "").replace(/\s+/g, " ").trim();
+    if (!headline) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
+    if (!voice) throw new Error(`La escena ${index + 1} del guion no tiene locución (voice).`);
+    const visual = sanitizeVisual(scene.visual);
+    return {
+      id: `s${index + 1}`,
+      role: "section",
+      kicker: String(scene.kicker ?? scene.etiqueta ?? "").replace(/\s+/g, " ").trim(),
+      headline,
+      body: String(scene.body ?? scene.cuerpo ?? "").replace(/\s+/g, " ").trim(),
+      voice,
+      layout: "section",
+      ...(visual ? { visual } : {}),
+    };
+  });
+  scenes[0].role = "hook";
+  scenes[0].layout = scenes[0].visual ? "data" : "hero";
+  const lastScene = scenes[scenes.length - 1];
+  lastScene.role = "cta";
+  lastScene.layout = lastScene.visual ? "data" : "cta";
+  for (let i = 1; i < scenes.length - 1; i += 1) {
+    scenes[i].role = "section";
+    scenes[i].layout = scenes[i].visual ? "data" : "section";
+  }
+  const longform =
+    raw.longform === true ||
+    brief.duration > 75 ||
+    scenes.some(
+      (scene) =>
+        scene.voice.length > format.voiceMaxChars || wordCount(scene.voice) > format.voiceMaxWords,
+    );
+  scenes.forEach((scene, idx) => {
+    if (scene.kicker) return;
+    if (scene.role === "hook") scene.kicker = lang === "es" ? "Contexto" : "Context";
+    else if (scene.role === "cta") scene.kicker = lang === "es" ? "Cierre" : "Closing";
+    else scene.kicker = lang === "es" ? `Escena ${String(idx + 1).padStart(2, "0")}` : `Scene ${String(idx + 1).padStart(2, "0")}`;
+  });
+  const plan = {
+    version: 1,
+    mode: longform ? "longform" : "short",
+    title: shortenText(String(raw.title || brief.title), 90),
+    language: lang,
+    tone: brief.tone,
+    style: brief.style,
+    scenes,
+    meta: {
+      writer: "script",
+      writerLabel:
+        raw.label || (lang === "es" ? "Guion estructurado" : "Structured script"),
+      source: options.source || "script",
+      tone: brief.tone,
+    },
+  };
+  return plan;
+}
+
+/** Validate and normalize a structured plan returned by an LLM. Throws on structurally invalid output. */
+export function normalizeLlmPlan(raw, brief, format = FORMATS[brief.format] || FORMATS.portrait) {
+  const fmt = format;
+  const lang = brief.language === "en" ? "en" : "es";
+  const cpy = COPY[lang];
+  const toneCopy = cpy.tones[brief.tone] || cpy.tones.cercano;
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.scenes)) {
+    throw new Error("El LLM no devolvió un objeto con la lista de escenas.");
+  }
+  const rawScenes = raw.scenes.filter((scene) => scene && typeof scene === "object");
+  if (rawScenes.length < 3) {
+    throw new Error("El guion del LLM debe tener al menos 3 escenas (hook, puntos y cierre).");
+  }
+  if (rawScenes.length > 9) {
+    throw new Error("El guion del LLM tiene demasiadas escenas (máximo 9).");
+  }
+  const scenes = rawScenes.map((scene, index) => {
+    const headline = shortenText(String(scene.headline || "").trim(), 240);
+    const voice = String(scene.voice || "").replace(/\s+/g, " ").trim();
+    if (!headline) throw new Error(`La escena ${index + 1} del LLM no tiene titular.`);
+    if (!voice) throw new Error(`La escena ${index + 1} del LLM no tiene locución.`);
+    let role = scene.role;
+    if (!["hook", "point", "cta"].includes(role)) {
+      role = index === 0 ? "hook" : index === rawScenes.length - 1 ? "cta" : "point";
+    }
+    return {
+      id: `s${index + 1}`,
+      role,
+      kicker: shortenText(String(scene.kicker || "").trim(), 160),
+      headline,
+      body: shortenText(String(scene.body || "").trim(), 400),
+      voice,
+      layout: role === "hook" ? "hero" : role === "cta" ? "cta" : "point",
+    };
+  });
+  // Enforce role order: first hook, last cta, middle points.
+  if (scenes[0].role !== "hook") {
+    scenes[0].role = "hook";
+    scenes[0].layout = "hero";
+  }
+  const last = scenes[scenes.length - 1];
+  if (last.role !== "cta") {
+    last.role = "cta";
+    last.layout = "cta";
+  }
+  let points = [];
+  for (let i = 1; i < scenes.length - 1; i += 1) {
+    if (scenes[i].role !== "point") {
+      scenes[i].role = "point";
+      scenes[i].layout = "point";
+    }
+    points.push(scenes[i]);
+  }
+  if (!points.length) throw new Error("El guion del LLM necesita al menos una escena de punto entre hook y CTA.");
+  if (points.length > 5) {
+    points = points.slice(0, 5);
+    const ctaScene = scenes[scenes.length - 1];
+    scenes.splice(1, scenes.length, ...points, ctaScene);
+  }
+  // Fill missing kickers/body for hook and cta, and standard point labels.
+  scenes[0].kicker = scenes[0].kicker || shortenText(toneCopy.hookKicker, fmt.kickerMax);
+  scenes[0].body = scenes[0].body || shortenText(brief.bigIdea && brief.bigIdea !== brief.title ? brief.bigIdea : "", fmt.bodyMax);
+  const ctaScene = scenes[scenes.length - 1];
+  ctaScene.kicker = ctaScene.kicker || shortenText(toneCopy.ctaKicker, fmt.kickerMax);
+  ctaScene.body = ctaScene.body || shortenText(brief.brand.handle || "", fmt.bodyMax);
+  const plan = {
+    version: 1,
+    mode: "short",
+    title: shortenText(String(raw.title || brief.title), 90),
+    language: lang,
+    tone: brief.tone,
+    style: brief.style,
+    scenes,
+    meta: {
+      writer: "llm",
+      writerLabel: `LLM (${raw._model || "openai-compatible"})`,
+      tone: brief.tone,
+    },
+  };
+  reindexPlan(plan, lang);
+  return plan;
+}
+
+export async function writePlan(brief, runtime, options = {}) {
+  const fmt = FORMATS[brief.format] || FORMATS.portrait;
+  if (options.script && options.ignoreScript !== true) {
+    return normalizeScriptPlan(options.script, brief, fmt, {
+      source: options.scriptSource || "script",
+    });
+  }
+  if (runtime.llm?.configured && options.useLlm !== false) {
+    try {
+      const raw = await requestLlmPlan(runtime, brief, fmt, {
+        fetchImpl: options.fetchImpl,
+        onEvent: options.onEvent,
+      });
+      const plan = normalizeLlmPlan(raw, brief, fmt);
+      plan.meta.model = runtime.llm.model;
+      plan.meta.writerLabel = `LLM (${runtime.llm.model})`;
+      return plan;
+    } catch (error) {
+      if (typeof options.onEvent === "function") {
+        options.onEvent({
+          type: "warning",
+          message: `El LLM no se pudo usar (${error.message}); se continúa con el compositor local de contexto.`,
+        });
+      }
+      const fallback = buildOfflinePlan(brief, fmt);
+      fallback.meta.fallbackFromLlmError = String(error.message || error).slice(0, 240);
+      return fallback;
+    }
+  }
+  return buildOfflinePlan(brief, fmt);
+}
+
+export { COPY as SCRIPT_COPY, extractPointsFromContext };

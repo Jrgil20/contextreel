@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="ContextReel: creador de videos ligero, audio-first y con contexto. Un brief se convierte en guion, voz, escenas y MP4; el estudio revisa y corrige por ti." />
+    <title>ContextReel — estudio de video con contexto</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="topbar-left">
+          <a class="logo" href="/" aria-label="ContextReel, inicio">
+            <span class="logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+                <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg)" />
+                <path d="M13 10.4v11.2L22 16l-9-5.6z" fill="#0b1020" />
+                <defs>
+                  <linearGradient id="lg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#9b80ff" />
+                    <stop offset="1" stop-color="#34d399" />
+                  </linearGradient>
+                </defs>
+              </svg>
+            </span>
+            <span class="logo-text">Context<span>Reel</span></span>
+          </a>
+          <p class="tagline">Un brief. Cero idas y vueltas. MP4 listo.</p>
+        </div>
+        <div class="chips" id="statusChips" aria-label="Estado del motor y proveedores"></div>
+      </header>
+
+      <main class="layout">
+        <section class="panel form-panel" aria-labelledby="brief-title">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Paso único</p>
+              <h1 id="brief-title">Contexto del video</h1>
+              <p class="sub">Escribe el contexto una vez. El estudio redacta, locuta, monta, revisa y corrige por ti: no necesitas mandar prompt tras prompt.</p>
+            </div>
+            <button type="button" class="ghost small" id="loadDemoBtn" title="Rellenar el formulario con el brief de demostración">Cargar ejemplo</button>
+          </div>
+
+          <form id="briefForm" novalidate>
+            <div class="field">
+              <label for="title">Tema o titular <span class="req" aria-hidden="true">*</span></label>
+              <input id="title" name="title" type="text" maxlength="140" required autocomplete="off" placeholder="Ej: Videos con contexto, sin ir prompt a prompt" />
+              <p class="hint">Se usa como gancho visual y punto de partida de la locución.</p>
+            </div>
+
+            <div class="field">
+              <label for="bigIdea">Idea central</label>
+              <textarea id="bigIdea" name="bigIdea" rows="2" maxlength="260" placeholder="Una frase que resume qué debe quedar claro."></textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="audience">Audiencia</label>
+                <input id="audience" name="audience" type="text" maxlength="120" placeholder="Ej: creadores y equipos pequeños" />
+              </div>
+              <div class="field">
+                <label for="goal">Objetivo</label>
+                <input id="goal" name="goal" type="text" maxlength="200" placeholder="¿Qué debe lograr quien lo vea?" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label for="cta">Llamada a la acción (CTA)</label>
+                <input id="cta" name="cta" type="text" maxlength="180" placeholder="Ej: Crea tu primer video con ContextReel." />
+              </div>
+              <div class="field">
+                <label for="tone">Tono</label>
+                <select id="tone" name="tone"></select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label for="keyPoints">Puntos clave</label>
+                <span class="hint-inline">Uno por línea · opcional: <code>Titular | explicación</code></span>
+              </div>
+              <textarea id="keyPoints" name="keyPoints" rows="6" placeholder="Un brief, todo el contexto | Tema, audiencia y marca alimentan guion, voz y escenas."></textarea>
+              <p class="hint">Hasta 5 puntos. Si el video no cabe en la duración elegida, el estudio condensa el guion y registra cada decisión en el historial.</p>
+            </div>
+
+            <div class="field">
+              <label for="context">Contexto adicional <span class="optional">opcional</span></label>
+              <textarea id="context" name="context" rows="3" maxlength="6000" placeholder="Notas, datos, fuentes o frases que se deben respetar. Si faltan puntos clave, se extraen de aquí."></textarea>
+            </div>
+
+            <fieldset class="group">
+              <legend>Formato y estilo</legend>
+              <div class="grid-3">
+                <div class="field">
+                  <label for="format">Formato</label>
+                  <select id="format" name="format"></select>
+                </div>
+                <div class="field">
+                  <label for="duration">Duración objetivo</label>
+                  <select id="duration" name="duration"></select>
+                </div>
+                <div class="field">
+                  <label for="resolution">Calidad</label>
+                  <select id="resolution" name="resolution">
+                    <option value="720p">720p ligero</option>
+                    <option value="1080p">Full HD 1080p</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="style">Estilo visual</label>
+                  <select id="style" name="style"></select>
+                </div>
+                <div class="field">
+                  <label for="language">Idioma</label>
+                  <select id="language" name="language"></select>
+                </div>
+                <div class="field">
+                  <label for="voice">Voz</label>
+                  <select id="voice" name="voice"></select>
+                </div>
+              </div>
+            </fieldset>
+
+            <details class="details">
+              <summary>Marca, colores y ajuste creativo <span class="optional">opcional</span></summary>
+              <div class="details-body">
+                <div class="grid-2">
+                  <div class="field">
+                    <label for="brandName">Nombre de marca</label>
+                    <input id="brandName" type="text" maxlength="48" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="handle">Handle</label>
+                    <input id="handle" type="text" maxlength="30" placeholder="@tuusuario" autocomplete="off" />
+                  </div>
+                </div>
+                <div class="field color-field">
+                  <label class="check"><input type="checkbox" id="useCustomColors" /> Usar colores propios</label>
+                  <div class="color-inputs">
+                    <label for="brandBg">Fondo <input type="color" id="brandBg" value="#0b1020" /></label>
+                    <label for="brandAccent">Acento <input type="color" id="brandAccent" value="#8b6cff" /></label>
+                  </div>
+                </div>
+                <p class="hint">Si un color propio no cumple contraste WCAG, se ajusta automáticamente y el ajuste queda anotado en el historial.</p>
+                <div class="field">
+                  <label for="adjustment">Ajuste creativo <span class="optional">opcional</span></label>
+                  <input id="adjustment" type="text" maxlength="400" placeholder="Ej: más directo, enfócate en principiantes, evita tecnicismos" />
+                  <p class="hint">Solo se aplica si conectas un LLM para el guion. El compositor local sigue el contexto estructurado y no requiere API keys.</p>
+                </div>
+              </div>
+            </details>
+
+            <div class="submit-row">
+              <button type="submit" class="primary" id="createBtn">
+                <span class="btn-label" id="createBtnLabel">Crear video</span>
+                <span class="spinner" id="createSpinner" hidden aria-hidden="true"></span>
+              </button>
+              <p class="submit-note">Las correcciones se aplican y verifican dentro de esta misma ejecución. Al terminar, el historial muestra qué encontró y qué cambió.</p>
+            </div>
+            <p class="form-error" id="formError" role="alert" hidden></p>
+          </form>
+        </section>
+
+        <section class="panel studio-panel" aria-labelledby="studio-title">
+          <div class="panel-head studio-head">
+            <div>
+              <p class="eyebrow">Estudio</p>
+              <h2 id="studio-title">Tu video</h2>
+            </div>
+            <span class="badge" id="jobBadge" hidden></span>
+          </div>
+
+          <div id="emptyState" class="empty-state">
+            <div class="empty-art" aria-hidden="true">
+              <div class="empty-frame">
+                <span class="empty-kicker"></span>
+                <span class="empty-line w-90"></span>
+                <span class="empty-line w-70"></span>
+                <span class="empty-line w-45"></span>
+                <span class="empty-caption"></span>
+              </div>
+              <div class="empty-glow"></div>
+            </div>
+            <h3>De un brief completo a un MP4 verificado</h3>
+            <p>Sin idas y vueltas: el estudio escribe el guion con tu contexto, genera la voz, sincroniza las escenas contra la duración real del audio y corrige lo que encuentre antes de renderizar.</p>
+            <ol class="empty-steps">
+              <li><span>1</span><div><strong>Contexto</strong><small>Tema, audiencia, puntos clave, marca y CTA.</small></div></li>
+              <li><span>2</span><div><strong>Guion y voz</strong><small>Escenas breves, subtítulos y locución audio-first.</small></div></li>
+              <li><span>3</span><div><strong>Auto-revisión</strong><small>HyperFrames check + correcciones y nueva comprobación.</small></div></li>
+              <li><span>4</span><div><strong>MP4 listo</strong><small>Render local con HyperFrames + FFmpeg y verificación ffprobe.</small></div></li>
+            </ol>
+            <p class="empty-cta">Completa el formulario y pulsa <strong>Crear video</strong>. El ejemplo ya viene cargado para que lo pruebes en un clic.</p>
+          </div>
+
+          <div id="runningState" class="running" hidden>
+            <div class="progress-head">
+              <span id="progressStage">Preparando…</span>
+              <strong id="progressPct">0%</strong>
+            </div>
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+              <span id="progressFill"></span>
+            </div>
+            <p class="progress-msg" id="progressMessage" aria-live="polite">Iniciando…</p>
+
+            <ol class="pipeline" id="pipelineSteps">
+              <li data-step="contexto"><span class="dot"></span><small>Contexto</small></li>
+              <li data-step="guion"><span class="dot"></span><small>Guion</small></li>
+              <li data-step="voz"><span class="dot"></span><small>Voz</small></li>
+              <li data-step="composicion"><span class="dot"></span><small>Composición</small></li>
+              <li data-step="render"><span class="dot"></span><small>Render</small></li>
+              <li data-step="verificacion"><span class="dot"></span><small>Verificación</small></li>
+            </ol>
+
+            <div id="failureBox" class="failure-box" hidden>
+              <strong>No se pudo completar el video</strong>
+              <p id="failureMessage"></p>
+              <p class="hint">Revisa el mensaje, ajusta el formulario o ejecuta <code>pnpm doctor</code> para comprobar el motor, FFmpeg y la voz.</p>
+            </div>
+
+            <div class="live-iterations-wrap">
+              <h4>Auto-revisión en vivo</h4>
+              <div class="live-iterations" id="liveIterations">
+                <p class="live-empty">Las pasadas de control aparecerán aquí a medida que el estudio las ejecute.</p>
+              </div>
+            </div>
+
+            <details class="log-details" open>
+              <summary>Bitácora en vivo</summary>
+              <div class="event-log" id="eventLog" aria-live="polite"></div>
+            </details>
+          </div>
+
+          <div id="resultState" class="result" hidden>
+            <div class="player-wrap">
+              <video id="resultVideo" controls playsinline preload="metadata"></video>
+            </div>
+            <div class="result-info">
+              <div class="result-title-row">
+                <div>
+                  <h3 id="resultTitle"></h3>
+                  <p class="result-meta" id="resultMeta"></p>
+                </div>
+                <span class="qa-badge" id="qaBadge"></span>
+              </div>
+              <div class="stat-grid" id="statGrid"></div>
+              <div class="actions">
+                <a class="primary" id="downloadVideo" download>Descargar MP4</a>
+                <a class="ghost" id="downloadScript" download>Descargar guion JSON</a>
+                <a class="ghost" id="openVideoNew" target="_blank" rel="noopener">Abrir en pestaña</a>
+              </div>
+              <p class="hint" id="voiceNote"></p>
+            </div>
+
+            <div class="result-sections">
+              <div class="section-card">
+                <h4>Historial de auto-revisión <span class="count-pill" id="iterationCount"></span></h4>
+                <p class="section-sub">Cada pasada revisa el video y, si encuentra algo, lo corrige antes de volver a comprobar. No necesitas pedirlo.</p>
+                <div id="iterationTimeline" class="iteration-timeline"></div>
+              </div>
+              <div class="section-card">
+                <h4>Escenas y guion</h4>
+                <div id="sceneList" class="scene-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <section class="history-section" aria-labelledby="history-title">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Biblioteca local</p>
+            <h2 id="history-title">Videos recientes</h2>
+          </div>
+          <button class="ghost small" id="refreshHistory" type="button">Actualizar</button>
+        </div>
+        <div id="historyGrid" class="history-grid">
+          <p class="empty-history">Aún no hay videos. Crea el primero con el formulario.</p>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>ContextReel · creador de videos ligero con HyperFrames + FFmpeg · todo se procesa en tu máquina.</span>
+        <span id="footVersion"></span>
+      </footer>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

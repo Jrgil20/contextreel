@@ -1,0 +1,334 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { createRuntime, detectCapabilities, ROOT_DIR } from "./config.js";
+import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, FORMATS } from "./pipeline/brief.js";
+import { createVideo } from "./pipeline/index.js";
+import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
+import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
+
+const FLAGS = new Set([
+  "help",
+  "version",
+  "json",
+  "demo",
+  "dense",
+  "open",
+  "no-color",
+]);
+
+function parseArgv(argv) {
+  const out = { _: [], flags: {}, options: {} };
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === "-h") {
+      out.flags.help = true;
+      continue;
+    }
+    if (token === "-v") {
+      out.flags.version = true;
+      continue;
+    }
+    if (!token.startsWith("--")) {
+      out._.push(token);
+      continue;
+    }
+    const eq = token.indexOf("=");
+    if (eq > 2) {
+      out.options[token.slice(2, eq)] = token.slice(eq + 1);
+      continue;
+    }
+    const key = token.slice(2);
+    if (FLAGS.has(key)) {
+      out.flags[key] = true;
+      continue;
+    }
+    const next = argv[i + 1];
+    if (next !== undefined && !next.startsWith("--")) {
+      out.options[key] = next;
+      i += 1;
+    } else {
+      out.flags[key] = true;
+    }
+  }
+  return out;
+}
+
+function readBriefJson(file) {
+  const abs = path.resolve(file);
+  if (!fs.existsSync(abs)) throw new Error(`No existe el archivo de brief: ${abs}`);
+  try {
+    return JSON.parse(fs.readFileSync(abs, "utf8"));
+  } catch (error) {
+    throw new Error(`El brief ${abs} no es JSON válido: ${error.message}`);
+  }
+}
+
+function applyBriefOverrides(brief, options) {
+  const next = { ...brief };
+  const map = {
+    title: "title",
+    "big-idea": "bigIdea",
+    audience: "audience",
+    goal: "goal",
+    cta: "cta",
+    tone: "tone",
+    format: "format",
+    style: "style",
+    voice: "voice",
+    language: "language",
+    resolution: "resolution",
+    adjustment: "adjustment",
+  };
+  for (const [flag, field] of Object.entries(map)) {
+    if (options[flag] !== undefined && options[flag] !== true) next[field] = options[flag];
+  }
+  if (options.duration !== undefined) {
+    const value = Number(options.duration);
+    if (!Number.isFinite(value)) throw new Error("--duration debe ser un número en segundos.");
+    next.duration = value;
+  }
+  if (options.points !== undefined) {
+    const raw = String(options.points);
+    next.keyPoints = raw.includes("\n") ? raw.split(/\r?\n/) : raw.split(";;");
+  }
+  if (options["context-file"]) {
+    next.context = fs.readFileSync(path.resolve(options["context-file"]), "utf8");
+  } else if (options.context) {
+    next.context = options.context;
+  }
+  if (
+    options["brand-name"] !== undefined ||
+    options.handle !== undefined ||
+    options["brand-bg"] !== undefined ||
+    options["brand-accent"] !== undefined
+  ) {
+    next.brand = {
+      ...(brief.brand || {}),
+      ...(options["brand-name"] !== undefined ? { name: options["brand-name"] } : {}),
+      ...(options.handle !== undefined ? { handle: options.handle } : {}),
+      ...(options["brand-bg"] !== undefined ? { background: options["brand-bg"] } : {}),
+      ...(options["brand-accent"] !== undefined ? { accent: options["brand-accent"] } : {}),
+      ...(options["brand-bg"] || options["brand-accent"] ? { useCustomColors: true } : {}),
+    };
+  }
+  return next;
+}
+
+function setTtsOverride(runtime, value) {
+  if (!value) return;
+  const clean = String(value).toLowerCase();
+  if (!["auto", "elevenlabs", "kokoro", "sapi", "silent"].includes(clean)) {
+    throw new Error("--tts debe ser auto, elevenlabs, kokoro, sapi o silent.");
+  }
+  runtime.ttsPreference = clean;
+  runtime.env.CONTEXTREEL_TTS = clean;
+  runtime._capabilities = null;
+}
+
+function printHelp() {
+  const text = `ContextReel ${createRuntime({ useDotEnv: true }).version} — creador de videos ligero, audio-first y con contexto
+
+USO
+  contextreel <comando> [opciones]
+
+COMANDOS
+  serve                       Abre el estudio local (UI web + API + SSE)
+      --port <n>              Puerto (por defecto 4317 o CONTEXTREEL_PORT)
+      --host <host>           Interfaz (por defecto 127.0.0.1)
+      --open                  Abre el navegador al arrancar
+      --data-dir <dir>        Carpeta de proyectos (por defecto ./data)
+  create [brief.json]         Crea un video desde un brief JSON en un solo comando
+      --demo                  Usa el brief de demostración incluido
+      --dense                 Usa el brief de demostración con 5 puntos y 15 s
+      --script <guion.json>   Usa un guion estructurado (video largo, explicativo o académico)
+      --title/--big-idea/--audience/--goal/--cta/--tone/--format/--style/--voice/
+      --language/--resolution/--duration/--points/--context-file/--brand-name/--handle
+      --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
+      --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
+      --project-id <id>       Identificador explícito del proyecto
+      --data-dir <dir>        Carpeta de proyectos
+      --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
+  demo [--dense]              Atajo de create --demo
+  doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz y guion
+  projects                    Lista los videos creados en la carpeta de datos
+  help                        Muestra esta ayuda
+
+EJEMPLOS
+  pnpm demo
+  pnpm create examples/brief-demo-es.json
+  pnpm create --dense --tts kokoro
+  pnpm start
+`;
+  console.log(text);
+}
+
+function printDoctor(runtime, result) {
+  const { tools, capabilities } = result;
+  const line = (label, value) => console.log(`${label.padEnd(22)} ${value}`);
+  console.log(`ContextReel ${runtime.version}`);
+  line("Node.js", process.version);
+  line("HyperFrames", tools.hyperframesCli ? `${tools.hyperframesVersion} · ${tools.hyperframesCli}` : "NO ENCONTRADO (pnpm install)");
+  line("GSAP local", tools.gsapPath || "NO ENCONTRADO");
+  line("FFmpeg", tools.ffmpegPath || "NO ENCONTRADO — instala FFmpeg o define HYPERFRAMES_FFMPEG_PATH");
+  line("FFprobe", tools.ffprobePath || "NO ENCONTRADO — define HYPERFRAMES_FFPROBE_PATH");
+  line("Python", tools.pythonPath || "no encontrado");
+  line("Guion", capabilities.llm.configured ? `${capabilities.llm.label} · ${capabilities.llm.baseUrl}` : "Compositor local de contexto (sin API keys)");
+  line("Voz seleccionada", `${capabilities.tts.selected} · ${capabilities.tts.selectionReason}`);
+  line("  ElevenLabs", capabilities.tts.available.elevenlabs.available ? "disponible (API key detectada)" : "no configurada (opcional)");
+  line("  Kokoro local", capabilities.tts.available.kokoro.available ? "disponible vía hyperframes tts" : "no disponible (pip install kokoro-onnx soundfile)");
+  line("  Windows SAPI", capabilities.tts.available.sapi.available ? "disponible como respaldo" : "no disponible");
+  line("Datos", runtime.dataDir);
+  if (result.hyperframesDoctor) {
+    console.log("\n--- hyperframes doctor ---");
+    console.log(stripAnsi(result.hyperframesDoctor.stdout || result.hyperframesDoctor.stderr).trim());
+  }
+}
+
+async function main() {
+  const argv = parseArgv(process.argv.slice(2));
+  const command = argv._[0] || "help";
+  if (argv.flags.help || command === "help") {
+    printHelp();
+    return;
+  }
+  const baseRuntime = createRuntime({ dataDir: argv.options["data-dir"] });
+  if (argv.flags.version) {
+    console.log(baseRuntime.version);
+    return;
+  }
+
+  if (command === "serve") {
+    const { startServer } = await import("./server.js");
+    await startServer({
+      runtime: createRuntime({ dataDir: argv.options["data-dir"] }),
+      port: argv.options.port ? Number(argv.options.port) : undefined,
+      host: argv.options.host,
+      open: Boolean(argv.flags.open),
+    });
+    return;
+  }
+
+  if (command === "doctor") {
+    const caps = await detectCapabilities(baseRuntime, { refresh: true });
+    const hfDoctor = baseRuntime.tools.hyperframesCli
+      ? await runHyperframesDoctor(baseRuntime).catch((error) => ({ code: 1, stdout: "", stderr: String(error.message || error), elapsedMs: 0 }))
+      : null;
+    const result = {
+      version: baseRuntime.version,
+      node: process.version,
+      dataDir: baseRuntime.dataDir,
+      tools: baseRuntime.tools,
+      capabilities: caps,
+      hyperframesDoctor: hfDoctor,
+      ok: Boolean(caps.engine.ready),
+    };
+    if (argv.flags.json) console.log(JSON.stringify(result, null, 2));
+    else printDoctor(baseRuntime, result);
+    if (!caps.engine.ready) process.exitCode = 1;
+    return;
+  }
+
+  if (command === "projects") {
+    const projects = listStoredProjects(baseRuntime);
+    if (argv.flags.json) {
+      console.log(JSON.stringify(projects.map((p) => ({
+        id: p.id, status: p.status, title: p.brief?.title, createdAt: p.createdAt,
+        duration: p.timeline?.totalDuration, video: p.outputs?.videoUrl,
+      })), null, 2));
+      return;
+    }
+    if (!projects.length) {
+      console.log("Todavía no hay videos. Ejecuta `pnpm demo` o `pnpm start`.");
+      return;
+    }
+    for (const project of projects) {
+      const paths = projectPaths(baseRuntime, project.id);
+      const title = project.brief?.title || "(sin título)";
+      console.log(`${project.id}  ${project.status.padEnd(9)}  ${title}`);
+      if (project.status === "completed") {
+        console.log(`   video: ${path.join(paths.outputDir, "video.mp4")}`);
+        console.log(`   duración: ${project.timeline?.totalDuration}s · iteraciones: ${project.iterations?.length ?? 0} · cambios: ${project.summary?.changes ?? 0}`);
+      } else if (project.error) {
+        console.log(`   error: ${project.error}`);
+      }
+    }
+    return;
+  }
+
+  if (command === "create" || command === "demo") {
+    const jsonMode = Boolean(argv.flags.json);
+    const log = (message) => {
+      if (jsonMode) process.stderr.write(`${message}\n`);
+      else console.log(message);
+    };
+    setTtsOverride(baseRuntime, argv.options.tts);
+    let rawBrief;
+    if (command === "demo" || argv.flags.demo || argv.flags.dense) {
+      rawBrief = argv.flags.dense ? DEMO_BRIEF_DENSE : DEMO_BRIEF;
+      rawBrief = applyBriefOverrides(rawBrief, argv.options);
+    } else if (argv._[1]) {
+      rawBrief = applyBriefOverrides(readBriefJson(argv._[1]), argv.options);
+    } else {
+      throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm create examples/brief-demo-es.json");
+    }
+    // Validate CLI options early for clearer errors.
+    normalizeBrief(rawBrief);
+    if (argv.options["tts-speed"] !== undefined) {
+      const speed = Number(argv.options["tts-speed"]);
+      if (!Number.isFinite(speed) || speed < 0.7 || speed > 1.25) {
+        throw new Error("--tts-speed debe ser un número entre 0.7 y 1.25.");
+      }
+      baseRuntime.env.CONTEXTREEL_TTS_SPEED = String(speed);
+    }
+    const script = argv.options.script
+      ? readBriefJson(argv.options.script)
+      : undefined;
+    const project = await createVideo(baseRuntime, rawBrief, {
+      projectId: argv.options["project-id"] || undefined,
+      script,
+      scriptSource: argv.options.script ? path.basename(path.resolve(argv.options.script)) : undefined,
+      onEvent: (event) => {
+        if (event.type === "progress") {
+          log(`[${String(event.progress).padStart(3, " ")}%] ${event.message}`);
+        } else if (event.type === "iteration") {
+          const it = event.iteration;
+          const fixes = (it.changes || []).length;
+          log(`   · Pasada ${it.n} [${it.stage}] ${it.passed ? "OK" : "con hallazgos"}${fixes ? ` · ${fixes} corrección(es) automática(s)` : ""}`);
+        } else if (event.type === "warning") {
+          log(`   ! ${event.message}`);
+        } else if (event.type === "error") {
+          log(`   x ${event.message}`);
+        }
+      },
+    });
+    if (jsonMode) {
+      console.log(JSON.stringify(project, null, 2));
+    } else {
+      const paths = projectPaths(baseRuntime, project.id);
+      console.log("");
+      console.log("Video listo.");
+      console.log(`  Proyecto:    ${project.id}`);
+      console.log(`  Archivo:     ${paths.videoFile}`);
+      console.log(`  Portada:     ${project.outputs.poster ? paths.posterFile : "(no disponible)"}`);
+      console.log(`  Guion:       ${paths.scriptFile}`);
+      console.log(`  Duración:    ${project.timeline.totalDuration} s (objetivo ${project.brief.duration} s)`);
+      console.log(`  Resolución:  ${project.video.width}x${project.video.height} · ${Math.round(project.video.sizeBytes / 1024)} KB`);
+      console.log(`  Voz:         ${project.voice.voiceLabel}`);
+      console.log(`  Guion por:   ${project.writer.label}`);
+      console.log(`  Pasadas QA:  ${project.iterations.length} · correcciones automáticas: ${project.summary.changes}`);
+      for (const entry of project.iterations) {
+        for (const change of entry.changes || []) console.log(`    - [${entry.stage}] ${change.detail}`);
+      }
+    }
+    return;
+  }
+
+  throw new Error(`Comando desconocido: ${command}. Usa \`contextreel help\`.`);
+}
+
+main().catch((error) => {
+  console.error(`Error: ${error.message || error}`);
+  if (process.env.CONTEXTREEL_DEBUG) console.error(error.stack);
+  process.exitCode = 1;
+});

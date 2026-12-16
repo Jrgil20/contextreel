@@ -1,0 +1,117 @@
+import fs from "node:fs";
+import path from "node:path";
+import { childEnv } from "../config.js";
+import { extractLastJson, runCommand } from "./proc.js";
+
+export function stripAnsi(text) {
+  return String(text || "").replace(/\u001b\[[0-9;]*m/g, "");
+}
+
+function tailLines(text, count = 10, maxChars = 1400) {
+  const lines = stripAnsi(text)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.slice(-count).join("\n").slice(-maxChars);
+}
+
+export function requireHyperframes(runtime) {
+  if (!runtime.tools.hyperframesCli || !fs.existsSync(runtime.tools.hyperframesCli)) {
+    throw new Error(
+      "No se encontró el CLI de HyperFrames. Ejecuta `pnpm install` en la raíz del proyecto (dependencia hyperframes@0.10.46).",
+    );
+  }
+}
+
+export async function runHyperframes(runtime, args, { cwd = runtime.rootDir, timeoutMs = 180000 } = {}) {
+  requireHyperframes(runtime);
+  const startedAt = Date.now();
+  const res = await runCommand(process.execPath, [runtime.tools.hyperframesCli, ...args], {
+    cwd,
+    env: childEnv(runtime),
+    timeoutMs,
+  });
+  return { ...res, elapsedMs: Date.now() - startedAt };
+}
+
+export async function runHyperframesDoctor(runtime) {
+  const res = await runHyperframes(runtime, ["doctor"], { timeoutMs: 60000 });
+  return {
+    code: res.code,
+    stdout: stripAnsi(res.stdout),
+    stderr: stripAnsi(res.stderr),
+    elapsedMs: res.elapsedMs,
+  };
+}
+
+/**
+ * Run `hyperframes check --json` and return the parsed report. A non-zero exit code with a valid
+ * JSON report is returned normally so the caller can inspect and auto-repair findings.
+ */
+export async function runCheck(runtime, compositionDir, { timeoutMs = 240000, samples = 9 } = {}) {
+  const args = ["check", "--json", "--no-cache", "--samples", String(samples)];
+  const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs });
+  const report = extractLastJson(res.stdout) || extractLastJson(res.stderr);
+  if (!report) {
+    const detail = tailLines(`${res.stderr}\n${res.stdout}`, 14);
+    throw new Error(
+      `HyperFrames check no produjo un reporte JSON (código ${res.code}${res.timedOut ? ", tiempo agotado" : ""}). ${detail}`,
+    );
+  }
+  return {
+    report,
+    exitCode: res.code,
+    elapsedMs: res.elapsedMs,
+    stdout: res.stdout,
+    stderr: stripAnsi(res.stderr),
+    timedOut: res.timedOut,
+  };
+}
+
+export async function renderComposition(
+  runtime,
+  compositionDir,
+  outputFile,
+  { format, resolution = "720p", fps = 30, quality = "looks", timeoutMs = 900000 } = {},
+) {
+  fs.mkdirSync(path.dirname(outputFile), { recursive: true });
+  const args = [
+    "render",
+    "-o",
+    outputFile,
+    "--fps",
+    String(fps),
+    "--quality",
+    quality,
+    "--format",
+    "mp4",
+  ];
+  if (resolution === "1080p") {
+    args.push("--resolution", format?.hdResolution || "portrait");
+  }
+  const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs });
+  if (res.code !== 0 || !fs.existsSync(outputFile)) {
+    const detail = tailLines(`${res.stderr}\n${res.stdout}`, 14);
+    throw new Error(
+      `HyperFrames render falló (código ${res.code}${res.timedOut ? ", tiempo agotado" : ""}). ${detail || "sin detalle"}`,
+    );
+  }
+  return {
+    code: res.code,
+    outputFile,
+    elapsedMs: res.elapsedMs,
+    stdout: res.stdout,
+    stderr: stripAnsi(res.stderr),
+  };
+}
+
+/** Ask HyperFrames to download/verify its Chrome headless shell if a check fails before the browser exists. */
+export async function ensureHyperframesBrowser(runtime) {
+  const res = await runHyperframes(runtime, ["browser", "ensure"], { timeoutMs: 600000 });
+  return {
+    ok: res.code === 0,
+    stdout: stripAnsi(res.stdout),
+    stderr: stripAnsi(res.stderr),
+    elapsedMs: res.elapsedMs,
+  };
+}

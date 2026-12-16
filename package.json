@@ -1,0 +1,32 @@
+{
+  "name": "contextreel",
+  "version": "0.1.0",
+  "description": "Creador de videos ligero, audio-first y con contexto: un brief se convierte en guion, voz, escenas y MP4; se auto-revisa y corrige sin prompts encadenados.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Jesús Gil (Jrgil20)",
+  "homepage": "https://github.com/Jrgil20/contextreel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jrgil20/contextreel.git"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "bin": {
+    "contextreel": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js serve",
+    "dev": "node src/cli.js serve --open",
+    "create": "node src/cli.js create",
+    "demo": "node src/cli.js demo",
+    "doctor": "node src/cli.js doctor",
+    "test": "node --test test/*.test.js",
+    "test:integration": "node --test test/integration.test.js"
+  },
+  "dependencies": {
+    "hyperframes": "0.10.46"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

@@ -1,0 +1,26 @@
+{
+  "title": "Videos con contexto, sin ir prompt a prompt",
+  "bigIdea": "Un brief completo se convierte en guion, voz, escenas y MP4 final.",
+  "audience": "creadores y equipos pequeños",
+  "goal": "producir videos cortos sin encadenar prompts",
+  "tone": "cercano",
+  "language": "es",
+  "keyPoints": [
+    "Un brief, todo el contexto | Tema, audiencia, puntos clave y marca alimentan guion, voz y escenas.",
+    "Audio primero, escenas sincronizadas | La duración real de la voz manda: nada de textos desfasados.",
+    "Se revisa y se corrige solo | Cada pasada detecta excesos de duración o problemas de layout y los ajusta.",
+    "MP4 listo para publicar | HyperFrames y FFmpeg renderizan en local, sin subir tu contenido a la nube."
+  ],
+  "context": "ContextReel es un creador de videos ligero: funciona en local, usa HyperFrames como motor de composición y FFmpeg para renderizar.",
+  "cta": "Crea tu primer video con ContextReel.",
+  "brand": {
+    "name": "ContextReel",
+    "handle": "@jrgil20"
+  },
+  "format": "portrait",
+  "duration": 20,
+  "style": "nocturno",
+  "voice": "auto",
+  "resolution": "720p",
+  "adjustment": ""
+}
