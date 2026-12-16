@@ -288,6 +288,34 @@ test("planVisualRepairs amplía tiempo de lectura y retima la línea de tiempo",
   assert.equal(repair.plan.scenes[0].voice, plan.scenes[0].voice, "la voz no se toca");
 });
 
+test("planVisualRepairs entiende el mensaje de última línea (closing line)", () => {
+  const brief = normalizeBrief({ duration: 20 });
+  const fmt = FORMATS.portrait;
+  const plan = makePlan();
+  const timeline = {
+    totalDuration: 12,
+    scenes: [{ id: "s1", duration: 12, start: 0, end: 12 }],
+  };
+  const findings = [
+    {
+      section: "craft",
+      severity: "warning",
+      code: "line_unread",
+      selector: "#s29-cap-5",
+      message: 'The film\'s last line "su descarga." (2 words) is on screen 0.97 s (±0.02 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends.',
+    },
+  ];
+  const repair = planVisualRepairs(
+    { findings, totalFindings: 1 },
+    { density: 0, forceHighContrast: false, trimPass: 0 },
+    { plan: { ...plan, scenes: [{ ...plan.scenes[0], id: "s29" }] }, timeline: { totalDuration: 12, scenes: [{ id: "s29", duration: 12, start: 0, end: 12 }] }, brief, format: fmt },
+  );
+  assert.equal(repair.changes.length, 1);
+  assert.equal(repair.changes[0].code, "READING_TIME_ADDED");
+  assert.equal(repair.timeline.scenes[0].duration, 18, "necesita 6 s extra (tope) para una línea de cierre de 2 palabras");
+  assert.ok(repair.changes[0].detail.includes("s29 +6.00 s"));
+});
+
 test("retimeWithReadingBoosts recalcula inicios y fin sin perder precisión", () => {
   const timeline = {
     totalDuration: 8,
