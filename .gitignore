@@ -1,6 +1,7 @@
 node_modules/
 data/
 output/
+entregables/
 .env
 *.log
 .hyperframes/
