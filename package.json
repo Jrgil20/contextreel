@@ -23,7 +23,7 @@
     "demo": "node src/cli.js demo",
     "doctor": "node src/cli.js doctor",
     "test": "node --test test/*.test.js",
-    "test:integration": "node --test test/integration.test.js"
+    "test:integration": "node --test test/render.integration.js"
   },
   "dependencies": {
     "hyperframes": "0.10.46"
