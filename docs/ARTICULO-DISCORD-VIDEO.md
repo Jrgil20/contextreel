@@ -7,14 +7,12 @@
 
 | Elemento | Ubicación / valor |
 | --- | --- |
-| **Video final (v2, QA limpio)** | `G:\work\contextreel\data\projects\articulo-discord-v2\output\video.mp4` |
-| Copia para entrega | `G:\work\contextreel\entregables\Video_Explicativo_Discord_Cache_Tekhne.mp4` |
-| Portada | `G:\work\contextreel\data\projects\articulo-discord-v2\output\poster.jpg` |
-| Guion final (JSON) | `G:\work\contextreel\data\projects\articulo-discord-v2\script.json` |
+| **Video final (v2, QA limpio)** | `G:\work\contextreel-entregables\Video_Explicativo_Discord_Cache_Tekhne.mp4` (copia local fuera del repo; el MP4 no se versiona en Git) |
+| Portada | `G:\work\contextreel-entregables\Portada_Video_Discord_Cache_Tekhne.jpg` |
+| Guion final (JSON) | `G:\work\contextreel-entregables\Guion_Video_Discord_Cache.json` |
 | Guion fuente editable | `examples/articulo-discord/guion.json` |
 | Brief | `examples/articulo-discord/brief.json` |
-| Proyecto HyperFrames | `G:\work\contextreel\data\projects\articulo-discord-v2\composition\` |
-| Reportes de check | `G:\work\contextreel\data\projects\articulo-discord-v2\reports\` |
+| Proyecto HyperFrames y reportes de check | No versionados: se regeneran ejecutando el pipeline (ver sección 4); evidencia resumida en `G:\work\contextreel-entregables\Evidencia_*.json` |
 | Repositorio | https://github.com/Jrgil20/contextreel |
 
 <!-- V2_RESULTS_START -->
@@ -41,6 +39,16 @@ La primera corrida completa (`articulo-discord-v1`) se conserva como respaldo en
 - **Voz:** Kokoro local, `ef_dora`, velocidad 0.95; volumen medio −17,8 dB, pico −1,1 dB (pistas normalizadas a −16 LUFS).
 - **Pasadas:** 5 (guion OK, voz OK, tres pasadas de composición). La composición inicial tenía dos hallazgos `craft/line_unread` en los últimos fragmentos de subtítulo de las escenas 24 y 29; la auto-revisión amplió la permanencia (s24 +3,00 s, s29 +0,60 s) y luego otros +0,60 s en s29.
 - **Motivo de la v2:** el fragmento final «su descarga.» (2 palabras) seguía mostrándose menos de 2 s porque el troceado anterior dejaba una cola diminuta. Se sustituyó por un **troceado equilibrado por programación dinámica** (`splitCaptionChunks`), que reparte las palabras en fragmentos pares (la última escena queda en 5 fragmentos de 7–8 palabras) y entiende el mensaje de «closing line» de HyperFrames. La v1 se mantiene como evidencia del funcionamiento del bucle de auto-revisión y como respaldo reproducible.
+
+### Intento con ElevenLabs (2026-12-20, bloqueado por cuota — sin MP4)
+
+Se probó una clave temporal de ElevenLabs (plan gratuito) para regenerar el video con voz neuronal de ElevenLabs en lugar de Kokoro. La clave se guardó solo en `.env` (ignorado por Git), se borró al terminar y nunca se versionó ni se guardó en Engram.
+
+- **Restricción de voces:** la voz de biblioteca Rachel (`21m00Tcm4TlvDq8ikWAM`) devolvió `HTTP 402 paid_plan_required` («Free users cannot use library voices via the API»). Las voces predefinidas Sarah (`EXAVITQu4vr4xnSDxMaL`), Adam (`pNInz6obpgDQGcFmaJgB`) y George (`JBFqnCBsd6RMkjVDRZzb`) —y otra voz adicional probada— respondieron `200`. Se eligió **Sarah** con `eleven_multilingual_v2`.
+- **Primera síntesis completa (29/29 escenas):** el audio real de ElevenLabs llevó el video a **447,73 s (7:27)**, por encima del máximo de 7 min. El estimador de duración del pipeline usa ~2,75 palabras/s; ElevenLabs habló a ~2,1 palabras/s en español, por lo que subestimó el tiempo real.
+- **Auto-revisión y segunda síntesis:** el bucle recortó solo `s21` (43 → 30 palabras) y lanzó una segunda síntesis completa de las 29 escenas. La cuota gratuita de **10 000 créditos** se agotó en la escena **27/29**: `quota_exceeded` (quedaban 33 créditos y la escena requería 159).
+- **Resultado:** el proyecto `articulo-discord-eleven` quedó `failed`; se movió fuera del historial del estudio a `data/failed-attempts/articulo-discord-eleven/` y no produjo MP4. El video oficial sigue siendo la **v2 con Kokoro** (365,09 s).
+- **Para reintentar con ElevenLabs:** contar con más créditos o plan de pago (una pasada completa de este guion consumió ~5 700 créditos; la segunda pasada agotó el resto), usar una voz permitida por la cuenta y **recortar el guion a ~850–860 palabras** para caber en 7 min a ese ritmo. Mejora pendiente del pipeline: estimar la duración con la velocidad real del proveedor (o medir una escena de prueba) antes de decidir recortes y re-sintetizar solo las escenas modificadas en vez de todas.
 
 ## 2. Herramientas de inteligencia artificial utilizadas y proceso
 
@@ -109,3 +117,4 @@ El comando crea un nuevo proyecto en `data/projects/<timestamp>-<hex>/` (o usa `
 - [ ] Artículo final en formato descargable (máx. 5 páginas) con la estructura exigida.
 - [ ] Anexos A y B (ya están en el documento fuente del artículo; exportarlos como soporte descargable si el aula lo requiere).
 - [ ] Subir el artículo, el video y los anexos al espacio de tarea del aula virtual (requiere credenciales del usuario).
+- [ ] Opcional: regenerar con voz ElevenLabs si se dispone de más créditos/plan y se recorta el guion a ~850–860 palabras (ver «Intento con ElevenLabs»).
