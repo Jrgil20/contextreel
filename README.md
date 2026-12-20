@@ -157,7 +157,7 @@ Orden automático (`CONTEXTREEL_TTS=auto`): **ElevenLabs → Kokoro local → Wi
 
 | Motor | Requisitos | Notas |
 | --- | --- | --- |
-| `elevenlabs` | `ELEVENLABS_API_KEY`, opcional `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL_ID` | Modo audio-first; un MP3 por escena; reintento simple ante 429/5xx. |
+| `elevenlabs` | `ELEVENLABS_API_KEY`, opcional `ELEVENLABS_VOICE_ID` / `ELEVENLABS_MODEL_ID` | Modo audio-first; un MP3 por escena; reintento simple ante 429/5xx. En cuentas gratuitas (probado 2026-12): voces de biblioteca como Rachel (`21m00Tcm4TlvDq8ikWAM`) pueden responder `402 paid_plan_required`, mientras Sarah (`EXAVITQu4vr4xnSDxMaL`), Adam (`pNInz6obpgDQGcFmaJgB`) y George (`JBFqnCBsd6RMkjVDRZzb`) funcionaron; la cuota gratuita es de 10 000 créditos y el ritmo real en español (~2,1 palabras/s) es más lento que el estimador del pipeline (2,75), así que un guion largo puede exceder los 7 min y forzar una segunda síntesis que consume cuota. Ver `docs/ARTICULO-DISCORD-VIDEO.md`. |
 | `kokoro` | `python -m pip install --user kokoro-onnx soundfile` | Voz local (español: `ef_dora`; inglés: `af_heart`, `am_adam`, etc.). Reutiliza el modelo cacheado de HyperFrames; sintetiza todas las escenas en un solo proceso Python (`scripts/kokoro-batch.py`) y, si el caché no está, cae al `hyperframes tts` escena por escena. `CONTEXTREEL_TTS_SPEED` (0.7–1.25) regula la velocidad. |
 | `sapi` | Windows + PowerShell | Respaldo con voces instaladas del sistema (`scripts/sapi-tts.ps1`). |
 | `silent` | — | Video sin locución, útil para pruebas. |
@@ -187,7 +187,7 @@ El repositorio incluye el caso de estudio real guardado en `docs/ENCARGO-TEKHNE.
   ```powershell
   pnpm create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95
   ```
-- **Resultado de la corrida de referencia:** ver `docs/ARTICULO-DISCORD-VIDEO.md` (duración final, QA, rutas del MP4 y hallazgos automáticos).
+- **Resultado de la corrida de referencia:** ver `docs/ARTICULO-DISCORD-VIDEO.md` (duración final, QA, rutas del MP4, hallazgos automáticos y el intento posterior con ElevenLabs bloqueado por cuota).
 
 El video explica problema, método, resultados (ANOVA, Tukey, Levene, análisis operacional), discusión, limitaciones y conclusiones, e incluye escenas explícitas sobre **qué herramientas de IA se usaron y cómo fue el proceso**, tal como exige el encargo.
 
@@ -313,6 +313,8 @@ Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 - El render en CPU es aproximadamente 2× el tiempo real del video a 720p (un video de 6 min puede tardar 12–15 min); 1080p multiplica el coste.
 - El render usa `quality=looks` y 30 fps fijos; no hay edición multi-pista ni música de fondo todavía.
 - HyperFrames serializa renders concurrentes con un lock por usuario: la cola del servidor ya ordena los trabajos, pero no lances `pnpm test:integration` en paralelo con un render largo (el segundo esperará al primero).
+- **ElevenLabs en plan gratuito (2026-12):** la API puede rechazar voces de biblioteca (`402 paid_plan_required`), la cuota es de 10 000 créditos y el ritmo real es más lento que el estimador; el intento de regenerar el video del artículo con ElevenLabs se quedó sin cuota en la segunda pasada (ver `docs/ARTICULO-DISCORD-VIDEO.md`). Para videos largos con ElevenLabs: recortar el guion a ~860 palabras o menos, usar una voz permitida por la cuenta y contar créditos para más de una pasada (o mejorar el estimador para usar la velocidad medida del proveedor).
+- El MP4 final y las evidencias binarias/JSON **no se versionan en Git** (se regeneran con el comando documentado o quedan en la carpeta local de entregables); el repositorio remoto contiene todo el código, brief, guion y documentación necesarios para reconstruirlos.
 
 ---
 
