@@ -174,6 +174,24 @@ Tras sintetizar, **cada clip se normaliza con FFmpeg a −16 LUFS y −1.5 dBTP*
 - **Render:** `hyperframes render --format mp4 --fps 30 --quality looks`; en 1080p añade `--resolution` según el formato (portrait / 1080p / 1080p-square). La salida es H.264 + AAC.
 - **Verificación:** `ffprobe` comprueba tamaño, códec de video, dimensiones, duración (±3 %) y pista de audio; se extrae una portada JPG del primer tramo.
 
+### 5.3 Presets de redes sociales con Safe Zones (`2026-Q4`)
+
+Cada preset define márgenes seguros proporcionales (escalables a 720p y 1080p), límites de duración y etiquetado trimestral obligatorio (`quarter`, `specId`, `lastVerified`). `pnpm doctor` y el estudio web comparan `quarter` contra el trimestre actual del sistema para avisar si un preset requiere revisión trimestral.
+
+| Preset | Aspecto | Vigencia | Safe Zone (top / right / bottom / left) | Duración (rec. / estándar / máx.) | Notas clave |
+| --- | --- | --- | --- | --- | --- |
+| **`x-feed-landscape`** ★ | 16:9 | `2026-Q4` | 8 % / 7 % / 16 % / 7 % | ≤ 120 s / 140 s / 420 s* | Prioritario X. Protege barra inferior, mute y pantalla completa; autoplay sin audio (gancho 0–2 s). |
+| **`x-feed-square`** ★ | 1:1 | `2026-Q4` | 8 % / 9 % / 17 % / 9 % | ≤ 120 s / 140 s / 420 s* | Prioritario X feed cuadrado. Protege controles inferiores y esquina de volumen/FS. |
+| **`x-vertical`** ★ | 9:16 | `2026-Q4` | 11 % / 16 % / 24 % / 8 % | ≤ 120 s / 140 s / 420 s* | Prioritario X reproductor vertical inmersivo; gancho visual claro 0–2 s. |
+| **`instagram-reels`** | 9:16 | `2026-Q4` | 12 % / 17 % / 27 % / 8 % | ≤ 90 s / 90 s / 180 s* | Incluye guía de recorte central 4:5 en la cuadrícula del perfil y columna derecha de acciones. |
+| **`tiktok`** | 9:16 | `2026-Q4` | 12 % / 19 % / 30 % / 8 % | ≤ 60 s / 180 s / 420 s* | Safe zone más estricta (Siguiendo/Para ti, columna derecha amplia y bloque inferior alto). |
+| **`youtube-shorts`** | 9:16 | `2026-Q4` | 9 % / 17 % / 26 % / 8 % | ≤ 60 s / 180 s / 180 s | Header superior más despejado, canal/título/Suscribirse abajo y tope duro de 180 s. |
+
+*\*Superar el límite estándar emite un aviso; se puede habilitar explícitamente con `--extended-duration` (o la casilla de modo extendido en el estudio web).*
+
+- Los presets son opcionales: los formatos genéricos `portrait`, `landscape` y `square` siguen funcionando igual.
+- En el estudio web puedes activar **«Mostrar zonas seguras (preview)»** para visualizar dónde caen los botones nativos (no se quema en el MP4 final salvo usando `--debug-safe-zones` desde CLI).
+
 ---
 
 ## 6. Ejemplo real: video del artículo (Revista Tekhné)
@@ -306,14 +324,14 @@ Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 
 ## 11. Limitaciones conocidas
 
-- Los paneles visuales (`metrics` / `bars`) están optimizados para el formato horizontal 16:9; en vertical/cuadrado se muestran solo titular, cuerpo y subtítulos.
+- Los paneles visuales (`metrics` / `bars`) ya se renderizan en `landscape` (2 columnas), `portrait` (apilado vertical compacto dentro de la safe zone) y `square` (grid compacto); si una escena incluye demasiados ítems para la safe zone de TikTok/Reels/Shorts, el bucle de auto-revisión compacta la tipografía y avisa con `SAFE_ZONE_OVERFLOW`.
 - El compositor local de contexto no “entiende” fuentes externas: para explicativos largos conviene aportar un guion estructurado o conectar un LLM. No navega URLs ni extrae PDFs/DOCX por sí solo.
 - La descarga de modelos de voz y del Chrome headless depende de la red en la primera ejecución; después el render es completamente local.
 - La voz Kokoro local no sustituye una locución humana profesional: para un trabajo académico conviene revisar pronunciación, ritmo y cifras antes de entregar.
 - El render en CPU es aproximadamente 2× el tiempo real del video a 720p (un video de 6 min puede tardar 12–15 min); 1080p multiplica el coste.
 - El render usa `quality=looks` y 30 fps fijos; no hay edición multi-pista ni música de fondo todavía.
 - HyperFrames serializa renders concurrentes con un lock por usuario: la cola del servidor ya ordena los trabajos, pero no lances `pnpm test:integration` en paralelo con un render largo (el segundo esperará al primero).
-- **ElevenLabs en plan gratuito (2026-12):** la API puede rechazar voces de biblioteca (`402 paid_plan_required`), la cuota es de 10 000 créditos y el ritmo real es más lento que el estimador; el intento de regenerar el video del artículo con ElevenLabs se quedó sin cuota en la segunda pasada (ver `docs/ARTICULO-DISCORD-VIDEO.md`). Para videos largos con ElevenLabs: recortar el guion a ~860 palabras o menos, usar una voz permitida por la cuenta y contar créditos para más de una pasada (o mejorar el estimador para usar la velocidad medida del proveedor).
+- **ElevenLabs en plan gratuito (2026-12):** la API puede rechazar voces de biblioteca (`402 paid_plan_required`), la cuota es de 10 000 créditos y el ritmo real es más lento que el estimador. En modo `auto`, cuando ElevenLabs devuelve `401`/`402`/`429` o `quota_exceeded`, ContextReel clasifica el error, evita reintentos innecesarios ante cuota/auth y hace **fallback automático** al siguiente motor local disponible (Kokoro / SAPI / silencioso), dejando el aviso y el motivo en `project.json` e `iterations.json`. En modo estricto (`--tts elevenlabs`), falla con diagnóstico claro. Ver `docs/ARTICULO-DISCORD-VIDEO.md`.
 - El MP4 final y las evidencias binarias/JSON **no se versionan en Git** (se regeneran con el comando documentado o quedan en la carpeta local de entregables); el repositorio remoto contiene todo el código, brief, guion y documentación necesarios para reconstruirlos.
 
 ---

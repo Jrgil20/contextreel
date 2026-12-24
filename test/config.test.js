@@ -79,8 +79,11 @@ test("resolveLlmConfig detecta proveedores y respeta el modo offline", () => {
 
 test("resolveTools respeta variables de entorno y valores por defecto", () => {
   const dir = tempDir();
-  const fakeFfmpeg = path.join(dir, "ffmpeg.exe");
-  const fakeProbe = path.join(dir, "ffprobe.exe");
+  const isWin = process.platform === "win32";
+  const ffmpegName = isWin ? "ffmpeg.exe" : "ffmpeg";
+  const ffprobeName = isWin ? "ffprobe.exe" : "ffprobe";
+  const fakeFfmpeg = path.join(dir, ffmpegName);
+  const fakeProbe = path.join(dir, ffprobeName);
   fs.writeFileSync(fakeFfmpeg, "");
   fs.writeFileSync(fakeProbe, "");
   const tools = resolveTools({
@@ -89,10 +92,10 @@ test("resolveTools respeta variables de entorno y valores por defecto", () => {
     PATH: "",
   });
   assert.equal(tools.ffmpegPath, fakeFfmpeg);
-  assert.equal(tools.ffprobePath, path.join(dir, "ffprobe.exe"));
+  assert.equal(tools.ffprobePath, path.join(dir, ffprobeName));
   assert.ok(tools.hyperframesCli, "HyperFrames debe resolverse desde node_modules");
   assert.ok(tools.gsapPath && fs.existsSync(tools.gsapPath), "GSAP local debe existir");
-  const missing = resolveTools({ PATH: "", HYPERFRAMES_FFMPEG_PATH: path.join(dir, "no-existe.exe") });
+  const missing = resolveTools({ PATH: "", HYPERFRAMES_FFMPEG_PATH: path.join(dir, `no-existe-${ffmpegName}`) });
   assert.equal(missing.ffmpegPath, null);
 });
 
