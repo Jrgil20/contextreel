@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRuntime, detectCapabilities, ROOT_DIR } from "./config.js";
 import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, FORMATS } from "./pipeline/brief.js";
+import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
@@ -15,6 +16,8 @@ const FLAGS = new Set([
   "dense",
   "open",
   "no-color",
+  "extended-duration",
+  "debug-safe-zones",
 ]);
 
 function parseArgv(argv) {
@@ -74,6 +77,7 @@ function applyBriefOverrides(brief, options) {
     cta: "cta",
     tone: "tone",
     format: "format",
+    preset: "preset",
     style: "style",
     voice: "voice",
     language: "language",
@@ -83,6 +87,8 @@ function applyBriefOverrides(brief, options) {
   for (const [flag, field] of Object.entries(map)) {
     if (options[flag] !== undefined && options[flag] !== true) next[field] = options[flag];
   }
+  if (options["extended-duration"]) next.extendedDuration = true;
+  if (options["debug-safe-zones"]) next.showSafeZones = true;
   if (options.duration !== undefined) {
     const value = Number(options.duration);
     if (!Number.isFinite(value)) throw new Error("--duration debe ser un número en segundos.");
@@ -142,6 +148,9 @@ COMANDOS
       --demo                  Usa el brief de demostración incluido
       --dense                 Usa el brief de demostración con 5 puntos y 15 s
       --script <guion.json>   Usa un guion estructurado (video largo, explicativo o académico)
+      --preset <id>           Preset social (${PRESET_IDS.join(" | ")})
+      --extended-duration     Permite superar el límite estándar del preset (con aviso)
+      --debug-safe-zones      Quema overlay de zonas seguras en el MP4 (solo debug)
       --title/--big-idea/--audience/--goal/--cta/--tone/--format/--style/--voice/
       --language/--resolution/--duration/--points/--context-file/--brand-name/--handle
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
@@ -150,13 +159,13 @@ COMANDOS
       --data-dir <dir>        Carpeta de proyectos
       --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
   demo [--dense]              Atajo de create --demo
-  doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz y guion
+  doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz, guion y presets
   projects                    Lista los videos creados en la carpeta de datos
   help                        Muestra esta ayuda
 
 EJEMPLOS
   pnpm demo
-  pnpm create examples/brief-demo-es.json
+  pnpm create examples/brief-demo-es.json --preset x-feed-landscape
   pnpm create --dense --tts kokoro
   pnpm start
 `;
@@ -164,7 +173,7 @@ EJEMPLOS
 }
 
 function printDoctor(runtime, result) {
-  const { tools, capabilities } = result;
+  const { tools, capabilities, presets } = result;
   const line = (label, value) => console.log(`${label.padEnd(22)} ${value}`);
   console.log(`ContextReel ${runtime.version}`);
   line("Node.js", process.version);
@@ -178,6 +187,12 @@ function printDoctor(runtime, result) {
   line("  ElevenLabs", capabilities.tts.available.elevenlabs.available ? "disponible (API key detectada)" : "no configurada (opcional)");
   line("  Kokoro local", capabilities.tts.available.kokoro.available ? "disponible vía hyperframes tts" : "no disponible (pip install kokoro-onnx soundfile)");
   line("  Windows SAPI", capabilities.tts.available.sapi.available ? "disponible como respaldo" : "no disponible");
+  if (presets) {
+    const statusText = presets.allCurrent
+      ? `${presets.currentCount}/${presets.total} vigentes (trimestre ${presets.currentQuarter})`
+      : `${presets.currentCount}/${presets.total} vigentes · ${presets.staleCount} pendiente(s) de revisión trimestral (${presets.staleIds.join(", ")})`;
+    line("Presets sociales", statusText);
+  }
   line("Datos", runtime.dataDir);
   if (result.hyperframesDoctor) {
     console.log("\n--- hyperframes doctor ---");
@@ -211,6 +226,7 @@ async function main() {
 
   if (command === "doctor") {
     const caps = await detectCapabilities(baseRuntime, { refresh: true });
+    const presets = summarizePresetsFreshness();
     const hfDoctor = baseRuntime.tools.hyperframesCli
       ? await runHyperframesDoctor(baseRuntime).catch((error) => ({ code: 1, stdout: "", stderr: String(error.message || error), elapsedMs: 0 }))
       : null;
@@ -220,6 +236,7 @@ async function main() {
       dataDir: baseRuntime.dataDir,
       tools: baseRuntime.tools,
       capabilities: caps,
+      presets,
       hyperframesDoctor: hfDoctor,
       ok: Boolean(caps.engine.ready),
     };
@@ -264,11 +281,12 @@ async function main() {
     };
     setTtsOverride(baseRuntime, argv.options.tts);
     let rawBrief;
+    const overrides = { ...argv.options, ...argv.flags };
     if (command === "demo" || argv.flags.demo || argv.flags.dense) {
       rawBrief = argv.flags.dense ? DEMO_BRIEF_DENSE : DEMO_BRIEF;
-      rawBrief = applyBriefOverrides(rawBrief, argv.options);
+      rawBrief = applyBriefOverrides(rawBrief, overrides);
     } else if (argv._[1]) {
-      rawBrief = applyBriefOverrides(readBriefJson(argv._[1]), argv.options);
+      rawBrief = applyBriefOverrides(readBriefJson(argv._[1]), overrides);
     } else {
       throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm create examples/brief-demo-es.json");
     }

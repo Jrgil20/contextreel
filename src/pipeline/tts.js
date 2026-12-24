@@ -116,9 +116,71 @@ function voiceLabel(provider, brief, caps, runtime) {
   return { voice: "none", label: "Sin locución" };
 }
 
-async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchImpl, onEvent }) {
+/**
+ * Classify ElevenLabs HTTP/API errors into actionable categories (quota, rate_limit, auth, server, other)
+ * so the pipeline can avoid pointless retries and fall back cleanly to a local TTS engine.
+ */
+export function classifyElevenLabsError(status, detailText = "") {
+  const detail = String(detailText || "").replace(/\s+/g, " ").trim().slice(0, 260);
+  const lower = detail.toLowerCase();
+  const isQuotaText =
+    lower.includes("quota_exceeded") ||
+    lower.includes("insufficient_credits") ||
+    lower.includes("credit") && lower.includes("limit") ||
+    lower.includes("paid_plan_required") ||
+    lower.includes("exceeds your quota");
+
+  if (status === 402 || isQuotaText) {
+    return {
+      kind: "quota",
+      httpStatus: status,
+      retryable: false,
+      quotaExhausted: true,
+      userMessage: `ElevenLabs rechazó la solicitud por cuota/créditos insuficientes o plan requerido (HTTP ${status || "?"})${detail ? `: ${detail}` : ""}`,
+    };
+  }
+  if (status === 401 || status === 403 || lower.includes("invalid_api_key") || lower.includes("unauthorized")) {
+    return {
+      kind: "auth",
+      httpStatus: status,
+      retryable: false,
+      quotaExhausted: false,
+      userMessage: `ElevenLabs rechazó la autenticación o permisos (HTTP ${status || "?"})${detail ? `: ${detail}` : ""}`,
+    };
+  }
+  if (status === 429 || lower.includes("rate_limit") || lower.includes("too_many_requests")) {
+    return {
+      kind: "rate_limit",
+      httpStatus: status,
+      retryable: true,
+      quotaExhausted: false,
+      userMessage: `ElevenLabs alcanzó el límite de peticiones (HTTP ${status || 429})${detail ? `: ${detail}` : ""}`,
+    };
+  }
+  if (status >= 500) {
+    return {
+      kind: "server",
+      httpStatus: status,
+      retryable: true,
+      quotaExhausted: false,
+      userMessage: `ElevenLabs devolvió un error temporal del servidor (HTTP ${status})${detail ? `: ${detail}` : ""}`,
+    };
+  }
+  return {
+    kind: "other",
+    httpStatus: status,
+    retryable: false,
+    quotaExhausted: false,
+    userMessage: `ElevenLabs respondió HTTP ${status || "?"}${detail ? `: ${detail}` : ""}`,
+  };
+}
+
+export async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchImpl = fetch, onEvent, retryDelayMs = 1200 } = {}) {
   if (!String(runtime.env.ELEVENLABS_API_KEY || "").trim()) {
-    throw new Error("ELEVENLABS_API_KEY no está configurada.");
+    const err = new Error("ELEVENLABS_API_KEY no está configurada.");
+    err.provider = "elevenlabs";
+    err.errorKind = "auth";
+    throw err;
   }
   const settings = getTtsSettings(runtime);
   const voiceId = settings.elevenlabsVoiceId;
@@ -152,17 +214,23 @@ async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchI
           signal: AbortSignal.timeout(60000),
         });
         if (response.ok) break;
-        const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 220);
-        lastError = new Error(`ElevenLabs respondió HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
-        if ((response.status === 429 || response.status >= 500) && attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 1200));
+        const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 260);
+        const info = classifyElevenLabsError(response.status, detail);
+        const err = new Error(info.userMessage);
+        err.provider = "elevenlabs";
+        err.httpStatus = info.httpStatus;
+        err.errorKind = info.kind;
+        err.quotaExhausted = info.quotaExhausted;
+        lastError = err;
+        if (info.retryable && attempt === 0) {
+          if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
           continue;
         }
         break;
       } catch (error) {
         lastError = error;
         if (attempt === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 800));
+          if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(800, retryDelayMs)));
           continue;
         }
       }
@@ -462,7 +530,7 @@ function clearAudioDir(audioDir) {
  * Returns { provider, providerLabel, voice, voiceLabel, hasAudio, perScene[], warnings[] }.
  */
 export async function synthesizePlan(runtime, plan, brief, compositionDir, options = {}) {
-  const { fetchImpl = fetch, onEvent } = options;
+  const { fetchImpl = fetch, onEvent, retryDelayMs = 1200, providers = {} } = options;
   const caps = options.caps || (await detectCapabilities(runtime));
   const audioDir = path.join(compositionDir, "assets", "audio");
   clearAudioDir(audioDir);
@@ -479,11 +547,14 @@ export async function synthesizePlan(runtime, plan, brief, compositionDir, optio
   if (!candidates.length) candidates.push("silent");
   const warnings = [];
   let lastError = null;
+  let fallback = null;
   for (const provider of candidates) {
     try {
       let result;
-      if (provider === "elevenlabs") {
-        result = await synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchImpl, onEvent });
+      if (typeof providers[provider] === "function") {
+        result = await providers[provider](runtime, plan, brief, audioDir, { fetchImpl, onEvent, retryDelayMs });
+      } else if (provider === "elevenlabs") {
+        result = await synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchImpl, onEvent, retryDelayMs });
       } else if (provider === "kokoro") {
         result = await synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent });
       } else if (provider === "sapi") {
@@ -492,7 +563,7 @@ export async function synthesizePlan(runtime, plan, brief, compositionDir, optio
         result = synthesizeSilent(plan, brief);
       }
       const audioItems = result.perScene.filter((item) => item.hasAudio && item.file);
-      if (audioItems.length) {
+      if (audioItems.length && !options.skipLoudnessAndProbe) {
         // Level every clip to the same speech loudness before timing, so volume is even and clear.
         onEvent?.({
           type: "info",
@@ -505,17 +576,40 @@ export async function synthesizePlan(runtime, plan, brief, compositionDir, optio
         }
       }
       result.warnings = warnings;
+      result.fallback = fallback
+        ? { ...fallback, to: provider, toLabel: result.providerLabel || provider }
+        : null;
       return result;
     } catch (error) {
       lastError = error;
-      const message = `El motor de voz ${provider} falló: ${String(error.message || error).slice(0, 300)}`;
+      const reason = String(error.message || error).slice(0, 320);
+      const nextIndex = candidates.indexOf(provider) + 1;
+      const nextProvider = candidates[nextIndex] || null;
+      const isQuotaOrAuth =
+        error?.errorKind === "quota" || error?.errorKind === "auth" || error?.errorKind === "rate_limit";
+      const message =
+        preference === "auto" && nextProvider
+          ? `El motor de voz ${provider} falló (${reason}). Se aplica fallback automático a ${nextProvider}.`
+          : `El motor de voz ${provider} falló: ${reason}`;
       warnings.push(message);
       onEvent?.({ type: "warning", message });
       if (preference !== "auto") {
-        throw new Error(
+        const strictErr = new Error(
           `El motor de voz forzado (${preference}) falló: ${String(error.message || error)}`,
         );
+        strictErr.provider = error?.provider || provider;
+        strictErr.httpStatus = error?.httpStatus;
+        strictErr.errorKind = error?.errorKind;
+        strictErr.quotaExhausted = Boolean(error?.quotaExhausted);
+        throw strictErr;
       }
+      fallback = {
+        from: provider,
+        reason,
+        kind: error?.errorKind || (isQuotaOrAuth ? "quota" : "error"),
+        httpStatus: error?.httpStatus ?? null,
+        quotaExhausted: Boolean(error?.quotaExhausted),
+      };
       // Before trying a different engine, clear partially written files.
       clearAudioDir(audioDir);
     }

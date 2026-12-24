@@ -152,6 +152,113 @@ function updateVoiceOptions(preferred = "auto") {
       : "Voz Kokoro local. Con ElevenLabs configurado se usa el voice ID del .env.";
 }
 
+function selectedPreset() {
+  const id = $("preset")?.value || "";
+  const list = ui.status?.options?.presets || [];
+  return list.find((item) => item.id === id) || null;
+}
+
+function populatePresetSelect(presets = [], value = "") {
+  const select = $("preset");
+  if (!select) return;
+  const options = [
+    `<option value="">Genérico (sin red específica)</option>`,
+    ...presets.map((p) => {
+      const badge = p.freshness?.stale ? `${p.quarter} · revisar` : p.quarter;
+      const star = p.priority ? "★ " : "";
+      return `<option value="${esc(p.id)}">${esc(`${star}${p.label} · ${badge}`)}</option>`;
+    }),
+  ];
+  select.innerHTML = options.join("");
+  select.value = value || "";
+}
+
+function renderSafeZonePreview(preset) {
+  const preview = $("safeZonePreview");
+  const stage = $("szStage");
+  const cropLegend = $("szCropLegend");
+  const toggle = $("safeZoneToggle");
+  if (!preview || !stage || !toggle) return;
+  if (!preset || !toggle.checked) {
+    preview.hidden = true;
+    stage.innerHTML = "";
+    return;
+  }
+  preview.hidden = false;
+  stage.className = `sz-stage ratio-${preset.baseFormat || "portrait"}`;
+  const uiBlocks = (preset.overlayZones || [])
+    .map((zone) => {
+      const style = `top:${(zone.top * 100).toFixed(1)}%;left:${(zone.left * 100).toFixed(1)}%;width:${(zone.width * 100).toFixed(1)}%;height:${(zone.height * 100).toFixed(1)}%;`;
+      return `<div class="sz-ui-zone" style="${style}" title="${esc(zone.label)}">${esc(zone.label)}</div>`;
+    })
+    .join("");
+  const sz = preset.safeZone || { top: 0.08, right: 0.08, bottom: 0.12, left: 0.08 };
+  const safeStyle = `top:${(sz.top * 100).toFixed(1)}%;right:${(sz.right * 100).toFixed(1)}%;bottom:${(sz.bottom * 100).toFixed(1)}%;left:${(sz.left * 100).toFixed(1)}%;`;
+  const safeBox = `<div class="sz-safe-box" style="${safeStyle}"><span>Zona segura</span></div>`;
+  const crop = preset.profileCrop4x5
+    ? `<div class="sz-crop-band" style="top:${(preset.profileCrop4x5.topRatio * 100).toFixed(1)}%;bottom:${(preset.profileCrop4x5.bottomRatio * 100).toFixed(1)}%;" title="${esc(preset.profileCrop4x5.label || "Recorte 4:5")}"></div>`
+    : "";
+  if (cropLegend) cropLegend.hidden = !preset.profileCrop4x5;
+  stage.innerHTML = `${uiBlocks}${crop}${safeBox}`;
+}
+
+function updatePresetUI({ syncFormat = false } = {}) {
+  const preset = selectedPreset();
+  const info = $("presetInfo");
+  const badge = $("presetQuarterBadge");
+  const meta = $("presetMeta");
+  const note = $("presetNote");
+  const warn = $("presetWarn");
+  const extWrap = $("extendedDurationWrap");
+  if (!info || !badge) return;
+  if (!preset) {
+    info.hidden = true;
+    badge.hidden = true;
+    $("format").disabled = false;
+    renderSafeZonePreview(null);
+    return;
+  }
+  if (syncFormat) {
+    $("format").value = preset.baseFormat;
+  }
+  $("format").disabled = true;
+  info.hidden = false;
+  badge.hidden = false;
+  const stale = Boolean(preset.freshness?.stale);
+  badge.className = `preset-quarter-pill${stale ? " stale" : ""}`;
+  badge.textContent = stale ? `${preset.quarter} · pendiente revisión` : `${preset.quarter} · vigente`;
+  badge.title = preset.freshness?.label || `Spec ${preset.specId}`;
+
+  const dr = preset.durationRange || {};
+  const parts = [
+    `${preset.aspectRatio}`,
+    `Rec. ≤ ${dr.recommendedMax ?? "?"} s`,
+    dr.standardMax ? `Estándar ≤ ${dr.standardMax} s` : null,
+    dr.hardMax ? `Máx. ${dr.hardMax} s` : null,
+    preset.autoplayMuted ? "Autoplay sin audio (gancho 0–2 s)" : null,
+  ].filter(Boolean);
+  meta.textContent = parts.join(" · ");
+  note.textContent = preset.notes || "";
+
+  const chosenDuration = Number($("duration").value) || 20;
+  let warnMsg = "";
+  if (dr.hardMax && chosenDuration > dr.hardMax) {
+    warnMsg = `La duración elegida (${chosenDuration} s) supera el máximo permitido por ${preset.shortLabel || preset.label} (${dr.hardMax} s).`;
+  } else if (dr.standardMax && chosenDuration > dr.standardMax) {
+    warnMsg = dr.extendedNote || `Supera el límite estándar de ${dr.standardMax} s.`;
+  } else if (dr.recommendedMax && chosenDuration > dr.recommendedMax) {
+    warnMsg = `Supera la duración recomendada (${dr.recommendedMax} s) para ${preset.shortLabel || preset.label}.`;
+  }
+  if (warn) {
+    warn.hidden = !warnMsg;
+    warn.textContent = warnMsg;
+  }
+  if (extWrap) {
+    extWrap.hidden = !(dr.allowExtended && dr.standardMax && chosenDuration > dr.standardMax);
+  }
+  renderSafeZonePreview(preset);
+}
+
 function updateColorInputs() {
   const enabled = $("useCustomColors").checked;
   $("brandBg").disabled = !enabled;
@@ -169,6 +276,9 @@ function fillForm(brief = {}) {
   $("tone").value = TONE_LABELS[source.tone] ? source.tone : "cercano";
   fillSelect($("duration"), ui.status.options.durations.map((n) => ({ value: String(n), label: `${n} s` })), String(source.duration ?? 20));
   fillSelect($("format"), ui.status.options.formats.map((f) => ({ value: f.id, label: f.label })), source.format || "portrait");
+  populatePresetSelect(ui.status.options.presets || [], source.preset || "");
+  if ($("extendedDuration")) $("extendedDuration").checked = Boolean(source.extendedDuration);
+  updatePresetUI({ syncFormat: Boolean(source.preset) });
   $("resolution").value = source.resolution === "1080p" ? "1080p" : "720p";
   $("style").value = STYLE_LABELS[source.style] ? source.style : "nocturno";
   $("language").value = source.language === "en" ? "en" : "es";
@@ -214,6 +324,9 @@ function readFormBrief() {
     context: $("context").value.trim(),
     cta: $("cta").value.trim(),
     format: $("format").value,
+    preset: $("preset")?.value || null,
+    extendedDuration: Boolean($("extendedDuration")?.checked),
+    showSafeZones: false,
     duration: Number($("duration").value) || 20,
     style: $("style").value,
     resolution: $("resolution").value,
@@ -761,6 +874,9 @@ async function boot() {
     $("briefForm").addEventListener("submit", onSubmit);
     $("language").addEventListener("change", () => updateVoiceOptions("auto"));
     $("useCustomColors").addEventListener("change", updateColorInputs);
+    $("preset")?.addEventListener("change", () => updatePresetUI({ syncFormat: true }));
+    $("duration")?.addEventListener("change", () => updatePresetUI({ syncFormat: false }));
+    $("safeZoneToggle")?.addEventListener("change", () => renderSafeZonePreview(selectedPreset()));
     $("loadDemoBtn").addEventListener("click", () => {
       if (ui.busy) {
         showToast("Espera a que termine el video en curso para cambiar el ejemplo.", true);

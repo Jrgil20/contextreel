@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createRuntime, detectCapabilities } from "./config.js";
 import { DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, normalizeBrief, STYLES, TONES } from "./pipeline/brief.js";
+import { listPresetsWithFreshness, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import {
   listStoredProjects,
@@ -387,6 +388,8 @@ export async function startServer(options = {}) {
           demoBrief: DEMO_BRIEF,
           options: {
             formats: Object.values(FORMATS).map((f) => ({ id: f.id, label: f.label, width: f.width, height: f.height })),
+            presets: listPresetsWithFreshness(),
+            presetFreshness: summarizePresetsFreshness(),
             tones: TONES,
             styles: STYLES,
             durations: DURATION_OPTIONS,

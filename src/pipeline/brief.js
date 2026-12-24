@@ -1,3 +1,5 @@
+import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-presets.js";
+
 export const MAX_KEY_POINTS = 5;
 
 export const FORMATS = {
@@ -62,7 +64,7 @@ export const STYLES = ["auto", "nocturno", "papel", "menta", "coral"];
 export const LANGUAGES = ["es", "en"];
 export const RESOLUTIONS = ["720p", "1080p"];
 
-export const DURATION_OPTIONS = [12, 15, 20, 25, 30, 45, 60];
+export const DURATION_OPTIONS = [12, 15, 20, 25, 30, 45, 60, 90, 120, 140, 180];
 
 export const DEMO_BRIEF = {
   title: "Videos con contexto, sin ir prompt a prompt",
@@ -85,6 +87,9 @@ export const DEMO_BRIEF = {
     handle: "@jrgil20",
   },
   format: "portrait",
+  preset: null,
+  extendedDuration: false,
+  showSafeZones: false,
   duration: 20,
   style: "nocturno",
   voice: "auto",
@@ -154,7 +159,13 @@ export function normalizeBrief(input = {}) {
     ? String(source.language).toLowerCase().slice(0, 2)
     : "es";
   const es = language === "es";
-  const format = FORMATS[source.format] ? source.format : "portrait";
+  const resolvedPreset = resolvePreset(source.preset);
+  const explicitFormat = FORMATS[source.format] ? source.format : null;
+  const format = resolvedPreset
+    ? resolvedPreset.baseFormat
+    : explicitFormat || "portrait";
+  const extendedDuration = Boolean(source.extendedDuration);
+  const showSafeZones = Boolean(source.showSafeZones);
   const tone = TONES.includes(source.tone) ? source.tone : "cercano";
   const style = STYLES.includes(source.style) ? source.style : "auto";
   const rawDuration = Number(source.duration);
@@ -205,6 +216,9 @@ export function normalizeBrief(input = {}) {
     context,
     cta,
     format,
+    preset: resolvedPreset ? resolvedPreset.id : null,
+    extendedDuration,
+    showSafeZones,
     duration,
     style,
     voice,
@@ -214,6 +228,12 @@ export function normalizeBrief(input = {}) {
   };
 }
 
-export function formatToSpec(formatId) {
-  return FORMATS[formatId] || FORMATS.portrait;
+export function formatToSpec(formatId, presetId = null) {
+  const preset = resolvePreset(presetId);
+  const base = preset
+    ? FORMATS[preset.baseFormat] || FORMATS.portrait
+    : FORMATS[formatId] || FORMATS.portrait;
+  return preset ? applyPresetToFormat(base, preset) : base;
 }
+
+export { SOCIAL_PRESETS };

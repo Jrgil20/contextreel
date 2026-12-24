@@ -1,4 +1,5 @@
 import { FORMATS } from "./brief.js";
+import { resolvePreset, scaleSafeZone } from "./social-presets.js";
 
 // ---------------------------------------------------------------------------
 // Text helpers
@@ -345,8 +346,67 @@ export function reindexPlan(plan, language = plan.language || "es") {
   return plan;
 }
 
-export function evaluatePlan(plan, brief, format = FORMATS[brief.format] || FORMATS.portrait) {
+/**
+ * Estimate whether a scene's copy, visual panel and caption fit cleanly inside a preset's safe zone.
+ * Pure heuristic used in plan evaluation and the visual auto-revision loop without spawning a browser.
+ */
+export function checkSafeZoneFit(scene, format, preset, density = 0) {
+  if (!preset) return { fits: true, estimatedHeight: 0, usableHeight: Infinity, suggestedDensity: density };
+  const sz = scaleSafeZone(preset, { width: format.width, height: format.height });
+  const d = Math.max(0, Math.min(2, Number(density) || 0));
+  const topChrome = 44;
+  const captionHeight = format.id === "portrait" ? 128 : 96;
+  const availableMainHeight = Math.max(80, sz.usableHeight - topChrome - captionHeight);
+  const usableWidth = sz.usableWidth;
+  const hlScale = [1, 0.88, 0.8][d];
+  const headline = String(scene?.headline || "");
+  const body = String(scene?.body || "");
+  const hasVisual = Boolean(scene?.visual && Array.isArray(scene.visual.items) && scene.visual.items.length);
+
+  const baseHeadlinePx =
+    format.id === "landscape"
+      ? (hasVisual ? 62 : 72)
+      : format.id === "square"
+        ? (hasVisual ? 40 : 48)
+        : (hasVisual ? 46 : 56);
+  const hlPx = Math.max(30, baseHeadlinePx * hlScale);
+  const charsPerLineHl = Math.max(10, Math.floor((usableWidth * (format.id === "landscape" && hasVisual ? 0.52 : 1)) / (hlPx * 0.58)));
+  const hlLines = Math.max(1, Math.ceil(headline.length / charsPerLineHl));
+  const hlHeight = hlLines * hlPx * 1.06;
+
+  const kickerHeight = scene?.kicker ? 40 : 0;
+  const bodyPx = d >= 2 ? 0 : format.id === "square" ? 20 : 23;
+  const charsPerLineBody = Math.max(16, Math.floor((usableWidth * (format.id === "landscape" && hasVisual ? 0.52 : 1)) / Math.max(11, bodyPx * 0.52)));
+  const bodyLines = body && d < 2 ? Math.ceil(body.length / charsPerLineBody) : 0;
+  const bodyHeight = bodyLines * bodyPx * 1.32;
+
+  let visualHeight = 0;
+  if (hasVisual && format.id !== "landscape") {
+    const count = scene.visual.items.length;
+    if (scene.visual.type === "metrics") {
+      const rows = format.id === "square" && count >= 3 ? 1 : Math.ceil(count / 2);
+      visualHeight = rows * (format.id === "square" ? 76 : 92) + Math.max(0, rows - 1) * 10 + 16;
+    } else if (scene.visual.type === "bars") {
+      visualHeight = count * (format.id === "square" ? 36 : 44) + 28 + 16;
+    }
+  }
+  const gaps = (kickerHeight ? 12 : 0) + (bodyHeight ? 12 : 0) + (visualHeight ? 16 : 0);
+  const estimatedHeight = Math.round(kickerHeight + hlHeight + bodyHeight + visualHeight + gaps);
+  const fits = estimatedHeight <= availableMainHeight;
+  return {
+    fits,
+    estimatedHeight,
+    availableMainHeight,
+    usableWidth,
+    usableHeight: sz.usableHeight,
+    suggestedDensity: fits ? d : Math.min(2, d + 1),
+  };
+}
+
+export function evaluatePlan(plan, brief, format = FORMATS[brief.format] || FORMATS.portrait, options = {}) {
+  const preset = options.preset || resolvePreset(brief.preset || format.presetId);
   const fmt = format;
+  const density = Math.max(0, Math.min(2, Number(options.density) || 0));
   const issues = [];
   const longform = plan.mode === "longform";
   const maxVoiceChars = longform ? fmt.longVoiceMaxChars : fmt.voiceMaxChars;
@@ -358,6 +418,8 @@ export function evaluatePlan(plan, brief, format = FORMATS[brief.format] || FORM
     sceneCount: plan.scenes.length,
     wordCount: 0,
     longform,
+    preset: preset ? preset.id : null,
+    presetQuarter: preset ? preset.quarter : null,
   };
   for (const scene of plan.scenes) {
     metrics.wordCount += wordCount(scene.voice);
@@ -412,6 +474,20 @@ export function evaluatePlan(plan, brief, format = FORMATS[brief.format] || FORM
         data: { value: scene.voice.length, limit: maxVoiceChars, limitChars: maxVoiceChars, limitWords: maxVoiceWords, longform },
       });
     }
+    if (preset) {
+      const fit = checkSafeZoneFit(scene, fmt, preset, density);
+      if (!fit.fits) {
+        issues.push({
+          code: "SAFE_ZONE_OVERFLOW",
+          severity: "warning",
+          section: "layout",
+          sceneId: scene.id,
+          field: "safeZone",
+          message: `El contenido de ${scene.id} (~${fit.estimatedHeight}px) excede el alto útil de la safe zone de ${preset.label} (${fit.availableMainHeight}px).`,
+          data: fit,
+        });
+      }
+    }
   }
   if (metrics.estimatedDuration > metrics.allowedDuration + 0.005) {
     issues.push({
@@ -423,7 +499,43 @@ export function evaluatePlan(plan, brief, format = FORMATS[brief.format] || FORM
       data: { estimated: metrics.estimatedDuration, allowed: metrics.allowedDuration, target: brief.duration },
     });
   }
-  return { passed: issues.length === 0, issues, metrics };
+  if (preset && preset.durationRange) {
+    const dr = preset.durationRange;
+    const checkDur = Math.max(Number(brief.duration) || 0, metrics.estimatedDuration);
+    if (checkDur > dr.hardMax) {
+      issues.push({
+        code: "PRESET_DURATION_OVER_HARD_MAX",
+        severity: "error",
+        sceneId: null,
+        field: "duration",
+        message: `La duración (${checkDur.toFixed(1)} s) supera el límite máximo permitido por ${preset.label} (${dr.hardMax} s).`,
+        data: { duration: checkDur, hardMax: dr.hardMax, preset: preset.id },
+      });
+    } else if (dr.standardMax && checkDur > dr.standardMax) {
+      const requiresOptIn = !brief.extendedDuration && dr.allowExtended;
+      issues.push({
+        code: "PRESET_DURATION_OVER_STANDARD",
+        severity: requiresOptIn ? "warning" : "info",
+        sceneId: null,
+        field: "duration",
+        message: requiresOptIn
+          ? `${preset.label}: ${checkDur.toFixed(1)} s supera el límite estándar (${dr.standardMax} s). ${dr.extendedNote || "Activa modo extendido si tu cuenta lo permite."}`
+          : `${preset.label}: usando modo extendido (${checkDur.toFixed(1)} s > ${dr.standardMax} s estándar).`,
+        data: { duration: checkDur, standardMax: dr.standardMax, preset: preset.id, extended: Boolean(brief.extendedDuration) },
+      });
+    } else if (dr.recommendedMax && checkDur > dr.recommendedMax) {
+      issues.push({
+        code: "PRESET_DURATION_OVER_RECOMMENDED",
+        severity: "warning",
+        sceneId: null,
+        field: "duration",
+        message: `${preset.label}: ${checkDur.toFixed(1)} s supera el máximo recomendado (${dr.recommendedMax} s).`,
+        data: { duration: checkDur, recommendedMax: dr.recommendedMax, preset: preset.id },
+      });
+    }
+  }
+  const hasErrors = issues.some((issue) => issue.severity === "error");
+  return { passed: !hasErrors, issues, metrics };
 }
 
 function compressLongestVoice(plan, language, changeSink) {
@@ -715,7 +827,10 @@ export function planVisualRepairs(
   const findings = visualEval.findings || [];
   const contrastIssues = findings.filter((finding) => finding.section === "contrast");
   const fitIssues = findings.filter(
-    (finding) => finding.section === "layout" || finding.section === "motion",
+    (finding) =>
+      finding.section === "layout" ||
+      finding.section === "motion" ||
+      finding.code === "SAFE_ZONE_OVERFLOW",
   );
   const unreadIssues = findings.filter(
     (finding) => finding.section === "craft" && finding.code === "line_unread" && finding.severity !== "info",

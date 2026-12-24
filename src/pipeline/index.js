@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { detectCapabilities } from "../config.js";
-import { FORMATS, normalizeBrief } from "./brief.js";
+import { FORMATS, formatToSpec, normalizeBrief } from "./brief.js";
+import { checkPresetFreshness, resolvePreset } from "./social-presets.js";
 import { buildOfflinePlan, writePlan } from "./scriptwriter.js";
 import {
   allowedDuration,
@@ -76,7 +77,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
   const createdAt = new Date().toISOString();
   const startedAt = Date.now();
   const brief = normalizeBrief(briefInput?.brief && typeof briefInput.brief === "object" ? briefInput.brief : briefInput);
-  const format = FORMATS[brief.format] || FORMATS.portrait;
+  const preset = resolvePreset(brief.preset);
+  const format = formatToSpec(brief.format, brief.preset);
   const paths = projectPaths(runtime, projectId);
   if (fs.existsSync(paths.dir)) {
     if (overwrite) fs.rmSync(paths.dir, { recursive: true, force: true });
@@ -165,7 +167,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
           ? "Revisando longitudes, legibilidad y duración estimada del guion…"
           : `Verificando correcciones de guion (pasada ${attempt + 1}/${maxPlanPasses})…`,
       );
-      const evaluation = evaluatePlan(plan, brief, format);
+      const evaluation = evaluatePlan(plan, brief, format, { preset });
       const canRetry = attempt < maxPlanPasses - 1;
       let nextPlan = plan;
       let repairChanges = [];
@@ -256,6 +258,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
           voiceLabel: audioResult.voiceLabel,
           hasAudio: audioResult.hasAudio,
           audioWarnings: audioResult.warnings || [],
+          audioFallback: audioResult.fallback || null,
         },
         at: new Date().toISOString(),
       };
@@ -287,6 +290,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
         timeline,
         palette,
         format,
+        preset,
         state,
         projectId,
       });
@@ -416,6 +420,21 @@ export async function createVideo(runtime, briefInput, options = {}) {
         width: expectedDims.width,
         height: expectedDims.height,
       },
+      preset: preset
+        ? {
+            id: preset.id,
+            label: preset.label,
+            platform: preset.platform,
+            quarter: preset.quarter,
+            specId: preset.specId,
+            lastVerified: preset.lastVerified,
+            freshness: checkPresetFreshness(preset),
+            safeZone: preset.safeZonePx[brief.resolution] || preset.safeZonePx["720p"],
+            durationRange: preset.durationRange,
+            autoplayMuted: preset.autoplayMuted,
+            hookWindowSeconds: preset.hookWindowSeconds,
+          }
+        : null,
       writer: {
         ...(plan.meta || {}),
         llmConfigured: Boolean(runtime.llm.configured),
@@ -442,6 +461,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
         voiceLabel: audioResult?.voiceLabel || "Sin locución",
         speed: audioResult?.speed ?? null,
         hasAudio: timeline.hasAudio,
+        fallback: audioResult?.fallback || null,
+        warnings: audioResult?.warnings || [],
       },
       timeline: {
         totalDuration: timeline.totalDuration,

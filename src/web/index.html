@@ -93,6 +93,39 @@
 
             <fieldset class="group">
               <legend>Formato y estilo</legend>
+              <div class="field">
+                <div class="label-row">
+                  <label for="preset">Preset de red social</label>
+                  <span class="preset-quarter-pill" id="presetQuarterBadge" hidden></span>
+                </div>
+                <select id="preset" name="preset">
+                  <option value="">Genérico (sin red específica)</option>
+                </select>
+                <div class="preset-info" id="presetInfo" hidden>
+                  <p class="preset-meta" id="presetMeta"></p>
+                  <p class="preset-note" id="presetNote"></p>
+                  <p class="preset-warn" id="presetWarn" hidden></p>
+                  <label class="check preset-extended" id="extendedDurationWrap" hidden>
+                    <input type="checkbox" id="extendedDuration" />
+                    <span>Permitir modo extendido (supera el límite estándar)</span>
+                  </label>
+                  <div class="safe-zone-toggle-row">
+                    <label class="switch-label" for="safeZoneToggle">
+                      <span>Mostrar zonas seguras (preview)</span>
+                      <input type="checkbox" id="safeZoneToggle" role="switch" switch />
+                    </label>
+                    <span class="hint-inline">Solo vista previa; no se incluye en el MP4</span>
+                  </div>
+                  <div class="safe-zone-preview" id="safeZonePreview" hidden>
+                    <div class="sz-stage" id="szStage" aria-label="Vista previa de zonas seguras"></div>
+                    <div class="sz-legend">
+                      <span class="sz-leg-item"><i class="sz-dot sz-safe"></i>Área útil segura</span>
+                      <span class="sz-leg-item"><i class="sz-dot sz-ui"></i>UI nativa de la red</span>
+                      <span class="sz-leg-item" id="szCropLegend" hidden><i class="sz-dot sz-crop"></i>Recorte perfil 4:5</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div class="grid-3">
                 <div class="field">
                   <label for="format">Formato</label>

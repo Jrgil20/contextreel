@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { FORMATS } from "./brief.js";
+import { resolvePreset, scaleSafeZone } from "./social-presets.js";
 import {
   hexToRgb,
   mixHex,
@@ -73,18 +74,23 @@ function typography(formatId, scene, density = 0, withVisual = false) {
   const bodyFactor = [1, 0.92, 0.92][d];
   const capBase = formatId === "landscape" ? 27 : formatId === "square" ? 24 : 26;
   const capSize = Math.round(capBase * [1, 0.94, 0.9][d]);
-  const hlBase =
-    withVisual && formatId === "landscape"
-      ? headlineVisualBaseSize(scene.headline)
-      : headlineBaseSize(formatId, scene.headline);
-  const bodyBase =
-    withVisual && formatId === "landscape"
-      ? String(scene.body || "").length > 110
-        ? 24
-        : 26
-      : bodyBaseSize(formatId, scene.body);
-  const headlineSize = Math.max(32, Math.round(hlBase * hlFactor));
-  const bodySize = Math.max(20, Math.round(bodyBase * bodyFactor));
+  let hlBase;
+  let bodyBase;
+  if (withVisual && formatId === "landscape") {
+    hlBase = headlineVisualBaseSize(scene.headline);
+    bodyBase = String(scene.body || "").length > 110 ? 24 : 26;
+  } else if (withVisual && formatId === "portrait") {
+    hlBase = Math.round(headlineBaseSize("portrait", scene.headline) * 0.84);
+    bodyBase = String(scene.body || "").length > 72 ? 20 : 22;
+  } else if (withVisual && formatId === "square") {
+    hlBase = Math.round(headlineBaseSize("square", scene.headline) * 0.78);
+    bodyBase = 20;
+  } else {
+    hlBase = headlineBaseSize(formatId, scene.headline);
+    bodyBase = bodyBaseSize(formatId, scene.body);
+  }
+  const headlineSize = Math.max(30, Math.round(hlBase * hlFactor));
+  const bodySize = Math.max(18, Math.round(bodyBase * bodyFactor));
   return { headlineSize, bodySize, capSize };
 }
 
@@ -169,27 +175,29 @@ export function splitCaptionChunks(text, format) {
   return chunks.filter(Boolean);
 }
 
-export function buildCss(palette, format) {
+export function buildCss(palette, format, preset = null) {
   const { width, height } = format;
+  const activePreset = preset || (format.presetId ? resolvePreset(format.presetId) : null);
   const dark = palette.dark;
   const groundEnd = dark ? mixHex(palette.ground, "#000000", 0.32) : mixHex(palette.ground, "#ffffff", 0.3);
   const glowA = rgba(palette.accent, dark ? 0.5 : 0.2);
   const glowB = rgba(dark ? "#38bdf8" : "#0ea5e9", dark ? 0.24 : 0.16);
   const accentSoft = rgba(palette.accent, dark ? 0.22 : 0.16);
+  const sz = activePreset ? scaleSafeZone(activePreset, { width, height }) : null;
 
   const formatCss = {
     portrait: `
       html, body { width: 720px; height: 1280px; }
       .scene {
         width: 720px; height: 1280px;
-        padding: 204px 128px 448px 84px;
+        padding: ${sz ? `${sz.top}px ${sz.right}px ${sz.bottom}px ${sz.left}px` : "204px 128px 448px 84px"};
       }
       .main {
-        width: 436px; flex: 1 1 auto; min-height: 0;
+        width: ${sz ? "100%" : "436px"}; flex: 1 1 auto; min-height: 0;
         display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
         gap: 14px; padding: 14px 0;
       }
-      .caption-zone { width: 436px; height: 128px; flex: 0 0 auto; display: flex; align-items: flex-end; }
+      .caption-zone { width: ${sz ? "100%" : "436px"}; height: 128px; flex: 0 0 auto; display: flex; align-items: flex-end; }
       .kicker { font-size: 21px; padding: 8px 13px; border-radius: 10px; letter-spacing: 0.07em; }
       .brand-name { font-size: 21px; }
       .counter { font-size: 20px; }
@@ -200,14 +208,14 @@ export function buildCss(palette, format) {
       html, body { width: 1280px; height: 720px; }
       .scene {
         width: 1280px; height: 720px;
-        padding: 84px 132px 82px 132px;
+        padding: ${sz ? `${sz.top}px ${sz.right}px ${sz.bottom}px ${sz.left}px` : "84px 132px 82px 132px"};
       }
       .main {
         width: 100%; flex: 1 1 auto; min-height: 0;
         display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
         gap: 16px; padding: 10px 0;
       }
-      .caption-zone { width: 100%; height: 104px; flex: 0 0 auto; display: flex; align-items: flex-end; }
+      .caption-zone { width: 100%; height: ${sz ? "96px" : "104px"}; flex: 0 0 auto; display: flex; align-items: flex-end; }
       .kicker { font-size: 20px; padding: 8px 14px; border-radius: 10px; letter-spacing: 0.07em; }
       .brand-name { font-size: 21px; }
       .counter { font-size: 20px; }
@@ -218,14 +226,14 @@ export function buildCss(palette, format) {
       html, body { width: 720px; height: 720px; }
       .scene {
         width: 720px; height: 720px;
-        padding: 76px 84px 72px 84px;
+        padding: ${sz ? `${sz.top}px ${sz.right}px ${sz.bottom}px ${sz.left}px` : "76px 84px 72px 84px"};
       }
       .main {
         width: 100%; flex: 1 1 auto; min-height: 0;
         display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
         gap: 12px; padding: 10px 0;
       }
-      .caption-zone { width: 100%; height: 108px; flex: 0 0 auto; display: flex; align-items: flex-end; }
+      .caption-zone { width: 100%; height: ${sz ? "96px" : "108px"}; flex: 0 0 auto; display: flex; align-items: flex-end; }
       .kicker { font-size: 20px; padding: 7px 12px; border-radius: 9px; letter-spacing: 0.06em; }
       .brand-name { font-size: 21px; }
       .counter { font-size: 20px; }
@@ -370,6 +378,66 @@ export function buildCss(palette, format) {
         gap: 22px;
         align-items: center;
       }
+      .main.has-visual.visual-portrait {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: stretch;
+        gap: 16px;
+      }
+      .main.has-visual.visual-square {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .main.has-visual.visual-portrait .copy,
+      .main.has-visual.visual-square .copy {
+        gap: 10px;
+      }
+      .main.has-visual.visual-portrait .visual-metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .main.has-visual.visual-portrait .visual-metrics.metrics-count-1,
+      .main.has-visual.visual-portrait .visual-metrics.metrics-count-3 .metric-card:last-child {
+        grid-column: 1 / -1;
+      }
+      .main.has-visual.visual-square .visual-metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .main.has-visual.visual-square .visual-metrics.metrics-count-1 {
+        grid-template-columns: 1fr;
+      }
+      .main.has-visual.visual-square .visual-metrics.metrics-count-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .main.has-visual.visual-portrait .metric-card,
+      .main.has-visual.visual-square .metric-card {
+        padding: 10px 13px;
+        border-radius: 13px;
+        border-left-width: 4px;
+      }
+      .main.has-visual.visual-portrait .metric-value { font-size: 34px; }
+      .main.has-visual.visual-portrait .metric-value.size-md { font-size: 28px; }
+      .main.has-visual.visual-portrait .metric-value.size-sm { font-size: 24px; }
+      .main.has-visual.visual-portrait .metric-label { font-size: 16px; line-height: 1.2; }
+      .main.has-visual.visual-square .metric-value { font-size: 28px; }
+      .main.has-visual.visual-square .metric-value.size-md { font-size: 24px; }
+      .main.has-visual.visual-square .metric-value.size-sm { font-size: 20px; }
+      .main.has-visual.visual-square .metric-label { font-size: 14px; line-height: 1.2; }
+      .main.has-visual.visual-portrait .bars-card { padding: 12px 14px; gap: 8px; border-radius: 14px; }
+      .main.has-visual.visual-portrait .bar-label,
+      .main.has-visual.visual-portrait .bar-value { font-size: 16px; }
+      .main.has-visual.visual-portrait .bar-track { height: 8px; }
+      .main.has-visual.visual-square .bars-card { padding: 10px 12px; gap: 6px; border-radius: 13px; }
+      .main.has-visual.visual-square .bar-label,
+      .main.has-visual.visual-square .bar-value { font-size: 14px; }
+      .main.has-visual.visual-square .bar-track { height: 7px; }
       .main.has-visual .copy {
         display: flex;
         flex-direction: column;
@@ -409,10 +477,46 @@ export function buildCss(palette, format) {
       .bar-value { color: var(--text); font-size: 20px; line-height: 1.25; font-weight: 800; white-space: nowrap; flex: 0 0 auto; }
       .bar-track { width: 100%; height: 10px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
       .bar-fill { width: 100%; height: 100%; border-radius: 999px; background: var(--accent); transform-origin: left center; }
+      .safe-zone-overlay { position: absolute; inset: 0; z-index: 50; pointer-events: none; }
+      .safe-zone-frame {
+        position: absolute;
+        border: 2px dashed rgba(52, 211, 153, 0.9);
+        box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.25);
+      }
+      .safe-zone-block {
+        position: absolute;
+        background: rgba(251, 113, 133, 0.24);
+        border: 1px solid rgba(251, 113, 133, 0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffe4e6;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-align: center;
+      }
+      .safe-zone-crop {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 2px dotted rgba(251, 191, 36, 0.9);
+        border-bottom: 2px dotted rgba(251, 191, 36, 0.9);
+      }
       html[data-density="1"] .main { gap: 10px; padding: 8px 0; }
       html[data-density="1"] .main.has-visual { gap: 16px; }
+      html[data-density="1"] .main.has-visual.visual-portrait { gap: 12px; }
+      html[data-density="1"] .main.has-visual.visual-square { gap: 8px; }
       html[data-density="1"] .metric-value { font-size: 38px; }
       html[data-density="1"] .metric-label, html[data-density="1"] .bar-label, html[data-density="1"] .bar-value { font-size: 20px; }
+      html[data-density="1"] .main.has-visual.visual-portrait .metric-value { font-size: 28px; }
+      html[data-density="1"] .main.has-visual.visual-square .metric-value { font-size: 24px; }
+      html[data-density="1"] .main.has-visual.visual-portrait .metric-label,
+      html[data-density="1"] .main.has-visual.visual-portrait .bar-label,
+      html[data-density="1"] .main.has-visual.visual-portrait .bar-value { font-size: 14px; }
+      html[data-density="1"] .main.has-visual.visual-square .metric-label,
+      html[data-density="1"] .main.has-visual.visual-square .bar-label,
+      html[data-density="1"] .main.has-visual.visual-square .bar-value { font-size: 13px; }
       html[data-density="1"] .kicker { font-size: 20px; padding: 7px 11px; }
       html[data-density="2"] .main { gap: 8px; padding: 6px 0; }
       html[data-density="2"] .kicker { font-size: 20px; padding: 6px 10px; }
@@ -443,13 +547,14 @@ function renderVisualHtml(visual, id) {
   if (visual.type === "metrics") {
     const maxLen = Math.max(...visual.items.map((item) => String(item.value).length));
     const sizeClass = maxLen > 11 ? " size-sm" : maxLen > 8 ? " size-md" : "";
+    const countClass = ` metrics-count-${Math.min(3, visual.items.length)}`;
     const cards = visual.items
       .map(
         (item) =>
           `<div class="metric-card"><span class="metric-value${sizeClass}">${escapeHtml(item.value)}</span><span class="metric-label">${escapeHtml(item.label)}</span></div>`,
       )
       .join("");
-    return `<div class="visual visual-metrics anim-visual">${cards}</div>`;
+    return `<div class="visual visual-metrics${countClass} anim-visual">${cards}</div>`;
   }
   if (visual.type === "bars") {
     const rows = visual.items
@@ -463,10 +568,28 @@ function renderVisualHtml(visual, id) {
   return "";
 }
 
+function renderSafeZoneOverlay(preset, format) {
+  if (!preset) return "";
+  const sz = scaleSafeZone(preset, { width: format.width, height: format.height });
+  const blocks = (preset.overlayZones || [])
+    .map((zone) => {
+      const top = Math.round(zone.top * format.height);
+      const left = Math.round(zone.left * format.width);
+      const width = Math.round(zone.width * format.width);
+      const height = Math.round(zone.height * format.height);
+      return `<div class="safe-zone-block" style="top:${top}px;left:${left}px;width:${width}px;height:${height}px;">${escapeHtml(zone.label)}</div>`;
+    })
+    .join("");
+  const crop = preset.profileCrop4x5
+    ? `<div class="safe-zone-crop" style="top:${Math.round(preset.profileCrop4x5.topRatio * format.height)}px;bottom:${Math.round(preset.profileCrop4x5.bottomRatio * format.height)}px;"></div>`
+    : "";
+  return `<div class="safe-zone-overlay" aria-hidden="true" data-layout-ignore>${blocks}${crop}<div class="safe-zone-frame" style="top:${sz.top}px;right:${sz.right}px;bottom:${sz.bottom}px;left:${sz.left}px;"></div></div>`;
+}
+
 function renderSceneTemplate(timelineScene, { brief, format, density, compositionId, totalScenes, brandName }) {
   const id = timelineScene.id;
   const visual =
-    format.id === "landscape" && timelineScene.visual && Array.isArray(timelineScene.visual.items) && timelineScene.visual.items.length
+    timelineScene.visual && Array.isArray(timelineScene.visual.items) && timelineScene.visual.items.length
       ? timelineScene.visual
       : null;
   const ty = typography(format.id, timelineScene, density, Boolean(visual));
@@ -501,7 +624,13 @@ function renderSceneTemplate(timelineScene, { brief, format, density, compositio
     );
   }
   if (visual) {
-    parts.push(`    <div class="main has-visual">`);
+    const layoutClass =
+      format.id === "portrait"
+        ? " visual-portrait"
+        : format.id === "square"
+          ? " visual-square"
+          : "";
+    parts.push(`    <div class="main has-visual${layoutClass}">`);
     parts.push(`      <div class="copy">`);
     for (const line of copyParts) parts.push(`        ${line}`);
     parts.push(`      </div>`);
@@ -609,7 +738,18 @@ function renderSceneTemplate(timelineScene, { brief, format, density, compositio
  * Pure builder for the whole HyperFrames project. Returns a map of relative file path -> content.
  * Audio files are referenced but not created here (see tts.js).
  */
-export function buildCompositionFiles({ brief, plan, timeline, palette, format, state = {}, projectId = "contextreel-video" }) {
+export function buildCompositionFiles({
+  brief,
+  plan,
+  timeline,
+  palette,
+  format,
+  preset = null,
+  state = {},
+  projectId = "contextreel-video",
+}) {
+  const activePreset = preset || resolvePreset(brief.preset || format.presetId);
+  const showSafeZones = Boolean(state.showSafeZones ?? brief.showSafeZones);
   const density = Math.max(0, Math.min(2, Number(state.density) || 0));
   const styleId = palette.styleId || "nocturno";
   const htmlLang = brief.language === "en" ? "en" : "es";
@@ -641,10 +781,14 @@ export function buildCompositionFiles({ brief, plan, timeline, palette, format, 
         )
         .join("\n")
     : "";
+  const safeZoneOverlay = showSafeZones && activePreset ? `      ${renderSafeZoneOverlay(activePreset, format)}\n` : "";
+  const presetAttrs = activePreset
+    ? ` data-preset="${escapeHtml(activePreset.id)}" data-preset-quarter="${escapeHtml(activePreset.quarter)}"`
+    : "";
   const motion = pickRootMotion(format.id);
-  const css = buildCss(palette, format);
+  const css = buildCss(palette, format, activePreset);
   const indexHtml = `<!doctype html>
-<html lang="${htmlLang}" data-resolution="${format.id}" data-format="${format.id}" data-density="${density}">
+<html lang="${htmlLang}" data-resolution="${format.id}" data-format="${format.id}" data-density="${density}"${presetAttrs}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${format.width}, height=${format.height}" />
@@ -660,7 +804,7 @@ export function buildCompositionFiles({ brief, plan, timeline, palette, format, 
       </div>
 ${hosts}
 ${audioClips}
-    </div>
+${safeZoneOverlay}    </div>
     <script>
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
@@ -691,6 +835,14 @@ ${audioClips}
         name: shortenText(brief.title, 60),
         style: styleId,
         format: format.id,
+        ...(activePreset
+          ? {
+              preset: activePreset.id,
+              presetQuarter: activePreset.quarter,
+              specId: activePreset.specId,
+              safeZoneOverlay: showSafeZones,
+            }
+          : {}),
         density,
       },
       null,
