@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="420" height="523.45" viewBox="0 0 420 523.45" role="img" aria-label="ContextReel: Escribes el contexto una sola vez y el estudio hace el guion, la voz, los subtítulos y el render.">
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="571.1" viewBox="0 0 420 571.1" role="img" aria-label="ContextReel: Escribes el contexto una sola vez y el estudio hace el guion, la voz, los subtítulos y el render.">
 <title>ContextReel: Escribes el contexto una sola vez y el estudio hace el guion, la voz, los subtítulos y el render.</title>
 <style>
 svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
@@ -7,7 +7,7 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 <g class="ui">
-<rect x=".5" y=".5" width="419" height="522.45" rx="10" fill="#08090c" stroke="#232833"/>
+<rect x=".5" y=".5" width="419" height="570.1" rx="10" fill="#08090c" stroke="#232833"/>
 <text class="key" style="animation-delay:0ms" x="26.0" y="58" font-size="13.0" fill="#a78bfa" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">L</text>
 <text class="key" style="animation-delay:45ms" x="34.1" y="58" font-size="13.0" fill="#a78bfa" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">o</text>
 <text class="key" style="animation-delay:90ms" x="42.1" y="58" font-size="13.0" fill="#a78bfa" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">c</text>
@@ -33,22 +33,22 @@ svg{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
 <text class="key" style="animation-delay:1215ms" x="243.6" y="58" font-size="13.0" fill="#a78bfa" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">y</text>
 <text class="key" style="animation-delay:1260ms" x="251.7" y="58" font-size="13.0" fill="#a78bfa" font-family="Consolas,'DejaVu Sans Mono',Menlo,monospace">s</text>
 <rect class="caret" x="263.7" y="47" width="7" height="14" fill="#a78bfa"/>
-<text x="26" y="100" font-size="28" fill="#f2f5f9" class="rise" font-weight="700">ContextReel</text>
-<g class="rise" style="animation-delay:300ms"><text x="26" y="136.65" font-size="17" fill="#98a2b3">Escribes el contexto una sola vez y el</text></g>
-<g class="rise" style="animation-delay:460ms"><text x="26" y="161.3" font-size="17" fill="#98a2b3">estudio hace el guion, la voz, los</text></g>
-<g class="rise" style="animation-delay:620ms"><text x="26" y="185.95" font-size="17" fill="#98a2b3">subtítulos y el render.</text></g>
+<text x="26" y="116" font-size="44" fill="#f2f5f9" class="rise" font-weight="700">ContextReel</text>
+<g class="rise" style="animation-delay:300ms"><text x="26" y="155.55" font-size="19" fill="#98a2b3">Escribes el contexto una sola vez y el</text></g>
+<g class="rise" style="animation-delay:460ms"><text x="26" y="183.1" font-size="19" fill="#98a2b3">estudio hace el guion, la voz, los</text></g>
+<g class="rise" style="animation-delay:620ms"><text x="26" y="210.65" font-size="19" fill="#98a2b3">subtítulos y el render.</text></g>
 <g class="grow">
-<rect x="26.0" y="455.45" width="313.7" height="5" fill="#f1e05a"/>
-<rect x="339.7" y="455.45" width="30.7" height="5" fill="#663399"/>
-<rect x="370.4" y="455.45" width="15.3" height="5" fill="#e34c26"/>
-<rect x="385.7" y="455.45" width="8.3" height="5" fill="#4b5563"/>
+<rect x="26.0" y="503.1" width="313.7" height="5" fill="#f1e05a"/>
+<rect x="339.7" y="503.1" width="30.7" height="5" fill="#663399"/>
+<rect x="370.4" y="503.1" width="15.3" height="5" fill="#e34c26"/>
+<rect x="385.7" y="503.1" width="8.3" height="5" fill="#4b5563"/>
 </g>
-<circle cx="30.0" cy="476.45" r="4" fill="#f1e05a"/><text x="40" y="480.45" font-size="12" fill="#98a2b3">JavaScript 85 %</text>
-<circle cx="214.0" cy="476.45" r="4" fill="#663399"/><text x="224" y="480.45" font-size="12" fill="#98a2b3">CSS 8 %</text>
-<circle cx="30.0" cy="496.45" r="4" fill="#e34c26"/><text x="40" y="500.45" font-size="12" fill="#98a2b3">HTML 4 %</text>
-<circle cx="214.0" cy="496.45" r="4" fill="#4b5563"/><text x="224" y="500.45" font-size="12" fill="#98a2b3">Otros 2 %</text>
+<circle cx="30.0" cy="524.1" r="4" fill="#f1e05a"/><text x="40" y="528.1" font-size="12" fill="#98a2b3">JavaScript 85 %</text>
+<circle cx="214.0" cy="524.1" r="4" fill="#663399"/><text x="224" y="528.1" font-size="12" fill="#98a2b3">CSS 8 %</text>
+<circle cx="30.0" cy="544.1" r="4" fill="#e34c26"/><text x="40" y="548.1" font-size="12" fill="#98a2b3">HTML 4 %</text>
+<circle cx="214.0" cy="544.1" r="4" fill="#4b5563"/><text x="224" y="548.1" font-size="12" fill="#98a2b3">Otros 2 %</text>
 </g>
-<svg x="57" y="199.95" width="306" height="230" viewBox="0 0 360 270">
+<svg x="41.7" y="224.65" width="337" height="252" viewBox="0 0 360 270">
 <style>
 @keyframes art-run{to{stroke-dashoffset:-22}}
 .art-run{animation:art-run 1.2s linear infinite}
