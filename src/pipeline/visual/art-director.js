@@ -198,7 +198,9 @@ export function assignScenes(input, look, brief) {
       .filter((option) => option.visual);
     return options.length ? best(options).visual : null;
   };
-  const fallback = (scene, avoid) => kind.free.filter((type) => !clashes(type, avoid)).map((type) => derive(type, scene, facts)).find(Boolean) || { type: "statement", auto: true };
+  const fallback = (scene, avoid) => kind.free.filter((type) => !clashes(type, avoid)).map((type) => derive(type, scene, facts)).find(Boolean)
+    // Nothing is left that avoids everything: the scene before is the one that cannot be repeated.
+    || kind.bodies.filter((type) => !clashes(type, avoid.slice(0, 1))).map((type) => derive(type, scene, facts)).find(Boolean) || { type: kind.free[0], auto: true };
   const replace = (scene, avoid, why) => {
     const before = scene.visual;
     scene.visual = (hasData(before) && (convert(before, avoid, look.videoType) || (look.typeForced || (before.auto && !before.adapted) ? null : convert(before, avoid)))) || pick(scene, avoid) || fallback(scene, avoid);
@@ -217,19 +219,30 @@ export function assignScenes(input, look, brief) {
     else if (clashes(scene.visual.type, [before])) replace(scene, [before, after], "para no repetir la misma composición seguida");
     count(scene.visual.type);
   }
-  if (lastIndex > 0 && last.visual.type === scenes[lastIndex - 1].visual.type) replace(last, [last.visual.type], "para no repetir el mismo arquetipo seguido");
+  if (lastIndex > 0 && clashes(last.visual.type, [scenes[lastIndex - 1].visual.type])) replace(last, [scenes[lastIndex - 1].visual.type, last.visual.type], "para no repetir la misma composición seguida");
 
-  // Four archetypes at least when the video is long enough to look monotonous.
   const distinct = () => new Set(scenes.map((scene) => scene.visual.type));
+  // Keep a change only when it really adds an archetype of this type; some types have few of them.
+  const enrich = (i) => {
+    const before = scenes[i].visual;
+    const size = distinct().size;
+    const logged = changes.length;
+    replace(scenes[i], [scenes[i - 1].visual.type, ...distinct()], "para que el video use al menos 4 arquetipos");
+    const type = scenes[i].visual.type;
+    if (distinct().size > size && allows(look.videoType, scenes[i].visual) && !clashes(type, [scenes[i - 1].visual.type, scenes[i + 1].visual.type])) return;
+    scenes[i].visual = before;
+    changes.length = logged;
+  };
+  // Four archetypes at least when the video is long enough to look monotonous.
   if (scenes.length >= 4 && estimatePlanDuration(plan, { language: brief.language }) > 13) {
     for (let i = lastIndex - 1; i > 0 && distinct().size < 4; i -= 1) {
       const type = scenes[i].visual.type;
-      if (scenes.filter((scene) => scene.visual.type === type).length > 1) replace(scenes[i], [...distinct()], "para que el video use al menos 4 arquetipos");
+      if (scenes.filter((scene) => scene.visual.type === type).length > 1) enrich(i);
     }
     // Two alternating panels: free the first repeated one that is left.
     for (let i = 1; i < lastIndex && distinct().size < 4; i += 1) {
       const rest = scenes.filter((_, k) => k !== i).map((scene) => scene.visual.type);
-      if (rest.includes(scenes[i].visual.type)) replace(scenes[i], [...distinct()], "para que el video use al menos 4 arquetipos");
+      if (rest.includes(scenes[i].visual.type)) enrich(i);
     }
   }
   return { plan, changes };

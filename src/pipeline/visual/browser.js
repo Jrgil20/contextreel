@@ -324,14 +324,16 @@
   };
   function runningHead(scene, box) {
     const g = B.grid;
+    // It stays in the same place in every scene, so two of them coincide during a cross-fade.
+    const label = (cls, style, text) => el(box, cls, style, text).setAttribute("data-layout-allow-overlap", "");
     // Over a solid half of the screen the label takes the ink of that half.
     const ink = (x) => (scene.plane && scene.plane.y <= g.top - 44 * U && x >= scene.plane.x && x < scene.plane.x + scene.plane.w ? scene.tone.hotInk : scene.tone.muted);
     if (B.head === "folio") {
       // Page number in the corner, as in a magazine. The front page has its own masthead.
       if (scene.type === "cover") return;
       const line = { top: g.top - 14 * U, fontSize: 20 * U, height: 24 * U, lineHeight: 1.2, color: scene.tone.muted };
-      el(box, "tag f-body", { ...line, left: g.x }, B.brand);
-      return void el(box, "tag f-body", { ...line, right: W - g.x - g.w }, `${scene.index + 1} — ${B.scenes.length}`);
+      label("tag f-body", { ...line, left: g.x }, B.brand);
+      return label("tag f-body", { ...line, right: W - g.x - g.w }, `${scene.index + 1} — ${B.scenes.length}`);
     }
     if (B.head === "none" || !["columns", "scanlines", "blueprint"].includes(T.decor.backdrop)) return;
     const page = `${String(scene.index + 1).padStart(2, "0")}/${String(B.scenes.length).padStart(2, "0")}`;
@@ -339,8 +341,8 @@
     const size = 19 * U;
     const style = { top: g.top - 44 * U, fontSize: size, height: size * 1.2, lineHeight: 1.2, color: scene.tone.muted };
     const cls = `tag ${T.decor.backdrop === "columns" ? "f-body" : "f-mono"}`;
-    el(box, cls, { ...style, color: ink(g.x), left: g.x }, labels[0]);
-    el(box, cls, { ...style, color: ink(g.x + g.w - 1), right: W - g.x - g.w }, labels[1]);
+    label(cls, { ...style, color: ink(g.x), left: g.x }, labels[0]);
+    label(cls, { ...style, color: ink(g.x + g.w - 1), right: W - g.x - g.w }, labels[1]);
   }
 
   // ---------------------------------------------------------------- subtitles
@@ -398,6 +400,7 @@
   const kit = { tilt, B, W, H, U, T, M, tl: safe, rnd, clamp, alpha, spring, el, ignore, canvas, svg, from, shake, flash, appear, words, speech, text, panel, paint: (fn) => painters.push(fn) };
   const HANDOVER = { "hard-cut": 0, cut: 0, scroll: 0.3, reveal: 0.8 }[M.transitionStyle] ?? 0.5;
   const boxes = [];
+  const fronts = [];
   B.scenes.forEach((scene, index) => {
     scene.index = index;
     // Margins are applied by director.js with each network's own numbers.
@@ -406,18 +409,21 @@
     box.id = `scene-${scene.id}`;
     box.setAttribute("data-layout-allow-safe-zone", "");
     if (HANDOVER) box.setAttribute("data-layout-allow-occlusion", "");
+    const dissolve = M.transitionStyle === "reveal" && index % 3 === 0;
     if (index) {
       tl.set(box, { opacity: 0 }, 0);
-      tl.set(box, { opacity: 1 }, scene.start);
+      if (!dissolve) tl.set(box, { opacity: 1 }, scene.start);
     }
     // The outgoing scene stays underneath while the next one covers it.
     if (!scene.last) tl.set(box, { opacity: 0 }, scene.end + (HANDOVER ? HANDOVER + 0.02 : 0));
     BACKDROPS[T.decor.backdrop](scene, box);
+    const behind = box.children.length;
     const inner = el(box, "full");
     if (M.depth) box.style.perspective = inner.style.perspective = `${900 * U}px`;
     runningHead(scene, box);
     DRAW[scene.type](scene, inner, kit);
     captions(scene, box);
+    fronts.push([...box.children].slice(behind));
     if (!index) return void shake(0.02, 16);
     const at = scene.start;
     const previous = boxes[index - 1];
@@ -428,9 +434,11 @@
       return void tl.to(previous, { y: -H, duration: HANDOVER, ease: spring.ease }, at);
     }
     if (M.transitionStyle === "reveal") {
-      const hidden = [null, "inset(100% 0% 0% 0%)", "inset(0% 0% 0% 100%)"][index % 3];
-      if (hidden) from(box, { clipPath: hidden }, { clipPath: "inset(0% 0% 0% 0%)", duration: HANDOVER, ease: spring.ease }, at);
-      else from(box, { opacity: 0 }, { opacity: 1, duration: HANDOVER * 0.8, ease: "power1.inOut" }, at);
+      // The old text leaves before the new one can be read: two texts are never mixed.
+      tl.to(fronts[index - 1], { opacity: 0, duration: 0.2, ease: "power1.out" }, at);
+      if (dissolve) {
+        from(box, { opacity: 0 }, { opacity: 1, duration: 0.42, ease: "power1.inOut" }, at + 0.2);
+      } else from(box, { clipPath: index % 3 === 1 ? "inset(100% 0% 0% 0%)" : "inset(0% 0% 0% 100%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: HANDOVER, ease: spring.ease }, at);
       return;
     }
     if (M.transitionStyle === "slide") {

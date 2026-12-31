@@ -12,6 +12,7 @@ import { assignScenes, chooseLook, lookRecord } from "../src/pipeline/visual/art
 import { checkCaptions } from "../src/pipeline/visual/caption-check.js";
 import { buildThemedFiles } from "../src/pipeline/visual/compose.js";
 import { direct } from "../src/pipeline/visual/director.js";
+import { checkDiversity, checkStructure } from "../src/pipeline/visual/theme-coherence.js";
 import { withMotion } from "../src/pipeline/visual/motion-profiles.js";
 import { renderSoundtrack } from "../src/pipeline/visual/music.js";
 import { allows, VIDEO_TYPES } from "../src/pipeline/visual/video-types.js";
@@ -151,4 +152,20 @@ test("tipos: la composición de cada tipo no usa la red ni textos sin escapar", 
     assert.ok(!html.includes("<img src=x>"), name);
     assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(html.replaceAll("https://github.com/", "")), name);
   }
+});
+
+test("tipos: ningún guion, por raro que sea, produce escenas ajenas ni seguidas iguales", async () => {
+  const items = [{ label: "uno", value: 3 }, { label: "dos", value: 5 }];
+  const drawings = [null, null, { type: "golpe" }, { type: "kinetic-stack" }, { type: "bars", items }, { type: "metrics", items: [{ value: "79 %", label: "a" }, { value: "20 %", label: "b" }] }, { type: "bento-grid", items: ["Uno", "Dos"] }, { type: "pull-quote" }, { type: "breath" }, { type: "split-compare", left: "Antes", right: "Ahora" }, { type: "terminal", lines: ["$ ls"] }, { type: "cta", variant: "repo-card", query: "a/b" }];
+  let seed = 7;
+  const next = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const check = async (videoType, visuals) => {
+    const script = { scenes: visuals.map((visual, i) => ({ headline: `Titular número ${i + 1}`, voice: "Era un día normal, sin nada especial.", ...(visual ? { visual } : {}) })) };
+    const { board, types } = await video({ title: "Un día normal", videoType, duration: 150 }, { script });
+    const findings = [...checkStructure({ scenes: board.scenes, videoType }), ...checkDiversity(board).findings.filter((item) => item.severity === "error")];
+    assert.deepEqual(findings, [], `${videoType}: ${types}`);
+  };
+  // Found by the independent review.
+  await check("editorial-essay", [{ type: "golpe" }, { type: "kinetic-stack" }, drawings[5], null, drawings[4], drawings[4], { type: "kinetic-stack" }, { type: "pull-quote" }]);
+  for (const videoType of VIDEO_TYPE_IDS) for (let round = 0; round < 250; round += 1) await check(videoType, Array.from({ length: 2 + next(9) }, () => drawings[next(drawings.length)]));
 });
