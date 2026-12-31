@@ -1,3 +1,4 @@
+import { sanitizeEffect } from "./impacto/effects.js";
 import { findFormat, FORMATS } from "./brief.js";
 import { requestLlmPlan } from "./llm.js";
 import {
@@ -6,7 +7,7 @@ import {
   isSpeakable,
   lowerFirst,
   maxPlanDuration,
-  MIN_SCENE_DURATION,
+  minSceneSeconds,
   reindexPlan,
   shortenText,
   trimToCharLimit,
@@ -16,6 +17,7 @@ import {
 } from "./quality.js";
 
 // Structural caps on ingest; the plan review still applies the tighter limits of each format.
+const SCENE_COLORS = ["noche", "acento", "pop", "claro"];
 const MAX_SCENE_VOICE_CHARS = 4000;
 const MAX_KICKER_CHARS = 160;
 const MAX_HEADLINE_CHARS = 240;
@@ -463,7 +465,7 @@ function requireVoice(voice, sceneName) {
 /** Reject scripts that shortening could never fit, before any voice is synthesized. */
 function assertScriptFitsDuration(scenes, brief, format, language) {
   const allowed = maxPlanDuration(brief, format);
-  const minimum = scenes.length * MIN_SCENE_DURATION;
+  const minimum = scenes.length * minSceneSeconds(brief.style);
   if (minimum > allowed) {
     throw new Error(
       `El guion tiene ${scenes.length} escenas y necesita al menos ${minimum.toFixed(1)} s, pero el brief permite ${allowed.toFixed(1)} s. Quita escenas o aumenta la duración.`,
@@ -492,14 +494,18 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
   if (rawScenes.length > 200) throw new Error("El guion supera el máximo de 200 escenas.");
   const lang = brief.language === "en" ? "en" : "es";
   const scenes = rawScenes.map((scene, index) => {
-    const headline = shortenText(String(scene.headline ?? scene.titular ?? ""), MAX_HEADLINE_CHARS);
+    const impacto = brief.style === "impacto";
+    // `*word*` highlights a word in the `impacto` style; the others show plain text.
+    const rawHeadline = String(scene.headline ?? scene.titular ?? "");
+    const headline = shortenText(impacto ? rawHeadline : rawHeadline.replaceAll("*", ""), MAX_HEADLINE_CHARS);
     const voice = String(scene.voice ?? scene.locucion ?? scene.narration ?? "").replace(/\s+/g, " ").trim();
     if (!headline) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
     requireVoice(voice, `La escena ${index + 1} del guion`);
-    const visual = sanitizeVisual(scene.visual);
+    const visual = (impacto && sanitizeEffect(scene.visual)) || sanitizeVisual(scene.visual);
     return {
       id: `s${index + 1}`,
       role: "section",
+      ...(impacto && SCENE_COLORS.includes(scene.color) ? { color: scene.color } : {}),
       kicker: shortenText(String(scene.kicker ?? scene.etiqueta ?? ""), MAX_KICKER_CHARS),
       headline,
       body: shortenText(String(scene.body ?? scene.cuerpo ?? ""), MAX_BODY_CHARS),

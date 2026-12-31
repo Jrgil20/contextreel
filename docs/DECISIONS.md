@@ -32,6 +32,14 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Pronunciación solo en Kokoro en español**, comprobada con sus fonemas, no de oído. ElevenLabs y SAPI reciben el texto original.
 - **Trabajos en curso con PID:** permite distinguir un video que crea la terminal de uno abandonado.
 
+## Estilo `impacto` (2026-12-31)
+
+- **Motor aparte, no otra plantilla.** Reutiliza guion, voz, control de calidad y render, pero dibuja en una sola composición: los efectos que cruzan escenas (cámara, barridos, música) no caben en sub-composiciones.
+- **Cortes en el pulso (120 BPM).** Cada escena se redondea al medio segundo. A cambio, el video puede durar algo más que la voz.
+- **Avisos de lectura sin corrección automática.** Alargar una escena rompería el ritmo; el aviso queda en el informe. Los errores siguen deteniendo el video y el contraste sí se corrige.
+- **Márgenes laterales del 6 % en Reels**, y 13 % a la derecha en TikTok, Shorts y X vertical. Es menos que el margen de los otros estilos, para que el texto sea grande; los subtítulos sí respetan el margen completo.
+- **Se corrigió `pnpm create` en toda la documentación.** Ese comando nunca ejecutó ContextReel: pnpm buscaba en internet un paquete `create-…` con el nombre del archivo.
+
 ## Límites conocidos
 
 - **Borrar la carpeta de datos durante un trabajo aislado:** la creación recursiva de carpetas de Node entra en bucle porque el punto de montaje ya no existe. No afecta al modo normal; al detener el comando se cierra todo.

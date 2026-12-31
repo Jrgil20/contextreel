@@ -1,0 +1,13 @@
+# Reel de ContextReel
+
+Hecho con el estilo `impacto`. Desde la raíz del repositorio:
+
+```bash
+# con la voz local
+pnpm run create examples/reel-contextreel/brief.json --script examples/reel-contextreel/guion.json
+
+# con la voz incluida
+pnpm run create examples/reel-contextreel/brief.json --script examples/reel-contextreel/guion.json --voice-dir examples/reel-contextreel/voz
+```
+
+`voz/` contiene una locución generada con IA (Gemini, voz «puck»), cortada por escena. Sirve de ejemplo de `--voice-dir`.

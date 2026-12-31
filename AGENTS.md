@@ -1,7 +1,7 @@
 # ContextReel — notas para agentes
 
 - **Gestor de paquetes:** `pnpm` exclusivamente (no `npm`, `npx` ni `yarn`). El motor es `hyperframes@0.10.46` (pineado).
-- **Pruebas:** `pnpm test` (48 pruebas rápidas) y `pnpm test:integration` (render real corto, ~40 s; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
+- **Pruebas:** `pnpm test` (134 pruebas rápidas) y `pnpm test:integration` (render real corto, ~40 s; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
 - **Diagnóstico:** `pnpm run doctor` comprueba HyperFrames, FFmpeg/FFprobe, Python, Kokoro, SAPI, LLM y rutas. En Windows, FFmpeg/FFprobe suelen definirse en `.env` (`HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH`); `.env` no se versiona.
 - **Arquitectura:** `src/pipeline/index.js` orquesta guion → voz → línea de tiempo → composición → `hyperframes check` → reparación → render → verificación. Los módulos de `src/pipeline/` son funciones puras cuando es posible (especialmente `quality.js`, `composition.js`, `scriptwriter.js`) para poder probarlos sin render.
 - **HiperFrames:**
@@ -10,8 +10,10 @@
   - GSAP se copia de `node_modules/hyperframes/dist/vendor/npm/gsap@*/dist/gsap.min.js` a `assets/gsap.min.js`; no se usa CDN ni Google Fonts.
   - `check --json --no-cache --samples 9` devuelve `lint`, `runtime`, `layout`, `motion`, `contrast`, `craft`, `audio`. Los warnings de `craft/line_unread` se corrigen ampliando la permanencia de la escena (no cambiando la voz).
   - En subtítulos por fragmentos se usa `tl.set(..., {visibility, opacity}, t)` para ocultar/mostrar sin solapar dos fragmentos; el layout ignora los ocultos.
+- **Estilo `impacto`** (`src/pipeline/impacto/`): `director.js` decide efectos, posiciones y tiempos de todo; `browser.js` (dentro de la composición) y `music.js` solo leen ese plan, por eso imagen y sonido coinciden. No midas texto en el navegador: usa `layout.js`, con las medidas reales de las fuentes. Sin `Math.random`. Si añades un efecto, regístralo en `effects.js`, `director.js` y `browser.js`.
+- **`pnpm run create`, con `run`:** `pnpm create X` es un comando de pnpm que descarga `create-X` de internet.
 - **Voz:** Kokoro se usa en lote con `scripts/kokoro-batch.py` si el modelo está en `~/.cache/hyperframes/tts/`; si no, se cae a `hyperframes tts` por escena. Después cada clip se normaliza con `loudnorm` a −16 LUFS antes de medir su duración con `ffprobe`.
 - **Auto-revisión:** cada entrada de `iterations` debe describir un hallazgo real y, si hay cambios, solo se adjuntan cuando se aplican y se verifica su efecto en la pasada siguiente. No inventar pasadas ni correcciones.
-- **Ejemplo largo:** `pnpm create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95` (29 escenas, ~6 min, render en CPU ~12–15 min).
+- **Ejemplo largo:** `pnpm run create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95` (29 escenas, ~6 min, render en CPU ~12–15 min).
 - **Datos y secretos:** `data/`, `.env`, `output/`, `entregables/` están en `.gitignore`. `/api/status` nunca expone API keys. No commitear binarios grandes ni modelos.
 - **ElevenLabs (aprendizaje 2026-12-20):** en plan gratuito, voces de biblioteca como Rachel (`21m00Tcm4TlvDq8ikWAM`) pueden dar `402 paid_plan_required`; Sarah (`EXAVITQu4vr4xnSDxMaL`), Adam (`pNInz6obpgDQGcFmaJgB`) y George (`JBFqnCBsd6RMkjVDRZzb`) respondieron 200 con `eleven_multilingual_v2`. La cuota gratuita es de 10 000 créditos y el ritmo real en español (~2,1 palabras/s) es más lento que `estimateSpeechSeconds` (2,75): el guion de 928 palabras dio 447,73 s (7:27) y la regeneración automática agotó la cuota en la escena 27/29. Para videos largos con ElevenLabs: recortar a ~850–860 palabras, usar voz permitida y reservar créditos para más de una pasada. Detalle en `docs/ARTICULO-DISCORD-VIDEO.md`.

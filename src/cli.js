@@ -7,6 +7,7 @@ import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMAT
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
+import { voiceFromFolder } from "./pipeline/tts.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
 
 const FLAGS = new Set([
@@ -19,6 +20,7 @@ const FLAGS = new Set([
   "no-color",
   "extended-duration",
   "debug-safe-zones",
+  "no-music",
 ]);
 
 const VALUE_OPTIONS = new Set([
@@ -49,6 +51,7 @@ const VALUE_OPTIONS = new Set([
   "brand-accent",
   "tts",
   "tts-speed",
+  "voice-dir",
   "project-id",
 ]);
 
@@ -129,6 +132,7 @@ function applyBriefOverrides(brief, options) {
   }
   if (options["extended-duration"]) next.extendedDuration = true;
   if (options["debug-safe-zones"]) next.showSafeZones = true;
+  if (options["no-music"]) next.music = false;
   if (options.duration !== undefined) {
     const value = Number(options.duration);
     if (!Number.isFinite(value)) throw new Error("--duration debe ser un número en segundos.");
@@ -200,6 +204,8 @@ COMANDOS
       --language/--resolution/--duration/--points/--context-file/--brand-name/--handle
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
+      --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
+      --no-music              Quita la música y los efectos del estilo impacto
       --project-id <id>       Identificador explícito del proyecto
       --data-dir <dir>        Carpeta de proyectos
       --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
@@ -210,8 +216,8 @@ COMANDOS
 
 EJEMPLOS
   pnpm demo
-  pnpm create examples/brief-demo-es.json --preset x-feed-landscape
-  pnpm create --dense --tts kokoro
+  pnpm run create examples/brief-demo-es.json --preset x-feed-landscape
+  pnpm run create --dense --tts kokoro
   pnpm start
 `;
   console.log(text);
@@ -334,7 +340,7 @@ async function main() {
     } else if (argv._[1]) {
       rawBrief = applyBriefOverrides(readBriefJson(argv._[1]), overrides);
     } else {
-      throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm create examples/brief-demo-es.json");
+      throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm run create examples/brief-demo-es.json");
     }
     // Validate CLI options early for clearer errors.
     normalizeBrief(rawBrief);
@@ -348,7 +354,11 @@ async function main() {
     const script = argv.options.script
       ? readBriefJson(argv.options.script)
       : undefined;
+    const voiceDir = argv.options["voice-dir"];
+    if (voiceDir && !script) throw new Error("--voice-dir necesita --script: cada audio corresponde a una escena del guion.");
     const project = await createVideo(baseRuntime, rawBrief, {
+      // Recordings cannot be shortened, so the script has to fit as it is.
+      ...(voiceDir ? { synthesizePlanImpl: voiceFromFolder(path.resolve(voiceDir)), maxPlanPasses: 1, maxVoicePasses: 1 } : {}),
       projectId: argv.options["project-id"] || undefined,
       script,
       scriptSource: argv.options.script ? path.basename(path.resolve(argv.options.script)) : undefined,

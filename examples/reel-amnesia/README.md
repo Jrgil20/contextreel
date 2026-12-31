@@ -1,7 +1,7 @@
 # Reel «Tu IA tiene amnesia»
 
 Reel vertical de 24 s (1080×1920, 30 fps) que presenta [dev-ai-toolkit](https://github.com/Jrgil20/dev-ai-toolkit).
-Es una composición de HyperFrames hecha a mano: **no la genera `pnpm create`** ni usa las plantillas de ContextReel.
+Es una composición de HyperFrames hecha a mano: **no la genera `pnpm run create`** ni usa las plantillas de ContextReel.
 
 - `reel.mp4`: copia comprimida del video final. `portada.jpg`: portada.
 - `index.html`: la animación completa. La lista de 34 skills está fija en el archivo.

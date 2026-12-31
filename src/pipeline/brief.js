@@ -66,7 +66,7 @@ export function findFormat(formatId) {
 }
 
 export const TONES = ["cercano", "energico", "didactico", "profesional"];
-export const STYLES = ["auto", "nocturno", "papel", "menta", "coral"];
+export const STYLES = ["auto", "nocturno", "papel", "menta", "coral", "impacto"];
 export const LANGUAGES = ["es", "en"];
 export const RESOLUTIONS = ["720p", "1080p"];
 
@@ -226,6 +226,7 @@ export function normalizeBrief(input = {}) {
   if (!/^[A-Za-z0-9_-]+$/.test(voice)) voice = "auto";
   const adjustment = singleLine(source.adjustment, 400);
   const pronunciation = normalizePronunciation(source.pronunciation);
+  const music = source.music !== false;
 
   return {
     title,
@@ -247,6 +248,7 @@ export function normalizeBrief(input = {}) {
     resolution,
     adjustment,
     brand,
+    ...(music ? {} : { music }),
     ...(pronunciation ? { pronunciation } : {}),
   };
 }

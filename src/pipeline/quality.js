@@ -224,6 +224,15 @@ export const STYLE_PRESETS = {
     muted: "#f2d5c4",
     accent: "#ff8a6b",
   },
+  impacto: {
+    label: "Impacto",
+    ground: "#0b0a09",
+    groundAlt: "#191613",
+    surface: "#0b0a09",
+    text: "#f6f0e6",
+    muted: "#cfc6b8",
+    accent: "#ff5a1f",
+  },
 };
 
 export function styleForBrief(brief) {
@@ -358,6 +367,24 @@ export function allowedDuration(targetDuration) {
 /** Shortest time a scene stays on screen, whatever its voice line lasts. */
 export const MIN_SCENE_DURATION = 2.7;
 
+// The `impacto` style cuts on the beat of its soundtrack (120 BPM), with almost no silence.
+const BEAT_SECONDS = 0.5;
+const MIN_BEAT_SCENE = 1.5;
+/** Effects with something to read or to unfold need more time than a short voice line. */
+const EFFECT_SECONDS = { terminal: 2.5, vacio: 2, muro: 3.5, metrics: 3, bars: 3, tunel: 2.5, pila: 2.5, buscar: 3.5 };
+export const IMPACTO_VOICE_LEAD = 0.1;
+
+export function minSceneSeconds(style) {
+  return style === "impacto" ? MIN_BEAT_SCENE : MIN_SCENE_DURATION;
+}
+
+/** Time a scene stays on screen for a given amount of speech. */
+export function sceneSeconds(scene, speech, style) {
+  if (style !== "impacto") return Math.max(MIN_SCENE_DURATION, speech + scenePad(scene));
+  const tail = { cta: 1.4, hook: 0.7 }[scene.role] ?? 0.12;
+  return Math.ceil((Math.max(MIN_BEAT_SCENE, EFFECT_SECONDS[scene.visual?.type] || 0, IMPACTO_VOICE_LEAD + speech + tail) - 0.02) / BEAT_SECONDS) * BEAT_SECONDS;
+}
+
 function presetHardMax(brief, format) {
   return resolvePreset(brief.preset || format?.presetId)?.durationRange?.hardMax ?? Infinity;
 }
@@ -376,11 +403,7 @@ function maxTimelineDuration(brief, format) {
 export function estimatePlanDuration(plan, { language = plan.language || "es", speechScale = 1 } = {}) {
   return (plan.scenes || []).reduce(
     (sum, scene) =>
-      sum +
-      Math.max(
-        MIN_SCENE_DURATION,
-        estimateSpeechSeconds(scene.voice, language, 1) * speechScale + scenePad(scene),
-      ),
+      sum + sceneSeconds(scene, estimateSpeechSeconds(scene.voice, language, 1) * speechScale, plan.style),
     0,
   );
 }
@@ -529,7 +552,8 @@ export function evaluatePlan(plan, brief, format = findFormat(brief.format) || F
         data: { value: scene.voice.length, limit: maxVoiceChars, limitChars: maxVoiceChars, limitWords: maxVoiceWords, longform },
       });
     }
-    if (preset) {
+    // `impacto` computes the exact size of its text inside the margins, so this estimate does not apply.
+    if (preset && plan.style !== "impacto") {
       const fit = checkSafeZoneFit(scene, fmt, preset, density);
       if (!fit.fits) {
         issues.push({
@@ -892,7 +916,11 @@ export function planVisualRepairs(
   const workingPlan = structuredClone(plan);
   let workingTimeline = timeline ? structuredClone(timeline) : null;
   const changes = [];
-  const findings = visualEval.findings || [];
+  // `impacto` fits its text exactly and cuts on the beat: stretching a scene or trimming a headline
+  // would break the sync, so only its contrast can be repaired. Errors still stop the video.
+  const findings = (visualEval.findings || []).filter(
+    (finding) => brief?.style !== "impacto" || finding.section === "contrast",
+  );
   // Text outside a platform margin is a placement problem: shortening it would not move it.
   const contrastIssues = findings.filter((finding) => finding.section === "contrast");
   const fitIssues = findings.filter(

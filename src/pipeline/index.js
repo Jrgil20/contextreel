@@ -19,6 +19,7 @@ import {
 import { synthesizePlan, requireEngine } from "./tts.js";
 import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
 import { writeComposition } from "./composition.js";
+import { isImpacto, loadVoices, writeImpacto } from "./impacto/compose.js";
 import { runCheck, renderComposition } from "./hyperframes.js";
 import { createJobBudget } from "./job.js";
 import {
@@ -57,7 +58,7 @@ function sceneSummary(timeline) {
     number: scene.number,
     role: scene.role,
     kicker: scene.kicker,
-    headline: scene.headline,
+    headline: scene.headline.replaceAll("*", ""),
     body: scene.body,
     voice: scene.voice,
     caption: scene.caption,
@@ -315,6 +316,9 @@ export async function createVideo(runtime, briefInput, options = {}) {
     let visualEval = null;
     let latestCheck = null;
     let palette = initialPalette;
+    const impacto = isImpacto(brief);
+    const voices = impacto ? await loadVoices(runtime, timeline, budget.limit(60000)) : {};
+    let hasAudioTrack = timeline.hasAudio;
     for (let attempt = 0; attempt < maxVisualPasses; attempt += 1) {
       budget.check();
       progress(
@@ -326,16 +330,11 @@ export async function createVideo(runtime, briefInput, options = {}) {
       );
       palette = computePalette(brief, { highContrast: state.forceHighContrast });
       syncTimelineVisuals(timeline, plan);
-      writeComposition(runtime, paths.compositionDir, {
-        brief,
-        plan,
-        timeline,
-        palette,
-        format,
-        preset,
-        state,
-        projectId,
-      });
+      const parts = { brief, plan, timeline, palette, format, preset, state, projectId };
+      if (impacto) {
+        const written = await writeImpacto(runtime, paths.compositionDir, { ...parts, voices }, budget.limit(120000));
+        hasAudioTrack = written.hasMix;
+      } else writeComposition(runtime, paths.compositionDir, parts);
       progress(
         "composicion",
         48 + attempt * 5,
@@ -428,7 +427,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
       format,
       resolution: brief.resolution,
       expectedDuration: timeline.totalDuration,
-      hasAudio: timeline.hasAudio,
+      hasAudio: hasAudioTrack,
     });
     if (!verification.ok) {
       throw new Error(`El MP4 renderizado no superó la verificación: ${verification.problems.join("; ")}`);

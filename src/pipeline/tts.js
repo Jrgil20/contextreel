@@ -611,6 +611,40 @@ function synthesizeSilent(plan, brief) {
   };
 }
 
+const VOICE_FILE_TYPES = [".wav", ".mp3", ".m4a", ".flac", ".ogg"];
+const MAX_VOICE_FILE_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Use recordings instead of a synthetic voice: one file per scene (s1.wav, s2.mp3…) in `folder`.
+ * Every clip is re-encoded, so no file of the user is modified or copied as is.
+ */
+export function voiceFromFolder(folder) {
+  return async (runtime, plan, _brief, compositionDir, { budget }) => {
+    const ffmpeg = requireFfmpeg(runtime);
+    const audioDir = path.join(compositionDir, "assets", "audio");
+    fs.mkdirSync(audioDir, { recursive: true });
+    const perScene = [];
+    for (const scene of plan.scenes) {
+      const source = VOICE_FILE_TYPES.map((ext) => path.join(folder, `${scene.id}${ext}`)).find((file) => fs.existsSync(file));
+      if (!source) throw new Error(`Falta la voz de la escena ${scene.id} en ${folder} (por ejemplo, ${scene.id}.wav).`);
+      if (fs.statSync(source).size > MAX_VOICE_FILE_BYTES) throw new Error(`El audio ${path.basename(source)} supera 50 MB.`);
+      const file = path.join(audioDir, `${scene.id}.wav`);
+      const res = await runCommand(
+        ffmpeg || runtime.tools.ffmpegPath,
+        ["-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-i", source, "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", file],
+        { env: childEnv(runtime), ...budget.limit(60000) },
+      );
+      if (res.code !== 0) throw new Error(`No se pudo leer ${path.basename(source)}: ${String(res.stderr).trim().slice(0, 200)}`);
+      await normalizeClipLoudness(runtime, file, budget.limit(60000));
+      perScene.push({
+        id: scene.id, file, relPath: `assets/audio/${scene.id}.wav`, text: scene.voice, hasAudio: true,
+        durationSeconds: await probeAudioDuration(runtime, file, budget.limit(30000)), provider: "archivos",
+      });
+    }
+    return { provider: "archivos", providerLabel: "Voz propia", voice: "archivos", voiceLabel: "Voz propia (archivos)", speed: null, hasAudio: true, perScene, warnings: [], fallback: null };
+  };
+}
+
 const SYNTHESIZERS = {
   elevenlabs: synthesizeWithElevenLabs,
   kokoro: synthesizeWithKokoro,

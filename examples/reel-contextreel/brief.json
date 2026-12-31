@@ -1,0 +1,14 @@
+{
+  "title": "Nadie editó este video",
+  "bigIdea": "ContextReel convierte un archivo de texto en un video listo para redes.",
+  "audience": "desarrolladores y creadores",
+  "goal": "dar a conocer ContextReel",
+  "tone": "cercano",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 30,
+  "style": "impacto",
+  "resolution": "1080p",
+  "cta": "Haz el tuyo",
+  "brand": { "name": "ContextReel", "handle": "@Jrgil20" }
+}

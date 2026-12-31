@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 123 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 134 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -185,11 +185,41 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Modo `longform`**: se activa con `longform: true`, con `duration > 75` s o si alguna locución supera el límite corto. Permite hasta 56 palabras / 340 caracteres por escena (horizontal) y parte cada locución en fragmentos de ~9 palabras que se turnan en la banda de subtítulos con `data-start`/`data-duration` por escena.
 - **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, `"bars"` con 2–5 barras animadas, o `"terminal"` con `title` y hasta 6 `lines` de 40 caracteres que aparecen una a una; las que empiezan por `$ ` o `> ` se resaltan): en 16:9 van a la derecha del texto y en vertical o cuadrado, debajo. El saneador recorta valores/labels para que no rompan el diseño.
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
-- `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
-- `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm create`.
+- `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm run create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
+- `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el estilo `impacto` (sección 4.1).
+- `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
 - En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
+
+### 4.1 Estilo `impacto` para Reels, TikTok y Shorts
+
+Con `"style": "impacto"` el video usa otro motor visual: letras gigantes que caen con la voz, cortes al ritmo de una música original, un sonido por cada golpe y subtítulos que resaltan la palabra que suena.
+
+```bash
+pnpm run create examples/reel-contextreel/brief.json --script examples/reel-contextreel/guion.json
+```
+
+Funciona con cualquier brief, sin guion: ContextReel reparte los efectos. Con guion eliges tú, en `visual.type` de cada escena:
+
+| Efecto | Qué hace | Campos |
+| --- | --- | --- |
+| `golpe` | Titular a toda pantalla, palabra por palabra | `exit: "derrumbe"` hace caer las letras |
+| `pila` | Tarjetas que se amontonan y salen volando | `items` (2–5), `label` |
+| `vacio` | Un agujero negro se traga el titular | — |
+| `muro` | Tarjetas en espiral 3D que forman una cuadrícula | `items` (6–40), `value`, `label` |
+| `rafaga` | Una pantalla de color por palabra | `items` (2–5) con `text` y `tag` |
+| `onda` | La onda real de la voz de esa escena | — |
+| `tunel` | El video dentro del video, sin fin | — |
+| `buscar` | Se escribe una dirección y se pulsa un botón | `query`, `button` |
+| `terminal`, `metrics`, `bars` | Los paneles de siempre, animados en este estilo | los mismos |
+
+- **Resaltar palabras:** `"headline": "Nadie *editó* este video"`.
+- **Color de fondo:** `"color": "noche" | "acento" | "pop" | "claro"`. Si no lo pones, se alternan. Los colores de marca del brief se respetan.
+- **Tu propia voz:** `--voice-dir carpeta/` con `s1.wav`, `s2.mp3`… (un audio por escena; requiere `--script`).
+- **Sin música ni efectos:** `--no-music`, o `"music": false` en el brief.
+- **Sincronía:** los motores locales no informan cuándo suena cada palabra. Se estima con las pausas reales del audio; en el ejemplo incluido, el error mediano fue de 0,05 s frente a un transcriptor.
+- **Música:** se genera por código en cada video, sin muestras ni pistas de terceros.
 
 ---
 
@@ -249,7 +279,7 @@ El repositorio incluye el caso de estudio real guardado en `docs/ENCARGO-TEKHNE.
 - **Guion:** `examples/articulo-discord/guion.json` (29 escenas, modo longform, paneles de datos, cierre con divulgación de IA)
 - **Comando de reproducción:**
   ```powershell
-  pnpm create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95
+  pnpm run create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95
   ```
 - **Resultado de la corrida de referencia:** ver `docs/ARTICULO-DISCORD-VIDEO.md` (duración final, QA, rutas del MP4, hallazgos automáticos y el intento posterior con ElevenLabs bloqueado por cuota).
 
@@ -287,6 +317,7 @@ contextreel/
 │       ├── tts.js             # ElevenLabs, Kokoro (lote/individual), SAPI, loudness
 │       ├── audio.js           # ffprobe, línea de tiempo, verificación, portada
 │       ├── composition.js     # HTML/CSS/GSAP HyperFrames, subtítulos y paneles
+│       ├── impacto/           # estilo para redes: director, ajuste de texto, sincronía, música y animación
 │       ├── hyperframes.js     # invocaciones check / render / doctor
 │       ├── proc.js            # ejecución de procesos y parseo de JSON
 │       ├── store.js           # persistencia de proyectos
@@ -301,7 +332,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 123 pruebas unitarias/servidor + integración de render
+├── test/                      # 134 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -362,7 +393,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 123 pruebas unitarias y de servidor (sin render)
+pnpm test               # 134 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```

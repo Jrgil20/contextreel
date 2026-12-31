@@ -14,7 +14,7 @@ const STAGE_LABELS = {
 };
 const ROLE_LABELS = { hook: "Gancho", point: "Punto", section: "Escena", cta: "Cierre" };
 const TONE_LABELS = { cercano: "Cercano", energico: "Enérgico", didactico: "Didáctico", profesional: "Profesional" };
-const STYLE_LABELS = { auto: "Automático (según tono)", nocturno: "Nocturno", papel: "Papel", menta: "Menta", coral: "Coral" };
+const STYLE_LABELS = { auto: "Automático (según tono)", nocturno: "Nocturno", papel: "Papel", menta: "Menta", coral: "Coral", impacto: "Impacto (redes, con música)" };
 const VOICE_OPTIONS = {
   es: [
     { value: "auto", label: "Automática (Dora)" },

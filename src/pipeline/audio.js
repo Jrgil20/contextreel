@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { childEnv } from "../config.js";
 import { runCommand } from "./proc.js";
-import { estimateSpeechSeconds, MIN_SCENE_DURATION, round2, scenePad } from "./quality.js";
+import { estimateSpeechSeconds, sceneSeconds, round2, } from "./quality.js";
 
 // Capture caps: probe JSON and `-loglevel error` output are tiny unless the input is hostile.
 const PROBE_MAX_BYTES = 4 * 1024 * 1024;
@@ -94,8 +94,7 @@ export function buildTimeline(plan, audioResult, brief, format) {
     const speechDuration = hasAudio
       ? audio.durationSeconds
       : estimateSpeechSeconds(scene.voice, language, 1);
-    const rawDuration = speechDuration + scenePad(scene);
-    const duration = round2(Math.max(MIN_SCENE_DURATION, rawDuration));
+    const duration = round2(sceneSeconds(scene, speechDuration, brief.style));
     const start = round2(cursor);
     const end = round2(start + duration);
     cursor = end;
