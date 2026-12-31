@@ -1,4 +1,4 @@
-import { contrastRatio, hexToRgb } from "../quality.js";
+import { contrastRatio, hexToRgb } from "../color.js";
 
 const LITERAL = /#[0-9a-f]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch|color)\(\s*[\d.]/gi;
 const NAMED = /["'`:]\s*(?:white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|cyan|magenta|lime|navy|teal|gold|silver)\s*["'`;}]/gi;

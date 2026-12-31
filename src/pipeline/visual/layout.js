@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { isDanglingWord } from "../quality.js";
+import { isDanglingWord } from "../text.js";
 import { scaleSafeZone } from "../social-presets.js";
 
 /** Glyph advances read from the bundled fonts, so text is fitted exactly without opening a browser. */

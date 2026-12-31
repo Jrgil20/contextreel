@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 146 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 147 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -346,9 +346,11 @@ contextreel/
 │       ├── scriptwriter.js    # compositor local, guion explícito, validación LLM
 │       ├── llm.js             # cliente OpenAI-compatible + reparación de JSON
 │       ├── quality.js         # WCAG, evaluación de plan/tiempos, auto-reparaciones
+│       ├── text.js · color.js # utilidades de texto y de contraste, sin dependencias
 │       ├── tts.js             # ElevenLabs, Kokoro (lote/individual), SAPI, loudness
 │       ├── audio.js           # ffprobe, línea de tiempo, verificación, portada
 │       ├── composition.js     # HTML/CSS/GSAP HyperFrames, subtítulos y paneles
+│       ├── options.js         # nombres de temas, caracteres y cierres
 │       ├── themes/            # 6 temas (tokens) y su validador
 │       ├── scenes/            # un archivo por arquetipo de escena
 │       ├── visual/            # director de arte, plan, ajuste de texto, sincronía, música, animación y controles
@@ -366,7 +368,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 146 pruebas unitarias/servidor + integración de render
+├── test/                      # 147 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -427,7 +429,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 146 pruebas unitarias y de servidor (sin render)
+pnpm test               # 147 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```

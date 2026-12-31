@@ -196,7 +196,7 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     const out = {
       id: scene.id, type: archetype.id, start: S, end: E, last, tone, exit: null,
       enter: index === 0 ? "none" : ["flash", "barras", "zoom"][index % 3],
-      captions: chunks.length ? { box: caption, chunks } : null,
+      captions: chunks.length ? { box: caption, chunks, style: archetype.captionPlate && !["pill", "documentary-bar"].includes(subtitleStyle) ? "pill" : subtitleStyle } : null,
     };
     archetype.plan(ctx, out);
     return out;
@@ -211,7 +211,6 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     brand: brief.brand?.name || "ContextReel",
     guides: brief.showSafeZones && preset ? rounded(scaleSafeZone(preset, format)) : null,
     dark: relativeLuminance(theme.palette.bg) < 0.2,
-    subtitleStyle,
     theme,
     sounds: sounds.sort((a, b) => a.t - b.t),
     drop,

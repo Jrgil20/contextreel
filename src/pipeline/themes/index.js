@@ -6,7 +6,8 @@ import linear from "./linear-dark.js";
 import swiss from "./swiss-editorial.js";
 import terminal from "./terminal-noir.js";
 
-export { defineTheme, MOODS, SUBTITLES, TONES, TRANSITIONS } from "./schema.js";
+export { MOODS } from "../options.js";
+export { defineTheme, SUBTITLES, TONES, TRANSITIONS } from "./schema.js";
 
 export const THEMES = Object.freeze(Object.fromEntries([brutalist, linear, swiss, terminal, kinetic, blueprint].map((theme) => [theme.id, theme])));
 

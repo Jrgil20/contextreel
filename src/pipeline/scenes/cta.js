@@ -1,6 +1,5 @@
+import { CTA_STYLES } from "../options.js";
 import { clean, defineScene, isRepo } from "./define.js";
-
-export const CTA_STYLES = ["search-bar", "repo-card", "command-copy", "minimal-handle"];
 
 /** CtaVariants: four ways to close. Which one is used is decided by art-director.js. */
 export default defineScene({

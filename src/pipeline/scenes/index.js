@@ -18,7 +18,7 @@ import tunel from "./tunel.js";
 import vacio from "./vacio.js";
 import waveform from "./waveform.js";
 
-export { CTA_STYLES } from "./cta.js";
+export { CTA_STYLES } from "../options.js";
 
 const LIST = [stack, split, metric, notification, bento, diff, timeline, terminal, waveform, statement, deck, cta, pila, vacio, muro, rafaga, tunel, metrics, bars];
 

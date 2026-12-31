@@ -1,4 +1,4 @@
-import { shortenText, wordsOf } from "../quality.js";
+import { shortenText, wordsOf } from "../text.js";
 
 /** Collapse spaces and cut at a whole word. */
 export const clean = (value, max) => shortenText(String(value ?? "").replace(/\s+/g, " ").trim(), max);
@@ -76,20 +76,19 @@ export function repoOf(...texts) {
 
 export const isRepo = (text) => /^[\w-]{1,39}\/[\w.-]{1,60}$/.test(String(text || ""));
 
-const REQUIRED = ["id", "kind", "moods", "plan", "draw"];
-
 /**
  * A scene archetype lives in one file:
  *   sanitize(raw)      validates what a script writes in `visual` and returns clean data
  *   derive(scene, info) data for a scene without `visual`, taken only from the author's own text;
  *                      null when that text does not fit this archetype
  *   hidesHeadline      true when the headline is not drawn, so the subtitles have to carry the voice
+ *   captionPlate       true when the background changes under the subtitles, so they need their own
  *   plan(ctx, out)     positions and times, computed in Node with the real font metrics
  *   draw(scene, box, kit) DOM and animation. It is copied into the composition as text, so it can
  *                      only use its arguments, and every colour, font and shape comes from `kit`
  */
 export function defineScene(scene) {
-  for (const key of REQUIRED) if (scene[key] === undefined) throw new Error(`Escena ${scene.id || "?"}: falta ${key}.`);
+  for (const key of ["id", "kind", "moods", "plan", "draw"]) if (scene[key] === undefined) throw new Error(`Escena ${scene.id || "?"}: falta ${key}.`);
   return Object.freeze({ seconds: 0, sanitize: () => ({}), derive: () => ({}), reads: () => "", aliases: [], ...scene });
 }
 

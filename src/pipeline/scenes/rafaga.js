@@ -13,6 +13,7 @@ export default defineScene({
     return parts && { items: parts.map((text) => ({ text })) };
   },
   hidesHeadline: true,
+  captionPlate: true,
   reads: (visual) => visual.items.map((item) => item.text).join(" "),
   plan(ctx, out) {
     const { S, E, main, unit: U, visual, type } = ctx;

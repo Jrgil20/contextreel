@@ -276,8 +276,7 @@
   // ---------------------------------------------------------------- subtitles
   function captions(scene, box) {
     if (!scene.captions) return;
-    const { box: area, chunks } = scene.captions;
-    const style = B.subtitleStyle;
+    const { box: area, chunks, style } = scene.captions;
     const tone = scene.tone;
     const layer = el(box, "full");
     chunks.forEach((chunk, i) => {

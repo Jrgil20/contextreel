@@ -1,5 +1,4 @@
-import { CTA_STYLES } from "./scenes/index.js";
-import { MOODS, THEMES } from "./themes/index.js";
+import { CTA_STYLES, MOODS, THEME_IDS } from "./options.js";
 import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-presets.js";
 
 export const MAX_KEY_POINTS = 5;
@@ -72,7 +71,7 @@ export function findFormat(formatId) {
 export const TONES = ["cercano", "energico", "didactico", "profesional"];
 export const STYLES = ["auto", "nocturno", "papel", "menta", "coral", "impacto"];
 /** `auto` lets the art director choose; `classic` keeps the engine and the `style` used before themes. */
-export const THEME_OPTIONS = ["auto", ...Object.keys(THEMES), "classic"];
+export const THEME_OPTIONS = ["auto", ...THEME_IDS, "classic"];
 export const MOOD_OPTIONS = ["auto", ...MOODS];
 export const CTA_OPTIONS = ["auto", ...CTA_STYLES];
 export const LANGUAGES = ["es", "en"];

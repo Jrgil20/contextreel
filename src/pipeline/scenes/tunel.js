@@ -7,6 +7,7 @@ export default defineScene({
   seconds: 2.5,
   moods: { technical: 0, editorial: 0, hype: 0.7, minimal: 0 },
   tone: "base",
+  captionPlate: true,
   // Long captions would cover the frames.
   derive: (scene) => (scene.voice.split(/\s+/).length > 8 ? null : {}),
   plan(ctx, out) {

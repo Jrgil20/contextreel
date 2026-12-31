@@ -14,6 +14,7 @@ export default defineScene({
   },
   derive: (scene) => contrastOf(scene.headline, scene.body, scene.voice),
   hidesHeadline: true,
+  captionPlate: true,
   reads: (visual) => `${visual.left.text} ${visual.right.text}`,
   plan(ctx, out) {
     const { W, H, main, unit: U, S, E } = ctx;

@@ -1,9 +1,9 @@
-import { contrastRatio, hexToRgb } from "../quality.js";
+import { contrastRatio, hexToRgb } from "../color.js";
+import { MOODS } from "../options.js";
 import { FONT_METRICS } from "../visual/layout.js";
 
 export const TRANSITIONS = ["hard-cut", "slide", "morph", "fade-scale", "wipe"];
 export const SUBTITLES = ["pill", "clean-shadow", "karaoke", "documentary-bar"];
-export const MOODS = ["technical", "editorial", "hype", "minimal"];
 export const TONES = ["base", "accent", "pop", "invert"];
 
 const hex = (value) => /^#[0-9a-f]{6}$/i.test(value) || "un color #rrggbb";

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { THEME_IDS } from "../src/pipeline/options.js";
 import { formatToSpec, normalizeBrief } from "../src/pipeline/brief.js";
 import { buildTimeline } from "../src/pipeline/audio.js";
 import { resolvePreset, scaleSafeZone, SOCIAL_PRESETS } from "../src/pipeline/social-presets.js";
@@ -270,6 +272,14 @@ test("director: los datos salen del texto del autor, nunca inventados", () => {
   assert.ok(["search-bar", "minimal-handle"].includes(look.ctaStyle) && look.notes.length === 1);
 });
 
+test("módulos: cada archivo se puede importar el primero, sin depender del orden", () => {
+  const root = new URL("../src/pipeline/", import.meta.url);
+  const files = ["", "themes/", "scenes/", "visual/"].flatMap((dir) => fs.readdirSync(new URL(dir, root)).filter((file) => file.endsWith(".js") && !["browser.js", "music-worker.js"].includes(file)).map((file) => new URL(dir + file, root).href));
+  const failures = files.filter((file) => spawnSync(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(file)})`]).status !== 0);
+  assert.deepEqual(failures, []);
+  assert.deepEqual(Object.keys(THEMES), THEME_IDS);
+});
+
 test("historial: se guarda junto a los datos, se limita y tolera un archivo dañado", () => {
   const runtime = { dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "contextreel-historial-")) };
   try {
@@ -293,6 +303,11 @@ test("temas: si el titular no se dibuja, los subtítulos dicen toda la voz", () 
   const { board } = storyboard({}, { scenes: [{ headline: "Editar es lento", voice: "Editar es lento.", visual: { type: "split-compare", left: "Antes a mano", right: "Ahora un brief" } }, { headline: "Editar es lento", voice: "Editar es lento." }, { headline: "Fin", voice: "Fin." }] });
   assert.deepEqual(board.scenes[0].captions.chunks.flatMap((chunk) => chunk.words.map((word) => word.t)), ["Editar", "es", "lento."]);
   assert.equal(board.scenes[1].captions, null);
+  // Half of the screen changes colour: bare text would disappear on one of them.
+  for (const theme of Object.keys(THEMES)) {
+    const split = storyboard({ theme }, everyScript).board.scenes.find((scene) => scene.type === "split-compare");
+    assert.ok(["pill", "documentary-bar"].includes(split.captions.style), theme);
+  }
 });
 
 test("temas: el texto del guion no puede inyectar código", () => {
