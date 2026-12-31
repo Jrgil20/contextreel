@@ -161,11 +161,11 @@ test("tipos: ningún guion, por raro que sea, produce escenas ajenas ni seguidas
   const next = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
   const check = async (videoType, visuals) => {
     const script = { scenes: visuals.map((visual, i) => ({ headline: `Titular número ${i + 1}`, voice: "Era un día normal, sin nada especial.", ...(visual ? { visual } : {}) })) };
-    const { board, types } = await video({ title: "Un día normal", videoType, duration: 150 }, { script });
-    const findings = [...checkStructure({ scenes: board.scenes, videoType }), ...checkDiversity(board).findings.filter((item) => item.severity === "error")];
+    const { board, types, look } = await video({ title: "Un día normal", videoType, duration: 150 }, { script });
+    const findings = [...checkStructure({ scenes: board.scenes, videoType: look.videoType }), ...checkDiversity(board).findings.filter((item) => item.severity === "error")];
     assert.deepEqual(findings, [], `${videoType}: ${types}`);
   };
   // Found by the independent review.
   await check("editorial-essay", [{ type: "golpe" }, { type: "kinetic-stack" }, drawings[5], null, drawings[4], drawings[4], { type: "kinetic-stack" }, { type: "pull-quote" }]);
-  for (const videoType of VIDEO_TYPE_IDS) for (let round = 0; round < 250; round += 1) await check(videoType, Array.from({ length: 2 + next(9) }, () => drawings[next(drawings.length)]));
+  for (const videoType of [...VIDEO_TYPE_IDS, "auto"]) for (let round = 0; round < 250; round += 1) await check(videoType, Array.from({ length: 2 + next(9) }, () => drawings[next(drawings.length)]));
 });

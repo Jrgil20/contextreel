@@ -229,7 +229,7 @@ export function assignScenes(input, look, brief) {
     const logged = changes.length;
     replace(scenes[i], [scenes[i - 1].visual.type, ...distinct()], "para que el video use al menos 4 arquetipos");
     const type = scenes[i].visual.type;
-    if (distinct().size > size && allows(look.videoType, scenes[i].visual) && !clashes(type, [scenes[i - 1].visual.type, scenes[i + 1].visual.type])) return;
+    if (distinct().size > size && (allows(look.videoType, scenes[i].visual) || (!look.typeForced && scenes[i].visual.adapted)) && !clashes(type, [scenes[i - 1].visual.type, scenes[i + 1].visual.type])) return;
     scenes[i].visual = before;
     changes.length = logged;
   };
