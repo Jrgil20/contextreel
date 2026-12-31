@@ -225,6 +225,18 @@ const SECRET_ENV_KEYS = [
   "OPENROUTER_API_KEY",
 ];
 
+// Any other credential in the user's shell is none of the subprocesses' business either.
+const SECRET_ENV_PATTERN = /(^|_)(API_?KEY|ACCESS_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)$/i;
+
+// HyperFrames sends usage telemetry and updates itself by default; ContextReel opts out unless
+// the user sets these variables.
+const QUIET_ENGINE_ENV = {
+  HYPERFRAMES_NO_TELEMETRY: "1",
+  DO_NOT_TRACK: "1",
+  HYPERFRAMES_NO_UPDATE_CHECK: "1",
+  HYPERFRAMES_NO_AUTO_INSTALL: "1",
+};
+
 export function redactUrlForDisplay(rawUrl) {
   if (!rawUrl) return "";
   try {
@@ -261,9 +273,9 @@ export function safePublicCapabilities(caps) {
 }
 
 export function childEnv(runtime, extra = {}) {
-  const env = { ...runtime.env };
-  for (const key of SECRET_ENV_KEYS) {
-    delete env[key];
+  const env = { ...QUIET_ENGINE_ENV, ...runtime.env };
+  for (const key of Object.keys(env)) {
+    if (SECRET_ENV_KEYS.includes(key) || SECRET_ENV_PATTERN.test(key)) delete env[key];
   }
   Object.assign(env, extra);
   if (runtime.tools.ffmpegPath) env.HYPERFRAMES_FFMPEG_PATH = runtime.tools.ffmpegPath;

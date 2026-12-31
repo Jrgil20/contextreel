@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 111 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 114 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -73,6 +73,33 @@ pnpm run doctor                    # comprueba motor, FFmpeg, Chrome, guion y vo
 pnpm demo                      # crea un video vertical de ~20 s en ./data/projects/
 pnpm start                     # abre el estudio local en http://127.0.0.1:4317
 ```
+
+### Modo aislado (Linux)
+
+Si prefieres que ContextReel no pueda ver el resto de tu equipo, usa el modo aislado. Necesita [bubblewrap](https://github.com/containers/bubblewrap) y que el Chrome de HyperFrames ya esté descargado:
+
+```bash
+sudo apt install bubblewrap
+pnpm exec hyperframes browser ensure      # una sola vez, con red
+scripts/sandbox.sh demo                   # sin red ni claves
+scripts/sandbox.sh create mi-brief.json
+scripts/sandbox.sh --red serve            # estudio local, ElevenLabs o LLM
+```
+
+| | Normal | Aislado | Aislado con `--red` |
+| --- | --- | --- | --- |
+| Tu carpeta personal | Accesible | Oculta, salvo los archivos que indiques | Oculta, salvo los archivos que indiques |
+| Escritura | Todo lo que permita tu usuario | Solo la carpeta de datos | Solo la carpeta de datos |
+| Red | Sí | No | Sí, incluidos los servicios de tu red local |
+| Claves de `.env` | Sí | No | Sí |
+
+El modo aislado reduce el alcance de un fallo; no es una máquina virtual. En Windows y macOS no está disponible. No borres la carpeta de datos mientras crea un video: el proceso se queda en bucle hasta que pulses Ctrl+C.
+
+### Qué sale de tu equipo
+
+- **Tu contenido:** solo si configuras ElevenLabs (recibe la locución) o un LLM (recibe el brief).
+- **Telemetría de HyperFrames:** desactivada por ContextReel, igual que su búsqueda de actualizaciones y sus instalaciones automáticas. Si ejecutas `hyperframes` por tu cuenta, define `HYPERFRAMES_NO_TELEMETRY=1`.
+- **Descargas:** HyperFrames baja Chrome, tipografías de Google Fonts y, si usas Kokoro, su modelo. Se guardan en `~/.cache/hyperframes` y `~/.hyperframes`.
 
 `pnpm demo` usa el brief de ejemplo (4 puntos, 20 s, 720×1280, voz Kokoro en español). En una máquina con 4 núcleos el proceso completo tarda ≈ 80 s: guion, voz, dos pasadas de `hyperframes check`, render y verificación.
 
@@ -270,7 +297,7 @@ contextreel/
 ├── docs/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 111 pruebas unitarias/servidor + integración de render
+├── test/                      # 114 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -331,7 +358,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 111 pruebas unitarias y de servidor (sin render)
+pnpm test               # 114 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -344,6 +371,7 @@ Cobertura de las pruebas:
 - **`test/llm.test.js`**: extracción de JSON, prompt, reintento de corrección y errores HTTP.
 - **`test/security-ola-b.test.js`**: límites HTTP y de gasto, protección de claves, validación de MP3, cambio de motor, cancelación y rechazo de etapas sin invocar servicios de pago.
 - **`test/security-ola-a.test.js`** y **`test/security-ola-c.test.js`**: cola, textos y guiones hostiles, límites de duración, opciones de la CLI, cierre de procesos y topes de Kokoro.
+- **`test/sandbox.test.js`**: red, claves y archivos inaccesibles desde el modo aislado (se omite sin bubblewrap).
 - **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
 - **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
 - **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.

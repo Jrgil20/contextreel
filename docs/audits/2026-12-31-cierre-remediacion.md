@@ -70,9 +70,16 @@ La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se
 
 `pnpm audit` señaló dos avisos altos en `ws` 8.23.2, que llega por HyperFrames: [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) y [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525). Se fuerza la 8.23.4 y la auditoría queda sin avisos.
 
+## Privacidad y modo aislado
+
+- HyperFrames traía activadas la telemetría y la búsqueda de actualizaciones. ContextReel las desactiva en todos sus subprocesos.
+- Los subprocesos ya no reciben otras claves del entorno del usuario.
+- `scripts/sandbox.sh` (Linux) oculta la carpeta personal, corta la red y limita la escritura a la carpeta de datos. Probado con `demo` y `create` sin red, el estudio con `--red` y una cancelación sin procesos huérfanos. No probado con ElevenLabs ni un LLM.
+- La CI no instala bubblewrap: allí las pruebas de aislamiento pueden omitirse.
+
 ## Verificación
 
-- `pnpm test`: 111 de 111.
+- `pnpm test`: 114 de 114.
 - `pnpm test:integration`: render real aprobado.
 - Demo con voz Kokoro y guion de Discord (29 escenas, 365 s) completados.
 - Olas A y C: GPT-6.3 Astra, aprobadas con observaciones.

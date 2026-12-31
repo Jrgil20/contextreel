@@ -19,10 +19,14 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Tolerancia de 0,25 s:** la voz real y las pausas de lectura pueden superar en 0,25 s el margen del brief, nunca el máximo de la red social.
 - **Drenaje de 5 s en `runCommand`:** si un proceso termina y un descendiente retiene sus tuberías, se espera 5 s y se cierra el grupo. Podría perderse salida tardía de ese descendiente; sin este límite bloquearía la única plaza de la cola.
 - **Plazo de Kokoro:** se comprueba antes y después de cada llamada al modelo, no tras escribir el último audio, porque el trabajo ya está completo. El plazo común del video sigue vigente.
+- **Telemetría de HyperFrames desactivada:** también su búsqueda de actualizaciones y sus instalaciones automáticas. Quien las quiera puede definir esas variables en `.env`.
+- **Claves del equipo:** los subprocesos no reciben ninguna variable cuyo nombre termine en `KEY`, `TOKEN`, `SECRET`, `PASSWORD` o `CREDENTIALS`.
+- **Modo aislado opcional en Linux:** `scripts/sandbox.sh`, con bubblewrap. Se eligió frente a Docker porque no necesita un servicio con permisos de administrador y se pudo probar de verdad.
 - **`ws` forzado a 8.23.4 o posterior (rama 8):** HyperFrames 0.10.46 arrastra la 8.23.2, con dos avisos altos. Se quita cuando HyperFrames lo resuelva.
 
 ## Límites conocidos
 
+- **Borrar la carpeta de datos durante un trabajo aislado:** la creación recursiva de carpetas de Node entra en bucle porque el punto de montaje ya no existe. No afecta al modo normal; al detener el comando se cierra todo.
 - Chrome crea su propio grupo de procesos. Si hay que cerrar HyperFrames con SIGKILL, Chrome podría quedar huérfano.
 - HyperFrames deja un proceso auxiliar con Chrome listo durante 5 minutos después de cada revisión; se comprobó que se cierra solo.
 - El tope de caracteres no garantiza que quede saldo en ElevenLabs.

@@ -171,6 +171,8 @@ test("childEnv inyecta las rutas de FFmpeg, oculta API keys y getTtsSettings lee
       PATH: "",
       ELEVENLABS_API_KEY: "sk-eleven-secret",
       CONTEXTREEL_LLM_API_KEY: "sk-llm-secret",
+      GITHUB_TOKEN: "gh-secret",
+      AWS_SECRET_ACCESS_KEY: "aws-secret",
       ELEVENLABS_VOICE_ID: "voz-custom",
       ELEVENLABS_MODEL_ID: "modelo-custom",
     },
@@ -181,6 +183,9 @@ test("childEnv inyecta las rutas de FFmpeg, oculta API keys y getTtsSettings lee
   assert.equal(env.HYPERFRAMES_FFPROBE_PATH, "C:/fake/ffprobe.exe");
   assert.equal(env.ELEVENLABS_API_KEY, undefined);
   assert.equal(env.CONTEXTREEL_LLM_API_KEY, undefined);
+  assert.doesNotMatch(JSON.stringify(env), /gh-secret|aws-secret/);
+  assert.equal(env.HYPERFRAMES_NO_TELEMETRY, "1");
+  assert.equal(env.HYPERFRAMES_NO_AUTO_INSTALL, "1");
   const settings = getTtsSettings(runtime);
   assert.equal(settings.elevenlabsVoiceId, "voz-custom");
   assert.equal(settings.elevenlabsModelId, "modelo-custom");
