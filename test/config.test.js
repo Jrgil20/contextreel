@@ -97,6 +97,9 @@ test("resolveTools respeta variables de entorno y valores por defecto", () => {
   assert.ok(tools.gsapPath && fs.existsSync(tools.gsapPath), "GSAP local debe existir");
   const missing = resolveTools({ PATH: "", HYPERFRAMES_FFMPEG_PATH: path.join(dir, `no-existe-${ffmpegName}`) });
   assert.equal(missing.ffmpegPath, null);
+  const isolated = resolveTools({ PATH: "" }, { commonFfmpegDirs: [] });
+  assert.equal(isolated.ffmpegPath, null);
+  assert.equal(isolated.ffprobePath, null);
 });
 
 test("detectCapabilities prioriza ElevenLabs y respeta el motor forzado", async () => {

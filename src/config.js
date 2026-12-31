@@ -54,41 +54,46 @@ function isFile(file) {
 
 function resolveExecutable({ envValues = [], names = [], extraCandidates = [], env, exeNames = [] } = {}) {
   const candidates = [];
-  for (const value of envValues) {
-    const raw = cleanPathValue(value);
-    if (!raw) continue;
-    try {
-      if (fs.statSync(raw).isDirectory()) {
-        for (const exe of exeNames) candidates.push(path.join(raw, exe));
-      } else {
+  const cleanedEnvValues = envValues.map(cleanPathValue).filter(Boolean);
+  if (cleanedEnvValues.length > 0) {
+    for (const raw of cleanedEnvValues) {
+      try {
+        if (fs.statSync(raw).isDirectory()) {
+          for (const exe of exeNames) candidates.push(path.join(raw, exe));
+        } else {
+          candidates.push(raw);
+        }
+      } catch {
         candidates.push(raw);
       }
-    } catch {
-      candidates.push(raw);
     }
+  } else {
+    for (const dir of String(env.PATH || env.Path || "").split(path.delimiter)) {
+      if (!dir) continue;
+      for (const name of names) candidates.push(path.join(dir.replace(/^"|"$/g, ""), name));
+    }
+    for (const candidate of extraCandidates) candidates.push(candidate);
   }
-  for (const dir of String(env.PATH || env.Path || "").split(path.delimiter)) {
-    if (!dir) continue;
-    for (const name of names) candidates.push(path.join(dir.replace(/^"|"$/g, ""), name));
-  }
-  for (const candidate of extraCandidates) candidates.push(candidate);
   for (const candidate of candidates) {
     if (isFile(candidate)) return path.resolve(candidate);
   }
   return null;
 }
 
-export function resolveTools(env = process.env) {
+export function resolveTools(env = process.env, options = {}) {
   const isWin = process.platform === "win32";
   const ffmpegExe = isWin ? "ffmpeg.exe" : "ffmpeg";
   const ffprobeExe = isWin ? "ffprobe.exe" : "ffprobe";
-  const commonFfmpegDirs = isWin
+  const defaultCommonFfmpegDirs = isWin
     ? [
         "C:\\ffmpeg\\bin",
         path.join(process.env.ProgramFiles || "C:\\Program Files", "ffmpeg", "bin"),
         path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links"),
       ]
     : ["/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"];
+  const commonFfmpegDirs = Array.isArray(options.commonFfmpegDirs)
+    ? options.commonFfmpegDirs
+    : defaultCommonFfmpegDirs;
   const ffmpegPath = resolveExecutable({
     envValues: [env.HYPERFRAMES_FFMPEG_PATH, env.CONTEXTREEL_FFMPEG_PATH],
     names: [ffmpegExe, "ffmpeg"],
