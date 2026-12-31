@@ -8,7 +8,8 @@
 
 ```powershell
 git fetch origin
-git switch fix/security-reconstruida
+git switch main
+git pull
 pnpm install --frozen-lockfile
 pnpm run doctor
 ```
