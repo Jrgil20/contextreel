@@ -39,6 +39,10 @@ export function shortenText(text, max) {
   let cut = clean.slice(0, Math.max(0, max - 1));
   const lastSpace = cut.lastIndexOf(" ");
   if (lastSpace > Math.max(6, Math.floor(max * 0.45))) cut = cut.slice(0, lastSpace);
+  // Never stop at a connector: "Pides, y se" says nothing.
+  let words = wordsOf(cut);
+  while (words.length > 1 && isDanglingWord(words[words.length - 1])) words = words.slice(0, -1);
+  cut = words.join(" ");
   cut = trimTrailingPunctuation(cut);
   if (!cut) cut = clean.slice(0, max);
   return cut;
@@ -55,9 +59,14 @@ export function trimToCharLimit(text, maxChars) {
 
 const DANGLING_WORDS = new Set([
   "y", "o", "e", "u", "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas",
-  "para", "por", "con", "sin", "que", "en", "a", "al", "su", "sus", "se", "lo", "le", "les",
-  "and", "or", "the", "of", "to", "for", "with", "in", "on", "a", "an", "that", "your", "you",
+  "para", "por", "con", "sin", "que", "en", "a", "al", "su", "sus", "tu", "tus", "mi", "mis", "pero", "se", "lo", "le", "les",
+  "and", "or", "the", "of", "to", "for", "with", "in", "on", "a", "an", "that", "your", "you", "my", "but",
 ]);
+
+/** True when a line or caption should not stop at this word ("videos con", "la"). */
+export function isDanglingWord(word) {
+  return DANGLING_WORDS.has(String(word || "").toLowerCase().replace(/[^\p{L}]/gu, "")) && !/[.,;:!?…]$/.test(word);
+}
 
 export function truncateWords(text, maxWords) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
@@ -412,14 +421,14 @@ export function checkSafeZoneFit(scene, format, preset, density = 0) {
       ? (hasVisual ? 62 : 72)
       : format.id === "square"
         ? (hasVisual ? 40 : 48)
-        : (hasVisual ? 46 : 56);
+        : (hasVisual ? 49 : 58);
   const hlPx = Math.max(30, baseHeadlinePx * hlScale);
   const charsPerLineHl = Math.max(10, Math.floor((usableWidth * (format.id === "landscape" && hasVisual ? 0.52 : 1)) / (hlPx * 0.58)));
   const hlLines = Math.max(1, Math.ceil(headline.length / charsPerLineHl));
   const hlHeight = hlLines * hlPx * 1.06;
 
   const kickerHeight = scene?.kicker ? 40 : 0;
-  const bodyPx = d >= 2 ? 0 : format.id === "square" ? 20 : 23;
+  const bodyPx = d >= 2 ? 0 : format.id === "square" ? 20 : format.id === "portrait" ? 27 : 23;
   const charsPerLineBody = Math.max(16, Math.floor((usableWidth * (format.id === "landscape" && hasVisual ? 0.52 : 1)) / Math.max(11, bodyPx * 0.52)));
   const bodyLines = body && d < 2 ? Math.ceil(body.length / charsPerLineBody) : 0;
   const bodyHeight = bodyLines * bodyPx * 1.32;
@@ -432,6 +441,8 @@ export function checkSafeZoneFit(scene, format, preset, density = 0) {
       visualHeight = rows * (format.id === "square" ? 76 : 92) + Math.max(0, rows - 1) * 10 + 16;
     } else if (scene.visual.type === "bars") {
       visualHeight = count * (format.id === "square" ? 36 : 44) + 28 + 16;
+    } else if (scene.visual.type === "terminal") {
+      visualHeight = count * (format.id === "square" ? 28 : 36) + 60 + 16;
     }
   }
   const gaps = (kickerHeight ? 12 : 0) + (bodyHeight ? 12 : 0) + (visualHeight ? 16 : 0);
@@ -761,7 +772,14 @@ export function evaluateTiming(timeline, brief, format = findFormat(brief.format
 
 export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio"];
 
-export function normalizeCheckReport(report) {
+// Names HyperFrames uses in its margin warnings; it checks every vertical video against all three.
+const SAFE_AREA_LABELS = { tiktok: "TikTok", "instagram-reels": "Instagram Reels", "youtube-shorts": "YouTube Shorts" };
+
+export function normalizeCheckReport(report, preset = null) {
+  const otherPlatform = (finding) =>
+    Boolean(preset) &&
+    finding.code === "outside_safe_zone" &&
+    !String(finding.message || "").includes(SAFE_AREA_LABELS[preset.id] || "\0");
   const findings = [];
   const sections = {};
   const counts = { errors: 0, warnings: 0, infos: 0 };
@@ -775,6 +793,7 @@ export function normalizeCheckReport(report) {
       infoCount: Number(data.infoCount || 0),
     };
     for (const finding of data.findings || []) {
+      if (otherPlatform(finding)) continue;
       const severity = finding.severity || "warning";
       if (severity === "error") counts.errors += 1;
       else if (severity === "info") counts.infos += 1;
@@ -874,10 +893,11 @@ export function planVisualRepairs(
   let workingTimeline = timeline ? structuredClone(timeline) : null;
   const changes = [];
   const findings = visualEval.findings || [];
+  // Text outside a platform margin is a placement problem: shortening it would not move it.
   const contrastIssues = findings.filter((finding) => finding.section === "contrast");
   const fitIssues = findings.filter(
     (finding) =>
-      finding.section === "layout" ||
+      (finding.section === "layout" && finding.code !== "outside_safe_zone") ||
       finding.section === "motion" ||
       finding.code === "SAFE_ZONE_OVERFLOW",
   );

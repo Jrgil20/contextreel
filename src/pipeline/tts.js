@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { respellForVoice } from "./pronunciation.js";
 import { childEnv, detectCapabilities, getTtsSettings } from "../config.js";
 import { probeAudioDuration, requireFfmpeg } from "./audio.js";
 import { runCommand } from "./proc.js";
@@ -336,8 +337,13 @@ function checkLocalResult(result, budget, batch = false) {
   }
 }
 
-async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent, budget }) {
+async function synthesizeWithKokoro(runtime, originalPlan, brief, audioDir, { onEvent, budget }) {
   requireEngine(runtime);
+  // Respelled before charging the budget: it is the text the voice really reads.
+  const plan = {
+    ...originalPlan,
+    scenes: originalPlan.scenes.map((scene) => ({ ...scene, voice: respellForVoice(scene.voice, brief) })),
+  };
   const voice = resolveKokoroVoice(brief);
   const lang = brief.language === "en" ? "en" : "es";
   const langArg = lang === "en" ? "en-us" : "es";

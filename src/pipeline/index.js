@@ -104,7 +104,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
   fs.mkdirSync(paths.compositionDir, { recursive: true });
   writeJsonFile(paths.briefFile, brief);
   // If the process dies midway, the next server start finds this record and marks it as failed.
-  writeJsonFile(paths.projectFile, { id: projectId, status: "running", createdAt, brief, iterations: [], outputs: {} });
+  writeJsonFile(paths.projectFile, { id: projectId, status: "running", pid: process.pid, createdAt, brief, iterations: [], outputs: {} });
 
   const iterations = [];
   const events = [];
@@ -344,7 +344,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
       latestCheck = await runCheck(runtime, paths.compositionDir, budget.limit(240000));
       budget.check();
       writeJsonFile(path.join(paths.reportsDir, `check-${attempt + 1}.json`), latestCheck.report);
-      visualEval = normalizeCheckReport(latestCheck.report);
+      visualEval = normalizeCheckReport(latestCheck.report, preset);
       const canRetry = attempt < maxVisualPasses - 1;
       let repair = { state, plan, timeline, changes: [] };
       if (visualEval.totalFindings > 0 && canRetry) {

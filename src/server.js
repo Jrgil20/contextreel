@@ -14,6 +14,8 @@ import {
   projectPaths,
   readStoredProject,
   SAFE_ID,
+  failAbandoned,
+  isAbandoned,
   writeJsonFile,
 } from "./pipeline/store.js";
 
@@ -200,18 +202,10 @@ export async function startServer(options = {}) {
   let activeId = null;
   const shutdown = new AbortController();
 
-  // Any project persisted as queued/running without a live job was interrupted by a restart.
+  // A project left in progress by a process that no longer exists was interrupted. One that the
+  // command line is creating right now is left alone.
   for (const stored of listStoredProjects(runtime)) {
-    if (stored.status === "queued" || stored.status === "running") {
-      stored.status = "failed";
-      stored.error = "La generación se interrumpió al reiniciar el servidor. Vuelve a lanzar el video.";
-      stored.completedAt = new Date().toISOString();
-      try {
-        writeJsonFile(projectPaths(runtime, stored.id).projectFile, stored);
-      } catch {
-        // ignore
-      }
-    }
+    if (isAbandoned(stored)) failAbandoned(runtime, stored);
   }
 
   function publicJob(job) {
@@ -357,6 +351,7 @@ export async function startServer(options = {}) {
     writeJsonFile(paths.projectFile, {
       id,
       status: "queued",
+      pid: process.pid,
       createdAt,
       brief,
       iterations: [],
@@ -392,6 +387,7 @@ export async function startServer(options = {}) {
     const byId = new Map();
     for (const project of stored) {
       const job = findJob(project.id);
+      if (!job && isAbandoned(project)) failAbandoned(runtime, project);
       byId.set(project.id, summaryOf(job ? job.project || project : project, job));
     }
     // Include in-memory jobs even if their initial record was replaced mid-run.

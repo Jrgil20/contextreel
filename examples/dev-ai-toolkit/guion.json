@@ -1,0 +1,55 @@
+{
+  "title": "dev-ai-toolkit en 30 segundos",
+  "scenes": [
+    {
+      "kicker": "¿Te pasa?",
+      "headline": "Tu agente olvida tus reglas",
+      "voice": "Tu agente de IA programa rápido, pero olvida tus reglas."
+    },
+    {
+      "kicker": "La solución",
+      "headline": "Todas mis skills en un solo repo",
+      "voice": "Por eso guardé todas mis skills en un solo repositorio.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          { "value": "34", "label": "skills propias" },
+          { "value": "5", "label": "subagentes" },
+          { "value": "MIT", "label": "licencia abierta" }
+        ]
+      }
+    },
+    {
+      "kicker": "Instalación",
+      "headline": "Clona e instala",
+      "voice": "Clonas el repositorio, ejecutas el instalador, y listo en Claude Code.",
+      "visual": {
+        "type": "terminal",
+        "title": "bash",
+        "lines": ["$ git clone <repo> dev-ai-toolkit", "$ cd dev-ai-toolkit", "$ ./install.sh", "Verifica en Claude Code con: /skills"]
+      }
+    },
+    {
+      "kicker": "En el día a día",
+      "headline": "Pides, y se activa sola",
+      "voice": "Pides las cosas como siempre, y se activa la skill correcta.",
+      "visual": {
+        "type": "terminal",
+        "title": "claude",
+        "lines": ["> prepara el commit y el PR", "→ commit-and-pr", "> tengo una idea para una app", "→ project-inception"]
+      }
+    },
+    {
+      "kicker": "Anti-slop",
+      "headline": "Verificación en 4 capas",
+      "body": "Estática, revisión con IA, comportamiento e integración",
+      "voice": "Y cuatro capas de verificación frenan el código descuidado."
+    },
+    {
+      "kicker": "Siguiente paso",
+      "headline": "Pruébalo: es código abierto",
+      "body": "Jrgil20/dev-ai-toolkit",
+      "voice": "Es gratis y de código abierto. Búscalo en mi GitHub."
+    }
+  ]
+}
