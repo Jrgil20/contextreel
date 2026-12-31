@@ -1,6 +1,16 @@
 # ContextReel
 
-**Un brief. Cero idas y vueltas. MP4 listo.**
+<!-- animated-readme:start -->
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/hero-mobile.svg" />
+  <img src="./assets/readme/hero.svg" width="100%" alt="ContextReel: Escribes el contexto una sola vez y el estudio hace el guion, la voz, los subtítulos y el render." />
+</picture>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="./assets/readme/flow-mobile.svg" />
+  <img src="./assets/readme/flow.svg" width="100%" alt="Contexto → Voz primero → Escenas → Revisión → MP4" />
+</picture>
+<!-- animated-readme:end -->
 
 ContextReel es un **creador de videos ligero, local y *audio-first***: escribes el contexto una sola vez (tema, audiencia, objetivo, puntos clave, marca y CTA) y el estudio se encarga de todo lo demás —guion, voz, subtítulos, escenas, auto-revisión y render— sin pedirte un prompt en cada iteración.
 

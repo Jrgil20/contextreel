@@ -1,0 +1,67 @@
+{
+  "repo": "Jrgil20/contextreel",
+  "lang": "es",
+  "accent": "violet",
+  "motif": "senal",
+  "title": "ContextReel",
+  "tagline": {
+    "text": "Escribes el contexto una sola vez y el estudio hace el guion, la voz, los subtítulos y el render.",
+    "evidence": {
+      "file": "README.md",
+      "quote": "escribes el contexto una sola vez (tema, audiencia, objetivo, puntos clave, marca y CTA) y el estudio se encarga de todo lo demás —guion, voz, subtítulos, escenas, auto-revisión y render—"
+    }
+  },
+  "badge": {
+    "text": "Local · funciona sin API keys",
+    "evidence": {
+      "file": "README.md",
+      "quote": "Funciona sin API keys (guion local + voz neuronal local Kokoro)"
+    }
+  },
+  "scenes": [
+    "hero",
+    "flow"
+  ],
+  "flow": [
+    {
+      "title": "Contexto",
+      "detail": "Tema, audiencia y puntos clave",
+      "evidence": {
+        "file": "README.md",
+        "quote": "escribes el contexto una sola vez (tema, audiencia, objetivo, puntos clave, marca y CTA)"
+      }
+    },
+    {
+      "title": "Voz primero",
+      "detail": "Se sintetiza y se mide cada escena",
+      "evidence": {
+        "file": "README.md",
+        "quote": "primero se sintetiza cada escena y se mide su duración real con `ffprobe`"
+      }
+    },
+    {
+      "title": "Escenas",
+      "detail": "Se construyen contra esos tiempos",
+      "evidence": {
+        "file": "README.md",
+        "quote": "las escenas, subtítulos y barras de progreso se construyen contra esos tiempos"
+      }
+    },
+    {
+      "title": "Revisión",
+      "detail": "Evalúa, corrige y vuelve a comprobar",
+      "evidence": {
+        "file": "README.md",
+        "quote": "evalúa, corrige y vuelve a comprobar guion, duración real de la voz y composición"
+      }
+    },
+    {
+      "title": "MP4",
+      "detail": "Si falla la verificación, no se entrega",
+      "evidence": {
+        "file": "README.md",
+        "quote": "no se entrega un MP4 roto"
+      }
+    }
+  ]
+}
