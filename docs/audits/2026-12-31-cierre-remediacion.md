@@ -77,13 +77,14 @@ La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se
 - `scripts/sandbox.sh` (Linux) oculta la carpeta personal, corta la red y limita la escritura a la carpeta de datos. Probado con `demo` y `create` sin red, el estudio con `--red` y una cancelación sin procesos huérfanos. No probado con ElevenLabs ni un LLM.
 - Kimi K3 revisó la rama y la aprobó con observaciones. Corregido después: el modo aislado fallaba si existía `.env`, una carpeta de datos mal elegida anulaba el aislamiento y algunas claves (`PGPASSWORD`, `DATABASE_URL`…) llegaban a los subprocesos.
 - Segunda ronda de Kimi K3 sobre `a82f5bd`: aprobado, sin fallos pendientes. Retiró su aviso sobre colores inválidos, que un usuario no podía provocar; la CLI ahora los rechaza con un mensaje claro.
+- Hallado al preparar las pruebas de Windows: un video interrumpido desaparecía del historial porque el trabajo borraba su registro inicial (también en `main`). Corregido y con prueba; es posterior a la aprobación de Kimi K3.
 - Una carpeta ajena que ya contenga `projects/` se acepta como carpeta de datos.
 - [NO VERIFICADO] Observó una única conexión a 162.159.140.245 (Cloudflare) en el primer render, sin poder atribuirla.
 - La CI no instala bubblewrap: allí las pruebas de aislamiento pueden omitirse.
 
 ## Verificación
 
-- `pnpm test`: 115 de 115.
+- `pnpm test`: 116 de 116.
 - `pnpm test:integration`: render real aprobado.
 - Demo con voz Kokoro y guion de Discord (29 escenas, 365 s) completados.
 - Olas A y C: GPT-6.3 Astra, aprobadas con observaciones.

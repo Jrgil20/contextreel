@@ -103,6 +103,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
   fs.mkdirSync(paths.outputDir, { recursive: true });
   fs.mkdirSync(paths.compositionDir, { recursive: true });
   writeJsonFile(paths.briefFile, brief);
+  // If the process dies midway, the next server start finds this record and marks it as failed.
+  writeJsonFile(paths.projectFile, { id: projectId, status: "running", createdAt, brief, iterations: [], outputs: {} });
 
   const iterations = [];
   const events = [];

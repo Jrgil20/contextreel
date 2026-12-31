@@ -301,3 +301,19 @@ test("servidor: un límite mal configurado deja el proyecto como fallido en disc
   assert.equal(stored.status, "failed");
   assert.match(stored.error, /CONTEXTREEL_JOB_TIMEOUT_MS/);
 });
+
+test("pipeline: un video interrumpido queda registrado y el estudio lo marca como fallido", async (t) => {
+  let during = null;
+  const { runtime, run } = video(t, { CONTEXTREEL_TTS: "elevenlabs" }, {
+    onEvent: () => { during ??= fs.readFileSync(projectPaths(runtime, "prueba-b").projectFile, "utf8"); },
+  });
+  await assert.rejects(run());
+  assert.equal(JSON.parse(during).status, "running");
+  // Leave the disk as it was mid-job, as if the process had been killed.
+  fs.writeFileSync(projectPaths(runtime, "prueba-b").projectFile, during);
+  const studio = await startServer({ runtime, port: 0, quiet: true });
+  t.after(() => new Promise((resolve) => { studio.server.close(resolve); }));
+  const stored = readStoredProject(runtime, "prueba-b");
+  assert.equal(stored.status, "failed");
+  assert.match(stored.error, /se interrumpió/);
+});
