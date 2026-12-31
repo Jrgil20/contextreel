@@ -22,6 +22,9 @@
     "hero",
     "flow"
   ],
+  "places": {
+    "flow": "1. Lo que resuelve"
+  },
   "flow": [
     {
       "title": "Contexto",
