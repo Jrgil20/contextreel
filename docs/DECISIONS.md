@@ -36,7 +36,7 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 
 - **Motor aparte, no otra plantilla.** Reutiliza guion, voz, control de calidad y render, pero dibuja en una sola composición: los efectos que cruzan escenas (cámara, barridos, música) no caben en sub-composiciones.
 - **Cortes en el pulso (120 BPM).** Cada escena se redondea al medio segundo. A cambio, el video puede durar algo más que la voz.
-- **Avisos de lectura sin corrección automática.** Alargar una escena rompería el ritmo; el aviso queda en el informe. Los errores siguen deteniendo el video y el contraste sí se corrige.
+- **Avisos de lectura sin corrección automática.** Alargar una escena rompería el ritmo; el aviso queda en el informe. Los errores siguen deteniendo el video. Solo un error de contraste cambia la paleta: un aviso suele ser una palabra a medio aparecer, y repintar por eso cambiaba los colores de marca.
 - **Márgenes laterales del 6 % en Reels**, y 13 % a la derecha en TikTok, Shorts y X vertical. Es menos que el margen de los otros estilos, para que el texto sea grande; los subtítulos sí respetan el margen completo.
 - **Se corrigió `pnpm create` en toda la documentación.** Ese comando nunca ejecutó ContextReel: pnpm buscaba en internet un paquete `create-…` con el nombre del archivo.
 

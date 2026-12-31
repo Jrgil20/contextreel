@@ -1,49 +1,107 @@
 {
-  "title": "Nadie editó este video",
+  "title": "Yo también hice mi generador de videos",
   "scenes": [
-    { "headline": "Nadie *editó* este video", "voice": "Nadie editó este video.", "visual": { "type": "golpe", "exit": "derrumbe" } },
     {
-      "headline": "Salió de un *archivo de texto*",
-      "voice": "Salió de un archivo de texto.",
-      "visual": { "type": "terminal", "title": "bash", "lines": ["$ pnpm run create brief.json", "guion listo", "voz lista", "video.mp4"] }
+      "headline": "Yo también hice mi *generador de videos*",
+      "voice": "Yo también hice mi generador de videos.",
+      "visual": {
+        "type": "golpe",
+        "exit": "derrumbe"
+      }
     },
     {
-      "headline": "Editar a mano *cansa*",
-      "voice": "Editar a mano cansa: cortar, subtitular, buscar música.",
-      "visual": { "type": "pila", "items": ["Cortar los clips", "Cuadrar subtítulos", "Buscar música", "Exportar otra vez"] }
+      "headline": "Todo empezó con *un video* para la uni",
+      "voice": "Todo empezó con un video para la universidad.",
+      "visual": {
+        "type": "golpe"
+      },
+      "color": "claro"
     },
-    { "headline": "Así que hice *ContextReel*", "voice": "Así que hice ContextReel.", "visual": { "type": "vacio" } },
-    { "headline": "Mide la voz y mueve *cada palabra*", "voice": "Mide la voz, y mueve cada palabra a su ritmo.", "visual": { "type": "onda" } },
     {
-      "headline": "Música, efectos, color, ritmo",
-      "voice": "Música, efectos, color, ritmo.",
+      "headline": "Lo normal era *editarlo*",
+      "voice": "Lo normal era grabarme y editarlo.",
+      "visual": {
+        "type": "pila",
+        "items": [
+          "Grabarme",
+          "Cortar los clips",
+          "Cuadrar subtítulos",
+          "Buscar música"
+        ]
+      }
+    },
+    {
+      "headline": "Yo preferí *programarlo*",
+      "voice": "Yo preferí programarlo.",
+      "visual": {
+        "type": "vacio"
+      }
+    },
+    {
+      "headline": "Le doy un texto y *hace el resto*",
+      "voice": "Le doy un texto, y hace el resto.",
+      "visual": {
+        "type": "terminal",
+        "title": "bash",
+        "lines": [
+          "$ pnpm run create brief.json",
+          "guion listo",
+          "voz lista",
+          "video.mp4"
+        ]
+      }
+    },
+    {
+      "headline": "Los primeros salieron *mediocres*",
+      "voice": "Pero los primeros me salieron mediocres.",
+      "visual": {
+        "type": "golpe",
+        "exit": "derrumbe"
+      },
+      "color": "claro"
+    },
+    {
+      "headline": "Así que le enseñé a *seguir la voz*",
+      "voice": "Así que le enseñé a seguir la voz.",
+      "visual": {
+        "type": "onda"
+      }
+    },
+    {
+      "headline": "Ritmo, música, efectos",
+      "voice": "Y le puse ritmo, música, efectos.",
       "visual": {
         "type": "rafaga",
         "items": [
-          { "text": "Música", "tag": "por código" },
-          { "text": "Efectos", "tag": "en cada golpe" },
-          { "text": "Color", "tag": "contraste revisado" },
-          { "text": "Ritmo", "tag": "120 BPM" }
+          {
+            "text": "Ritmo",
+            "tag": "120 BPM"
+          },
+          {
+            "text": "Música",
+            "tag": "por código"
+          },
+          {
+            "text": "Efectos",
+            "tag": "en cada golpe"
+          }
         ]
       }
     },
     {
-      "headline": "Y se revisa *solo*",
-      "voice": "Y antes de entregarte el video, se revisa solo.",
+      "headline": "Este video *lo hizo él*",
+      "voice": "¿Este video? Lo hizo él.",
       "visual": {
-        "type": "metrics",
-        "items": [
-          { "value": "7", "label": "controles de calidad" },
-          { "value": "3", "label": "intentos para corregirse" },
-          { "value": "0", "label": "clics en un editor" }
-        ]
+        "type": "tunel"
       }
     },
-    { "headline": "Corre en *tu PC*", "voice": "Corre en tu PC. Y es gratis.", "visual": { "type": "tunel" } },
     {
       "headline": "Haz *el tuyo*",
-      "voice": "Es código abierto. Haz el tuyo.",
-      "visual": { "type": "buscar", "query": "Jrgil20/contextreel" }
+      "voice": "Es gratis. Haz el tuyo.",
+      "visual": {
+        "type": "buscar",
+        "query": "Jrgil20/contextreel"
+      }
     }
   ]
 }

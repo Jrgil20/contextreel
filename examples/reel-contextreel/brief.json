@@ -1,6 +1,6 @@
 {
-  "title": "Nadie editó este video",
-  "bigIdea": "ContextReel convierte un archivo de texto en un video listo para redes.",
+  "title": "Yo también hice mi generador de videos",
+  "bigIdea": "Me pidieron un video en la universidad y terminé programando ContextReel.",
   "audience": "desarrolladores y creadores",
   "goal": "dar a conocer ContextReel",
   "tone": "cercano",
@@ -10,5 +10,8 @@
   "style": "impacto",
   "resolution": "1080p",
   "cta": "Haz el tuyo",
-  "brand": { "name": "ContextReel", "handle": "@Jrgil20" }
+  "brand": {
+    "name": "ContextReel",
+    "handle": "@Jrgil20"
+  }
 }

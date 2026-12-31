@@ -107,7 +107,7 @@ test("impacto: efectos validados y sin afectar a los otros estilos", async () =>
   assert.deepEqual(parseEmphasis("Salió de un *archivo de texto*").hot, [3, 4, 5]);
   assert.deepEqual(parseEmphasis("Hola").hot, []);
   const plain = normalizeScriptPlan(read("guion.json"), normalizeBrief({ ...read("brief.json"), style: "nocturno", duration: 60 }));
-  assert.equal(plain.scenes[0].headline, "Nadie editó este video");
+  assert.equal(plain.scenes[0].headline, "Yo también hice mi generador de videos");
   assert.equal(plain.scenes[0].visual, undefined);
   // Without a script, every scene still gets an effect.
   const brief = normalizeBrief({ title: "Prueba", style: "impacto", duration: 30, keyPoints: ["Uno | Primera idea.", "Dos | Segunda idea."] });
@@ -147,6 +147,8 @@ test("impacto: las reparaciones no recortan textos ni descuadran el ritmo", () =
   ];
   const repair = planVisualRepairs({ findings }, {}, { plan, timeline, brief, format });
   assert.deepEqual(repair.changes, []);
+  const fading = planVisualRepairs({ findings: [{ section: "contrast", severity: "warning" }] }, {}, { plan, timeline, brief, format });
+  assert.deepEqual(fading.changes, []);
   const contrast = planVisualRepairs({ findings: [{ section: "contrast", severity: "error" }] }, {}, { plan, timeline, brief, format });
   assert.equal(contrast.state.forceHighContrast, true);
 });

@@ -917,9 +917,10 @@ export function planVisualRepairs(
   let workingTimeline = timeline ? structuredClone(timeline) : null;
   const changes = [];
   // `impacto` fits its text exactly and cuts on the beat: stretching a scene or trimming a headline
-  // would break the sync, so only its contrast can be repaired. Errors still stop the video.
+  // would break the sync, so only contrast errors are repaired. Its themes are already computed with
+  // enough contrast: a warning is a word caught half faded in, not a reason to repaint the brand.
   const findings = (visualEval.findings || []).filter(
-    (finding) => brief?.style !== "impacto" || finding.section === "contrast",
+    (finding) => brief?.style !== "impacto" || (finding.section === "contrast" && finding.severity === "error"),
   );
   // Text outside a platform margin is a placement problem: shortening it would not move it.
   const contrastIssues = findings.filter((finding) => finding.section === "contrast");
