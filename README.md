@@ -55,7 +55,7 @@ La última pasada debe quedar sin errores (`accepted`) para renderizar. Los avis
 ```powershell
 pnpm install
 Copy-Item .env.example .env    # ajusta rutas de FFmpeg o claves si hace falta
-pnpm doctor                    # comprueba motor, FFmpeg, Chrome, guion y voz
+pnpm run doctor                    # comprueba motor, FFmpeg, Chrome, guion y voz
 pnpm demo                      # crea un video vertical de ~20 s en ./data/projects/
 pnpm start                     # abre el estudio local en http://127.0.0.1:4317
 ```
@@ -176,7 +176,7 @@ Tras sintetizar, **cada clip se normaliza con FFmpeg a −16 LUFS y −1.5 dBTP*
 
 ### 5.3 Presets de redes sociales con Safe Zones (`2026-Q4`)
 
-Cada preset define márgenes seguros proporcionales (escalables a 720p y 1080p), límites de duración y etiquetado trimestral obligatorio (`quarter`, `specId`, `lastVerified`). `pnpm doctor` y el estudio web comparan `quarter` contra el trimestre actual del sistema para avisar si un preset requiere revisión trimestral.
+Cada preset define márgenes seguros proporcionales (escalables a 720p y 1080p), límites de duración y etiquetado trimestral obligatorio (`quarter`, `specId`, `lastVerified`). `pnpm run doctor` y el estudio web comparan `quarter` contra el trimestre actual del sistema para avisar si un preset requiere revisión trimestral.
 
 | Preset | Aspecto | Vigencia | Safe Zone (top / right / bottom / left) | Duración (rec. / estándar / máx.) | Notas clave |
 | --- | --- | --- | --- | --- | --- |
@@ -300,7 +300,7 @@ Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `
 ```powershell
 pnpm test               # 48 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
-pnpm doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
+pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
 
 Cobertura de las pruebas:

@@ -99,10 +99,10 @@ function renderStatusChips(status) {
   const engine = caps.engine || {};
   chips.push({
     cls: engine.ready ? "ok" : "warn",
-    text: engine.ready ? `Motor listo · HyperFrames ${engine.hyperframesVersion || ""}` : "Motor incompleto · ejecuta pnpm doctor",
+    text: engine.ready ? `Motor listo · HyperFrames ${engine.hyperframesVersion || ""}` : "Motor incompleto · ejecuta pnpm run doctor",
     title: engine.ready
       ? `HyperFrames ${engine.hyperframesVersion || ""} + FFmpeg (${engine.ffmpeg || "ffmpeg"})`
-      : "Falta HyperFrames, FFmpeg o FFprobe. Ejecuta `pnpm doctor` para ver el detalle.",
+      : "Falta HyperFrames, FFmpeg o FFprobe. Ejecuta `pnpm run doctor` para ver el detalle.",
   });
   const voiceNames = {
     elevenlabs: "Voz: ElevenLabs (API key)",

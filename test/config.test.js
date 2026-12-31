@@ -97,6 +97,9 @@ test("resolveTools respeta variables de entorno y valores por defecto", () => {
   assert.ok(tools.gsapPath && fs.existsSync(tools.gsapPath), "GSAP local debe existir");
   const missing = resolveTools({ PATH: "", HYPERFRAMES_FFMPEG_PATH: path.join(dir, `no-existe-${ffmpegName}`) });
   assert.equal(missing.ffmpegPath, null);
+  const isolated = resolveTools({ PATH: "" }, { commonFfmpegDirs: [] });
+  assert.equal(isolated.ffmpegPath, null);
+  assert.equal(isolated.ffprobePath, null);
 });
 
 test("detectCapabilities prioriza ElevenLabs y respeta el motor forzado", async () => {
@@ -159,18 +162,40 @@ test("detectCapabilities informa motor incompleto y respaldo silencioso", async 
   assert.equal(caps.llm.configured, false);
 });
 
-test("childEnv inyecta las rutas de FFmpeg y getTtsSettings lee configuración", () => {
+test("childEnv inyecta las rutas de FFmpeg, oculta API keys y getTtsSettings lee configuración", () => {
   const dir = tempDir();
   const runtime = createRuntime({
     dataDir: dir,
     useDotEnv: false,
-    env: { PATH: "", ELEVENLABS_VOICE_ID: "voz-custom", ELEVENLABS_MODEL_ID: "modelo-custom" },
+    env: {
+      PATH: "",
+      ELEVENLABS_API_KEY: "sk-eleven-secret",
+      CONTEXTREEL_LLM_API_KEY: "sk-llm-secret",
+      ELEVENLABS_VOICE_ID: "voz-custom",
+      ELEVENLABS_MODEL_ID: "modelo-custom",
+    },
     tools: fakeTools,
   });
   const env = childEnv(runtime);
   assert.equal(env.HYPERFRAMES_FFMPEG_PATH, "C:/fake/ffmpeg.exe");
   assert.equal(env.HYPERFRAMES_FFPROBE_PATH, "C:/fake/ffprobe.exe");
+  assert.equal(env.ELEVENLABS_API_KEY, undefined);
+  assert.equal(env.CONTEXTREEL_LLM_API_KEY, undefined);
   const settings = getTtsSettings(runtime);
   assert.equal(settings.elevenlabsVoiceId, "voz-custom");
   assert.equal(settings.elevenlabsModelId, "modelo-custom");
+});
+
+test("detectCapabilities falla cerrado (silent) si TTS local forzado no está disponible aunque exista ELEVENLABS_API_KEY", async () => {
+  const dir = tempDir();
+  const runtime = createRuntime({
+    dataDir: dir,
+    useDotEnv: false,
+    env: { PATH: "", CONTEXTREEL_TTS: "kokoro", ELEVENLABS_API_KEY: "sk-eleven-secret" },
+    tools: fakeTools,
+  });
+  const caps = await detectCapabilities(runtime, { refresh: true, probeTts: false });
+  assert.equal(caps.tts.selected, "silent");
+  assert.equal(caps.tts.forcedUnavailable, true);
+  assert.match(caps.tts.selectionReason, /CONTEXTREEL_TTS=kokoro no está disponible/);
 });

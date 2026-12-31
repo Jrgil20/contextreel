@@ -54,41 +54,46 @@ function isFile(file) {
 
 function resolveExecutable({ envValues = [], names = [], extraCandidates = [], env, exeNames = [] } = {}) {
   const candidates = [];
-  for (const value of envValues) {
-    const raw = cleanPathValue(value);
-    if (!raw) continue;
-    try {
-      if (fs.statSync(raw).isDirectory()) {
-        for (const exe of exeNames) candidates.push(path.join(raw, exe));
-      } else {
+  const cleanedEnvValues = envValues.map(cleanPathValue).filter(Boolean);
+  if (cleanedEnvValues.length > 0) {
+    for (const raw of cleanedEnvValues) {
+      try {
+        if (fs.statSync(raw).isDirectory()) {
+          for (const exe of exeNames) candidates.push(path.join(raw, exe));
+        } else {
+          candidates.push(raw);
+        }
+      } catch {
         candidates.push(raw);
       }
-    } catch {
-      candidates.push(raw);
     }
+  } else {
+    for (const dir of String(env.PATH || env.Path || "").split(path.delimiter)) {
+      if (!dir) continue;
+      for (const name of names) candidates.push(path.join(dir.replace(/^"|"$/g, ""), name));
+    }
+    for (const candidate of extraCandidates) candidates.push(candidate);
   }
-  for (const dir of String(env.PATH || env.Path || "").split(path.delimiter)) {
-    if (!dir) continue;
-    for (const name of names) candidates.push(path.join(dir.replace(/^"|"$/g, ""), name));
-  }
-  for (const candidate of extraCandidates) candidates.push(candidate);
   for (const candidate of candidates) {
     if (isFile(candidate)) return path.resolve(candidate);
   }
   return null;
 }
 
-export function resolveTools(env = process.env) {
+export function resolveTools(env = process.env, options = {}) {
   const isWin = process.platform === "win32";
   const ffmpegExe = isWin ? "ffmpeg.exe" : "ffmpeg";
   const ffprobeExe = isWin ? "ffprobe.exe" : "ffprobe";
-  const commonFfmpegDirs = isWin
+  const defaultCommonFfmpegDirs = isWin
     ? [
         "C:\\ffmpeg\\bin",
         path.join(process.env.ProgramFiles || "C:\\Program Files", "ffmpeg", "bin"),
         path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links"),
       ]
     : ["/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"];
+  const commonFfmpegDirs = Array.isArray(options.commonFfmpegDirs)
+    ? options.commonFfmpegDirs
+    : defaultCommonFfmpegDirs;
   const ffmpegPath = resolveExecutable({
     envValues: [env.HYPERFRAMES_FFMPEG_PATH, env.CONTEXTREEL_FFMPEG_PATH],
     names: [ffmpegExe, "ffmpeg"],
@@ -212,8 +217,55 @@ export function createRuntime({ dataDir, env = {}, useDotEnv = true, tools } = {
   };
 }
 
+const SECRET_ENV_KEYS = [
+  "ELEVENLABS_API_KEY",
+  "CONTEXTREEL_LLM_API_KEY",
+  "OPENAI_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "OPENROUTER_API_KEY",
+];
+
+export function redactUrlForDisplay(rawUrl) {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(String(rawUrl));
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return "(URL inválida)";
+  }
+}
+
+export function safePublicCapabilities(caps) {
+  return {
+    engine: caps.engine,
+    llm: {
+      configured: caps.llm.configured,
+      label: caps.llm.label,
+      scriptwriterMode: caps.llm.scriptwriterMode,
+      model: caps.llm.model,
+    },
+    tts: {
+      preference: caps.tts.preference,
+      selected: caps.tts.selected,
+      selectionReason: caps.tts.selectionReason,
+      ...(caps.tts.forcedUnavailable ? { forcedUnavailable: true } : {}),
+      available: {
+        elevenlabs: { available: caps.tts.available.elevenlabs.available },
+        kokoro: { available: caps.tts.available.kokoro.available },
+        sapi: { available: caps.tts.available.sapi.available },
+        silent: { available: true },
+      },
+    },
+    node: caps.node,
+  };
+}
+
 export function childEnv(runtime, extra = {}) {
-  const env = { ...runtime.env, ...extra };
+  const env = { ...runtime.env };
+  for (const key of SECRET_ENV_KEYS) {
+    delete env[key];
+  }
+  Object.assign(env, extra);
   if (runtime.tools.ffmpegPath) env.HYPERFRAMES_FFMPEG_PATH = runtime.tools.ffmpegPath;
   if (runtime.tools.ffprobePath) env.HYPERFRAMES_FFPROBE_PATH = runtime.tools.ffprobePath;
   return env;
@@ -266,9 +318,14 @@ export async function detectCapabilities(runtime, { refresh = false, probeTts = 
     (preference === "silent" || Boolean(available[preference].available));
   let selected;
   let selectionReason;
+  let forcedUnavailable = false;
   if (prefAvailable) {
     selected = preference;
     selectionReason = `Motor de voz forzado por CONTEXTREEL_TTS=${preference}.`;
+  } else if (preference !== "auto" && preference !== "elevenlabs") {
+    forcedUnavailable = true;
+    selected = "silent";
+    selectionReason = `CONTEXTREEL_TTS=${preference} no está disponible; se evita caer a proveedores externos de pago y se usará video sin locución (silent).`;
   } else if (elevenlabs.available) {
     selected = "elevenlabs";
     selectionReason = "ElevenLabs detectado (ELEVENLABS_API_KEY); se prioriza en modo audio-first.";
@@ -282,13 +339,13 @@ export async function detectCapabilities(runtime, { refresh = false, probeTts = 
     selected = "silent";
     selectionReason = "Sin motores de voz disponibles; se usará video sin locución.";
   }
-  if (preference !== "auto" && !prefAvailable) {
+  if (preference === "elevenlabs" && !prefAvailable) {
     selectionReason = `CONTEXTREEL_TTS=${preference} no está disponible; ${selectionReason}`;
   }
 
   const caps = {
     engine,
-    tts: { preference, selected, selectionReason, available },
+    tts: { preference, selected, selectionReason, ...(forcedUnavailable ? { forcedUnavailable: true } : {}), available },
     llm: runtime.llm,
     node: process.version,
   };

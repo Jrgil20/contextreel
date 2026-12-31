@@ -2,7 +2,7 @@
 
 - **Gestor de paquetes:** `pnpm` exclusivamente (no `npm`, `npx` ni `yarn`). El motor es `hyperframes@0.10.46` (pineado).
 - **Pruebas:** `pnpm test` (48 pruebas rápidas) y `pnpm test:integration` (render real corto, ~40 s; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
-- **Diagnóstico:** `pnpm doctor` comprueba HyperFrames, FFmpeg/FFprobe, Python, Kokoro, SAPI, LLM y rutas. En Windows, FFmpeg/FFprobe suelen definirse en `.env` (`HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH`); `.env` no se versiona.
+- **Diagnóstico:** `pnpm run doctor` comprueba HyperFrames, FFmpeg/FFprobe, Python, Kokoro, SAPI, LLM y rutas. En Windows, FFmpeg/FFprobe suelen definirse en `.env` (`HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH`); `.env` no se versiona.
 - **Arquitectura:** `src/pipeline/index.js` orquesta guion → voz → línea de tiempo → composición → `hyperframes check` → reparación → render → verificación. Los módulos de `src/pipeline/` son funciones puras cuando es posible (especialmente `quality.js`, `composition.js`, `scriptwriter.js`) para poder probarlos sin render.
 - **HiperFrames:**
   - La raíz `index.html` solo monta sub-composiciones (`data-composition-src="compositions/sN.html"`) y los `<audio>` como hijos directos; el contenido de cada escena vive en su `<template>`.
