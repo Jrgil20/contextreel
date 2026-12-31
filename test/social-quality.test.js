@@ -23,6 +23,7 @@ test("compositor local: la voz explica el punto y vuelve al titular solo si no c
   assert.equal(short.length, 4, "acortar la voz no quita puntos");
   assert.ok(short.some((scene) => scene.connector));
   assert.match(long.scenes[0].voice, /\? Videos con/);
+  assert.match(buildOfflinePlan(normalizeBrief({ ...DEMO_BRIEF, format: "square" })).scenes[0].voice, /sin ir prompt a prompt\.$/);
 });
 
 test("subtítulos: no terminan en palabras de enlace", () => {

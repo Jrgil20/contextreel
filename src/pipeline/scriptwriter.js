@@ -306,6 +306,7 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
   const toneCopy = cpy.tones[brief.tone] || cpy.tones.cercano;
   const pointList = buildPointList(brief, cpy, fmt);
   const titleCandidates = [
+    brief.title, // whole title first: the voice limits below already reject it when it is too long
     shortenText(brief.title, fmt.titleVoiceMax),
     shortenText(brief.title, 38),
     shortenText(brief.title, 28),
