@@ -3,6 +3,7 @@ import { clean, contrastOf, defineScene } from "./define.js";
 /** SplitCompareHook: two halves of the screen, one idea against the other. */
 export default defineScene({
   id: "split-compare",
+  composition: "split",
   kind: "hook",
   seconds: 3,
   moods: { technical: 0.7, editorial: 0.7, hype: 0.8, minimal: 0.5 },

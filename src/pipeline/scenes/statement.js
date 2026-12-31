@@ -3,6 +3,7 @@ import { defineScene } from "./define.js";
 /** MinimalStatementScene: one sentence and a lot of air. */
 export default defineScene({
   id: "statement",
+  composition: "centered",
   kind: "body",
   moods: { technical: 0.3, editorial: 1, hype: 0.3, minimal: 1 },
   plan(ctx, out) {

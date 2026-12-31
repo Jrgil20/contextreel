@@ -74,6 +74,9 @@ export function repoOf(...texts) {
   return null;
 }
 
+/** Phrases of a sentence, cut where the author paused. Used to know how many there will be. */
+export const phrasesOf = (text) => strip(text).split(/(?<=[.,;:!?…])\s+/u).filter(letters);
+
 export const isRepo = (text) => /^[\w-]{1,39}\/[\w.-]{1,60}$/.test(String(text || ""));
 
 /**
@@ -82,14 +85,17 @@ export const isRepo = (text) => /^[\w-]{1,39}\/[\w.-]{1,60}$/.test(String(text |
  *   derive(scene, info) data for a scene without `visual`, taken only from the author's own text;
  *                      null when that text does not fit this archetype
  *   hidesHeadline      true when the headline is not drawn, so the subtitles have to carry the voice
+ *   composition        how the screen is divided; two scenes in a row never share it
+ *   voiced             true when the spoken words are part of the drawing, so there is no subtitle box
+ *   tail               silence kept after the voice, in seconds
  *   captionPlate       true when the background changes under the subtitles, so they need their own
  *   plan(ctx, out)     positions and times, computed in Node with the real font metrics
  *   draw(scene, box, kit) DOM and animation. It is copied into the composition as text, so it can
  *                      only use its arguments, and every colour, font and shape comes from `kit`
  */
 export function defineScene(scene) {
-  for (const key of ["id", "kind", "moods", "plan", "draw"]) if (scene[key] === undefined) throw new Error(`Escena ${scene.id || "?"}: falta ${key}.`);
-  return Object.freeze({ seconds: 0, sanitize: () => ({}), derive: () => ({}), reads: () => "", aliases: [], ...scene });
+  for (const key of ["id", "kind", "composition", "moods", "plan", "draw"]) if (scene[key] === undefined) throw new Error(`Escena ${scene.id || "?"}: falta ${key}.`);
+  return Object.freeze({ seconds: 0, tail: 0, voiced: false, sanitize: () => ({}), derive: () => ({}), reads: () => "", aliases: [], ...scene });
 }
 
 /** Rows shared by the `metrics` and `bars` panels. */

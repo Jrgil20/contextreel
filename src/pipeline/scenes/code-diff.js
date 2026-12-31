@@ -3,6 +3,7 @@ import { clean, contrastOf, defineScene } from "./define.js";
 /** CodeDiffScene: a diff or a snippet whose focus moves to the line being spoken. */
 export default defineScene({
   id: "code-diff",
+  composition: "window",
   kind: "body",
   seconds: 3,
   moods: { technical: 1, editorial: 0.1, hype: 0.3, minimal: 0.2 },
@@ -20,7 +21,9 @@ export default defineScene({
   },
   derive(scene) {
     const pair = contrastOf(scene.headline, scene.body);
-    return pair && { title: "", items: [{ kind: "del", text: clean(pair.left.text, 34) }, { kind: "add", text: clean(pair.right.text, 34) }] };
+    // Prose compares better in two halves: here only what really looks like code.
+    if (!pair || ![pair.left.text, pair.right.text].every((side) => /[(){}[\]=;<>_$`]|\w\.\w|--\w/.test(side))) return null;
+    return { title: "", items: [{ kind: "del", text: clean(pair.left.text, 34) }, { kind: "add", text: clean(pair.right.text, 34) }] };
   },
   reads: () => "",
   plan(ctx, out) {

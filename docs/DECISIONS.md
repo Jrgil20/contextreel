@@ -50,6 +50,16 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Menos de 4 escenas en más de 15 s es un aviso, no un error:** no hay nada que variar; hace falta más guion.
 - **Contraste en tonos medios.** La corrección elegía blanco sobre grises y naranjas donde el negro se lee mejor. Corregido también para el motor clásico.
 
+## Tres capas: tipo, movimiento y tema (2026-12-31)
+
+- **Un tipo escrito en el brief manda sobre el guion; el automático se adapta a él.** Si fijas `storytelling-personal`, una tarjeta del guion se redibuja como texto. Sus datos de tarjeta dejan de verse, pero la voz no cambia.
+- **Orden: brief, LLM, clasificador local.** El clasificador funciona sin claves ni red. Sin pistas en el texto, elige explicativo.
+- **`metrics`, `bars` y `statement` se comparten** entre lanzamiento y explicativo, porque son datos y no estructura. Los otros dos tipos no comparten escenas.
+- **`brutalist-signal` pesa menos en lanzamientos.** Era casi siempre el elegido y los videos volvían a parecerse. Se puede fijar a mano.
+- **La tarjeta de repositorio es ahora el cierre menos probable** con dirección de GitHub; antes van el comando y la búsqueda.
+- **Cada tipo tiene su música** (ritmo, piano o pulso). No se pidió, pero con la misma base sonaban iguales.
+- **El Reel de ejemplo fija `motionProfile: "theme"`** para conservar su aspecto.
+
 ## Límites conocidos
 
 - **Borrar la carpeta de datos durante un trabajo aislado:** la creación recursiva de carpetas de Node entra en bucle porque el punto de montaje ya no existe. No afecta al modo normal; al detener el comando se cierra todo.

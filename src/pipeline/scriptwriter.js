@@ -1,6 +1,8 @@
 import { sanitizeScene } from "./scenes/index.js";
 import { findFormat, FORMATS } from "./brief.js";
+import { MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "./options.js";
 import { requestLlmPlan } from "./llm.js";
+import { readVideoType } from "./visual/video-types.js";
 import {
   estimatePlanDuration,
   estimateSpeechSeconds,
@@ -292,12 +294,13 @@ function pointVoiceFor(title, index, toneCopy, cpy, fmt) {
  * Narrate the explanation instead of repeating the headline. Only whole sentences or clauses are
  * used, so the voice never stops mid-idea; returns null when none fits.
  */
-function detailVoiceFor(detail, cpy, fmt) {
-  const clean = stripTrailingPunctuation(detail);
+function detailVoiceFor(detail, cpy, fmt, minWords = 5) {
+  // A command at the end is shown on screen, never spelled out.
+  const clean = stripTrailingPunctuation(detail.replace(/[:,]?\s*`[^`]+`[.\s]*$/, "").replaceAll("`", ""));
   const candidates = [clean, clean.split(/(?<=[.!?…])\s/)[0], clean.split(/[;:]\s/)[0], clean.split(/[,;:]\s/)[0]];
   for (const candidate of candidates) {
     const voice = cpy.capitalizeFirst(cpy.toSentence(stripTrailingPunctuation(candidate)));
-    if (wordCount(voice) >= 5 && wordCount(voice) <= fmt.voiceMaxWords && voice.length <= fmt.voiceMaxChars) return voice;
+    if (wordCount(voice) >= minWords && wordCount(voice) <= fmt.voiceMaxWords && voice.length <= fmt.voiceMaxChars) return voice;
   }
   return null;
 }
@@ -307,6 +310,9 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
   const lang = brief.language === "en" ? "en" : "es";
   const cpy = COPY[lang];
   const toneCopy = cpy.tones[brief.tone] || cpy.tones.cercano;
+  const videoType = usesThemes(brief) ? readVideoType(brief).id : null;
+  // A story and an essay sound like a person: no "in 20 seconds", no "first, second" and no filler.
+  const plainVoice = ["storytelling-personal", "editorial-essay"].includes(videoType);
   const pointList = buildPointList(brief, cpy, fmt);
   const titleCandidates = [
     brief.title, // whole title first: the voice limits below already reject it when it is too long
@@ -333,20 +339,21 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
       kicker: shortenText(hookKickerBase, fmt.kickerMax),
       headline: hookHeadline,
       body: hookBody,
-      voice: hookVoiceFor(brief, cpy, fmt, titleCandidates),
+      voice: plainVoice ? fitVoice(titleCandidates.map((title) => cpy.toSentence(title)), fmt) : hookVoiceFor(brief, cpy, fmt, titleCandidates),
       layout: "hero",
     },
   ];
 
   const titleVoices = new Map();
   pointList.forEach((point, index) => {
-    const { voice: titleVoice, connector } = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
+    const spoken = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
+    const { voice: titleVoice, connector } = plainVoice ? { voice: fitVoice([cpy.toSentence(point.title)], fmt), connector: "" } : spoken;
     const hasDetail = Boolean(point.detail);
-    const detailVoice = hasDetail ? detailVoiceFor(point.detail, cpy, fmt) : null;
+    const detailVoice = hasDetail ? detailVoiceFor(point.detail, cpy, fmt, plainVoice ? 1 : 5) : null;
     if (detailVoice) titleVoices.set(index + 1, { voice: titleVoice, connector });
     const body = hasDetail
       ? shortenText(point.detail, fmt.bodyMax)
-      : cpy.syntheticDetail(index, brief, fmt);
+      : plainVoice ? "" : cpy.syntheticDetail(index, brief, fmt);
     scenes.push({
       id: `s${scenes.length + 1}`,
       role: "point",
@@ -385,6 +392,7 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     tone: brief.tone,
     style: brief.style,
     ...(brief.theme ? { theme: brief.theme } : {}),
+    ...(videoType ? { art: { videoType } } : {}),
     scenes,
     meta: {
       writer: "offline",
@@ -560,6 +568,12 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
   return plan;
 }
 
+/** What the model proposes about the look. Unknown names are dropped, so the local rules decide. */
+function readArt(raw) {
+  const pick = (value, names) => (names.includes(value) ? value : undefined);
+  return { videoType: pick(raw?.videoType, VIDEO_TYPE_IDS), theme: pick(raw?.theme, THEME_IDS), motionProfile: pick(raw?.motionProfile, MOTION_IDS.filter((id) => id !== "theme")) };
+}
+
 /** Validate and normalize a structured plan returned by an LLM. Throws on structurally invalid output. */
 export function normalizeLlmPlan(raw, brief, format = findFormat(brief.format) || FORMATS.portrait) {
   const fmt = format;
@@ -633,6 +647,7 @@ export function normalizeLlmPlan(raw, brief, format = findFormat(brief.format) |
     tone: brief.tone,
     style: brief.style,
     ...(brief.theme ? { theme: brief.theme } : {}),
+    ...(usesThemes(brief) ? { art: readArt(raw.art) } : {}),
     scenes,
     meta: {
       writer: "llm",

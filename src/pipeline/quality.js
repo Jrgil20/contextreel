@@ -1,5 +1,5 @@
 import { findFormat, FORMATS } from "./brief.js";
-import { sceneMinimum } from "./scenes/index.js";
+import { sceneMinimum, sceneTail } from "./scenes/index.js";
 import { resolvePreset, scaleSafeZone } from "./social-presets.js";
 import { mixHex, relativeLuminance, contrastRatio, adjustForContrast, bestTextOn } from "./color.js";
 import { wordCount, shortenText, trimToCharLimit, truncateWords, round2 } from "./text.js";
@@ -208,7 +208,7 @@ export function minSceneSeconds(source) {
 /** Time a scene stays on screen for a given amount of speech. `source` is its brief or plan. */
 export function sceneSeconds(scene, speech, source) {
   if (!usesThemes(source)) return Math.max(MIN_SCENE_DURATION, speech + scenePad(scene));
-  const tail = { cta: 1.4, hook: 0.7 }[scene.role] ?? 0.12;
+  const tail = Math.max({ cta: 1.4, hook: 0.7 }[scene.role] ?? 0.12, sceneTail(scene.visual?.type));
   return Math.ceil((Math.max(MIN_BEAT_SCENE, sceneMinimum(scene.visual?.type), IMPACTO_VOICE_LEAD + speech + tail) - 0.02) / BEAT_SECONDS) * BEAT_SECONDS;
 }
 
@@ -621,7 +621,7 @@ export function evaluateTiming(timeline, brief, format = findFormat(brief.format
 // HyperFrames check normalization and visual auto-repair planning
 // ---------------------------------------------------------------------------
 
-export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio", "intra_video_diversity", "theme_coherence"];
+export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio", "intra_video_diversity", "theme_coherence", "subtitle_integrity"];
 
 // Names HyperFrames uses in its margin warnings; it checks every vertical video against all three.
 const SAFE_AREA_LABELS = { tiktok: "TikTok", "instagram-reels": "Instagram Reels", "youtube-shorts": "YouTube Shorts" };

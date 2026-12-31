@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRuntime, detectCapabilities, redactUrlForDisplay, ROOT_DIR, safePublicCapabilities } from "./config.js";
-import { CTA_OPTIONS, MOOD_OPTIONS, THEME_OPTIONS, DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
+import { CTA_OPTIONS, MOOD_OPTIONS, MOTION_OPTIONS, TYPE_OPTIONS, THEME_OPTIONS, DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
@@ -38,6 +38,8 @@ const VALUE_OPTIONS = new Set([
   "format",
   "style",
   "theme",
+  "type",
+  "motion",
   "mood",
   "cta-style",
   "voice",
@@ -126,6 +128,8 @@ function applyBriefOverrides(brief, options) {
     preset: "preset",
     style: "style",
     theme: "theme",
+    type: "videoType",
+    motion: "motionProfile",
     mood: "mood",
     "cta-style": "ctaStyle",
     voice: "voice",
@@ -211,6 +215,8 @@ COMANDOS
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
       --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
+      --type <tipo>           ${TYPE_OPTIONS.join(" | ")}
+      --motion <perfil>       ${MOTION_OPTIONS.join(" | ")}
       --theme <id>            ${THEME_OPTIONS.join(" | ")}
       --mood <tono>           ${MOOD_OPTIONS.join(" | ")}
       --cta-style <cierre>    ${CTA_OPTIONS.join(" | ")}
@@ -352,7 +358,7 @@ async function main() {
       throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm run create examples/brief-demo-es.json");
     }
     // Validate CLI options early for clearer errors.
-    for (const [field, allowed] of [["theme", THEME_OPTIONS], ["mood", MOOD_OPTIONS], ["ctaStyle", CTA_OPTIONS]]) {
+    for (const [field, allowed] of [["videoType", TYPE_OPTIONS], ["motionProfile", MOTION_OPTIONS], ["theme", THEME_OPTIONS], ["mood", MOOD_OPTIONS], ["ctaStyle", CTA_OPTIONS]]) {
       const value = (rawBrief.brief || rawBrief)[field];
       if (value !== undefined && !allowed.includes(value)) throw new Error(`«${value}» no es un valor de "${field}". Usa uno de: ${allowed.join(", ")}.`);
     }
@@ -401,6 +407,7 @@ async function main() {
       console.log(`  Guion:       ${paths.scriptFile}`);
       console.log(`  Duración:    ${project.timeline.totalDuration} s (objetivo ${project.brief.duration} s)`);
       console.log(`  Resolución:  ${project.video.width}x${project.video.height} · ${Math.round(project.video.sizeBytes / 1024)} KB`);
+      if (project.look) console.log(`  Tipo:        ${project.look.videoType} · movimiento ${project.look.motionProfile}`);
       if (project.look) console.log(`  Estilo:      ${project.look.theme} · ${project.look.sceneTypes.join(", ")}`);
       console.log(`  Voz:         ${project.voice.voiceLabel}`);
       console.log(`  Guion por:   ${project.writer.label}`);

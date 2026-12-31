@@ -3,6 +3,7 @@ import { clean, defineScene, fragments, readItems } from "./define.js";
 /** TimelineFlowScene: connected steps that are drawn one after another. */
 export default defineScene({
   id: "timeline-flow",
+  composition: "list",
   kind: "body",
   seconds: 3,
   moods: { technical: 0.9, editorial: 0.5, hype: 0.4, minimal: 0.5 },

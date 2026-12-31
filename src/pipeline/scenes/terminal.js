@@ -3,6 +3,7 @@ import { clean, defineScene } from "./define.js";
 /** TerminalScene: commands typed key by key in a window drawn by the theme. */
 export default defineScene({
   id: "terminal",
+  composition: "window",
   kind: "body",
   seconds: 2.5,
   moods: { technical: 1, editorial: 0, hype: 0.5, minimal: 0.1 },

@@ -5,6 +5,7 @@
  *   pnpm run preview-themes                    one sheet: 6 themes, opening + body + closing
  *   pnpm run preview-themes --all              every archetype in every theme (one sheet per theme)
  *   pnpm run preview-themes --clips            also a 3 second MP4 per theme
+ *   pnpm run preview-themes --types            the 4 kinds of video, each one with its own script, theme and movement
  *   pnpm run preview-themes --theme linear-dark --format landscape --out folder
  */
 import fs from "node:fs";
@@ -15,12 +16,15 @@ import { formatToSpec, FORMATS, normalizeBrief } from "../src/pipeline/brief.js"
 import { renderComposition, runHyperframes } from "../src/pipeline/hyperframes.js";
 import { runCommand } from "../src/pipeline/proc.js";
 import { sanitizeScene } from "../src/pipeline/scenes/index.js";
-import { sanitizeVisual } from "../src/pipeline/scriptwriter.js";
+import { sanitizeVisual, writePlan } from "../src/pipeline/scriptwriter.js";
 import { resolveTheme, THEMES } from "../src/pipeline/themes/index.js";
+import { buildTimeline } from "../src/pipeline/audio.js";
+import { assignScenes, chooseLook, lookRecord } from "../src/pipeline/visual/art-director.js";
 import { writeThemed } from "../src/pipeline/visual/compose.js";
+import { withMotion } from "../src/pipeline/visual/motion-profiles.js";
 
 const { values } = parseArgs({
-  options: { all: { type: "boolean" }, clips: { type: "boolean" }, theme: { type: "string" }, format: { type: "string", default: "portrait" }, out: { type: "string", default: "output/preview-themes" } },
+  options: { all: { type: "boolean" }, clips: { type: "boolean" }, types: { type: "boolean" }, theme: { type: "string" }, format: { type: "string", default: "portrait" }, out: { type: "string", default: "output/preview-themes" } },
 });
 const ids = values.theme ? [values.theme] : Object.keys(THEMES);
 for (const id of ids) if (!Object.hasOwn(THEMES, id)) throw new Error(`Tema desconocido: ${id}. Usa uno de: ${Object.keys(THEMES).join(", ")}.`);
@@ -85,25 +89,51 @@ async function compose(id, scenes, seconds, name) {
   return dir;
 }
 
+/** Real briefs of examples/tipos, directed exactly as in a video but without voice. */
+async function composeType(name, history) {
+  const brief = normalizeBrief({ ...JSON.parse(fs.readFileSync(new URL(`../examples/tipos/${name}.json`, import.meta.url), "utf8")), format: format.id, preset: null, music: false });
+  const draft = await writePlan(brief, { llm: {} }, { useLlm: false });
+  const look = chooseLook({ brief, plan: draft, history });
+  const { plan } = assignScenes(draft, look, brief);
+  history.push(lookRecord(look, plan));
+  const timeline = buildTimeline(plan, null, brief, format);
+  const dir = path.join(work, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  await writeThemed(runtime, dir, { brief, timeline, theme: withMotion(resolveTheme(look.theme, { brief }), look.motionProfile), videoType: look.videoType, subtitleStyle: look.subtitleStyle, format, voices: {}, projectId: name });
+  return { dir, look, times: timeline.scenes.map((scene, i) => scene.start + (scene.end - scene.start) * (i === timeline.scenes.length - 1 ? 0.72 : 0.84)) };
+}
+
 async function sheet(id, scenes, columns) {
   const seconds = 4;
   const dir = await compose(id, scenes, seconds, id);
+  return capture(id, dir, scenes.map((_, i) => i * seconds + seconds * 0.86), columns);
+}
+
+async function capture(id, dir, times, columns) {
   const frames = path.join(dir, "frames");
-  const at = scenes.map((_, i) => (i * seconds + seconds * 0.86).toFixed(2)).join(",");
+  const at = times.map((time) => time.toFixed(2)).join(",");
   const res = await runHyperframes(runtime, ["snapshot", dir, "-o", frames, "--no-end", "--at", at], { cwd: dir, timeoutMs: 240000 });
   const files = fs.existsSync(frames) ? fs.readdirSync(frames).filter((file) => /^frame-.*\.png$/.test(file)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : [];
-  if (files.length < scenes.length) throw new Error(`No se pudieron capturar los fotogramas de ${id}: ${(res.stderr || res.stdout).slice(-400)}`);
+  if (files.length < times.length) throw new Error(`No se pudieron capturar los fotogramas de ${id}: ${(res.stderr || res.stdout).slice(-400)}`);
   files.forEach((file, i) => fs.renameSync(path.join(frames, file), path.join(frames, `f${String(i).padStart(3, "0")}.png`)));
   const file = path.join(out, `${id}.png`);
   const width = format.id === "landscape" ? 640 : 360;
-  await ffmpeg(["-i", path.join(frames, "f%03d.png"), "-vf", `scale=${width}:-2,tile=${columns}x${Math.ceil(scenes.length / columns)}:padding=12:color=gray`, "-frames:v", "1", file]);
+  await ffmpeg(["-i", path.join(frames, "f%03d.png"), "-vf", `scale=${width}:-2,tile=${columns}x${Math.ceil(times.length / columns)}:padding=12:color=gray`, "-frames:v", "1", file]);
   return file;
 }
 
 fs.mkdirSync(out, { recursive: true });
 try {
   const sheets = [];
-  for (const id of ids) {
+  if (values.types) {
+    const history = [];
+    for (const name of ["lanzamiento", "personal", "explicativo", "ensayo"]) {
+      const { dir, look, times } = await composeType(name, history);
+      console.log(`${look.videoType.padEnd(22)} ${look.theme} · ${look.motionProfile}  ${await capture(`tipo-${name}`, dir, times, times.length)}`);
+    }
+  }
+  for (const id of values.types ? [] : ids) {
     const scenes = values.all ? [...ALL, ...EXTRA] : SHORT;
     sheets.push(await sheet(id, scenes, values.all ? 7 : SHORT.length));
     console.log(`${THEMES[id].label.padEnd(18)} ${sheets.at(-1)}`);

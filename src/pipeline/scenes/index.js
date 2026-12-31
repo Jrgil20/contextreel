@@ -17,10 +17,25 @@ import timeline from "./timeline-flow.js";
 import tunel from "./tunel.js";
 import vacio from "./vacio.js";
 import waveform from "./waveform.js";
+import phraseFlow from "./phrase-flow.js";
+import whisper from "./whisper-line.js";
+import breath from "./breath.js";
+import verses from "./verses.js";
+import softClose from "./soft-close.js";
+import cover from "./cover.js";
+import chapter from "./chapter.js";
+import quote from "./pull-quote.js";
+import marked from "./marked-text.js";
+import colophon from "./colophon.js";
+import splitPanel from "./split-panel.js";
+import lineList from "./line-list.js";
+import recap from "./recap.js";
+import nodeFlow from "./node-flow.js";
 
 export { CTA_STYLES } from "../options.js";
 
-const LIST = [stack, split, metric, notification, bento, diff, timeline, terminal, waveform, statement, deck, cta, pila, vacio, muro, rafaga, tunel, metrics, bars];
+const LIST = [stack, split, metric, notification, bento, diff, timeline, terminal, waveform, statement, deck, cta, pila, vacio, muro, rafaga, tunel, metrics, bars,
+  nodeFlow, splitPanel, lineList, recap, phraseFlow, whisper, breath, verses, softClose, cover, chapter, quote, marked, colophon];
 
 /** Every scene archetype by id. */
 export const SCENES = Object.freeze(Object.fromEntries(LIST.map((scene) => [scene.id, scene])));
@@ -37,6 +52,11 @@ export const HOOKS = LIST.filter((scene) => scene.kind === "hook").map((scene) =
 /** Shortest time a scene needs to be read or to unfold, besides its voice. */
 export function sceneMinimum(type) {
   return findScene(type)?.seconds || 0;
+}
+
+/** Silence a scene keeps after its voice. */
+export function sceneTail(type) {
+  return findScene(type)?.tail || 0;
 }
 
 /** Validate the `visual` of a script. Returns null when it is not an archetype of the themes. */

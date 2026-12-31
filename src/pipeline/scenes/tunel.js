@@ -3,6 +3,7 @@ import { defineScene } from "./define.js";
 /** The video inside the video, without end. */
 export default defineScene({
   id: "tunel",
+  composition: "frames",
   kind: "extra",
   seconds: 2.5,
   moods: { technical: 0, editorial: 0, hype: 0.7, minimal: 0 },

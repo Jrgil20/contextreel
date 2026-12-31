@@ -3,6 +3,7 @@ import { defineScene } from "./define.js";
 /** A black hole that swallows the headline. */
 export default defineScene({
   id: "vacio",
+  composition: "centered",
   kind: "extra",
   seconds: 2,
   moods: { technical: 0, editorial: 0, hype: 0.75, minimal: 0 },

@@ -5,6 +5,7 @@ const BARS = 56;
 /** WaveformFocusScene: the real voice of the scene, drawn in the style of the theme. */
 export default defineScene({
   id: "waveform",
+  composition: "wave",
   aliases: ["onda"],
   kind: "body",
   moods: { technical: 0.4, editorial: 0.6, hype: 0.7, minimal: 0.5 },

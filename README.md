@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 147 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 156 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -193,20 +193,46 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
 - En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
 
-### 4.3 Temas, escenas y director de arte
+### 4.3 Tipo de video, movimiento y tema
 
-Cada video de hasta 180 s se dibuja con un **tema** (colores, fuentes, bordes, movimiento y subtítulos) y con **arquetipos de escena** que no llevan ningún color ni fuente propios. Si el brief no dice nada, el director de arte elige ambos según el contenido y evita lo que usó en los últimos videos.
+Cada video de hasta 180 s combina **tres capas independientes**. Si el brief no dice nada, se eligen según el contenido y evitando lo que usaron los últimos videos.
+
+**1. `videoType`: la estructura.** Cada tipo tiene escenas, música y cierres propios.
+
+| Tipo | Para qué | Escenas |
+| --- | --- | --- |
+| `product-launch` | Lanzar un producto o una herramienta | Gancho de impacto, terminal, `node-flow` y cierre con comando o búsqueda |
+| `storytelling-personal` | Historias, agradecimientos, reflexiones | Solo texto y espacio vacío: `phrase-flow`, `whisper-line`, `breath`, `verses`, `soft-close` |
+| `explainer-breakdown` | Explicar o comparar | `split-panel`, `split-compare`, `line-list`, `card-deck`, `recap` |
+| `editorial-essay` | Opinión y análisis | `cover`, `chapter`, `pull-quote`, `marked-text`, `colophon` |
+
+**2. `motionProfile`: el movimiento.** `snappy` (cortes secos), `smooth-editorial` (máscaras y fundidos), `terminal-rigid` (tecleo, solo ejes X e Y) o `theme` (el propio del tema).
+
+**3. `theme`: colores, fuentes, bordes y subtítulos.**
+
+```json
+{ "videoType": "storytelling-personal", "motionProfile": "smooth-editorial", "theme": "swiss-editorial" }
+```
+
+- **Quién decide:** primero el brief, después lo que proponga el LLM y, por último, un clasificador local que lee el texto.
+- **Un tipo escrito en el brief es un contrato:** las escenas del guion que no le pertenecen se redibujan. En automático ocurre al revés: el tipo se elige para que quepan las escenas del guion.
+- **Composición:** dos escenas seguidas nunca dividen la pantalla de la misma forma.
+- **Subtítulos:** tienen su propia franja o forman parte del diseño. El control `subtitle_integrity` detiene el video si pisan algo.
+- **Ejemplos:** `examples/tipos/` incluye un brief por tipo. `pnpm run preview-themes --types` los dibuja en unos segundos.
 
 ```bash
 pnpm run preview-themes                 # los 6 temas con el mismo contenido, en output/preview-themes/
 pnpm run preview-themes --all           # todas las escenas en todos los temas
+pnpm run preview-themes --types         # los 4 tipos de video, con sus briefs de ejemplo
 pnpm run preview-themes --clips         # además, un MP4 de 3 s por tema
 ```
 
-Campos opcionales del brief (también `--theme`, `--mood` y `--cta-style`):
+Campos opcionales del brief (también `--type`, `--motion`, `--theme`, `--mood` y `--cta-style`):
 
 | Campo | Valores |
 | --- | --- |
+| `videoType` | `auto` (por defecto), `product-launch`, `storytelling-personal`, `explainer-breakdown`, `editorial-essay` |
+| `motionProfile` | `auto` (por defecto), `snappy`, `smooth-editorial`, `terminal-rigid`, `theme` |
 | `theme` | `auto` (por defecto), `brutalist-signal`, `linear-dark`, `swiss-editorial`, `terminal-noir`, `kinetic-minimal`, `blueprint-tech`, `classic` |
 | `mood` | `auto`, `technical`, `editorial`, `hype`, `minimal` |
 | `ctaStyle` | `auto`, `search-bar`, `repo-card`, `command-copy`, `minimal-handle` |
@@ -226,6 +252,12 @@ Con guion eliges tú, en `visual.type` de cada escena:
 | `waveform` | La onda real de la voz | — |
 | `statement` | Una frase y mucho aire | — |
 | `card-deck` | Tarjetas que se empujan hacia el fondo | `items` (2–5), `label` |
+| `node-flow` | Arquitectura: nodos unidos paso a paso | `items` (2–5) |
+| `split-panel` | Media pantalla muestra y la otra media explica | `value` y `label`, `lines` o `items` |
+| `line-list` | Lista que se ilumina línea por línea | `items` |
+| `recap` | Cierre con los puntos marcados | `items` |
+| `phrase-flow`, `whisper-line`, `breath`, `verses`, `soft-close` | El texto hablado, solo y con aire | — |
+| `cover`, `chapter`, `pull-quote`, `marked-text`, `colophon` | Portada, capítulo, cita, subrayado y cierre de revista | `number` en `chapter` |
 | `cta` | Cierre, con cuatro variantes | `variant`, `query`, `button`, `command`, `text`, `language`, `confetti` |
 | `vacio`, `muro`, `rafaga`, `tunel`, `pila`, `metrics`, `bars` | Efectos anteriores, ahora con los colores del tema | los de siempre |
 
@@ -368,7 +400,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 147 pruebas unitarias/servidor + integración de render
+├── test/                      # 156 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -429,7 +461,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 147 pruebas unitarias y de servidor (sin render)
+pnpm test               # 156 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -444,6 +476,8 @@ Cobertura de las pruebas:
 - **`test/security-ola-a.test.js`** y **`test/security-ola-c.test.js`**: cola, textos y guiones hostiles, límites de duración, opciones de la CLI, cierre de procesos y topes de Kokoro.
 - **`test/sandbox.test.js`**: red, claves y archivos inaccesibles desde el modo aislado (se omite sin bubblewrap).
 - **`test/social-quality.test.js`**: voz que explica, cortes de subtítulos, márgenes por red, panel de terminal, pronunciación y videos abandonados.
+- **`test/themes.test.js`**: temas, arquetipos, historial, coherencia, sincronía y banda sonora.
+- **`test/video-types.test.js`**: clasificador, los 4 tipos en todos los temas y formatos, perfiles de movimiento y subtítulos sin solapes.
 - **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
 - **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
 - **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.

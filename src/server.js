@@ -4,7 +4,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createRuntime, detectCapabilities, safePublicCapabilities } from "./config.js";
-import { CTA_OPTIONS, DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, MOOD_OPTIONS, normalizeBrief, STYLES, THEME_OPTIONS, TONES } from "./pipeline/brief.js";
+import { CTA_OPTIONS, DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, MOOD_OPTIONS, MOTION_OPTIONS, normalizeBrief, STYLES, THEME_OPTIONS, TONES, TYPE_OPTIONS } from "./pipeline/brief.js";
 import { listPresetsWithFreshness, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { createJobBudget } from "./pipeline/job.js";
@@ -437,6 +437,8 @@ export async function startServer(options = {}) {
             tones: TONES,
             styles: STYLES,
             themes: THEME_OPTIONS,
+            videoTypes: TYPE_OPTIONS,
+            motionProfiles: MOTION_OPTIONS,
             moods: MOOD_OPTIONS,
             ctaStyles: CTA_OPTIONS,
             durations: DURATION_OPTIONS,

@@ -3,6 +3,7 @@ import { defineScene } from "./define.js";
 /** KineticStackHook: the whole headline as giant stacked lines, one word at a time. */
 export default defineScene({
   id: "kinetic-stack",
+  composition: "full-bleed",
   aliases: ["golpe"],
   kind: "hook",
   moods: { technical: 0.5, editorial: 0.7, hype: 1, minimal: 0.6 },

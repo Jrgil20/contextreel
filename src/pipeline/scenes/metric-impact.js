@@ -3,6 +3,7 @@ import { clean, defineScene, figureOf } from "./define.js";
 /** MetricImpactHook: one giant figure that counts up, with the headline as its context. */
 export default defineScene({
   id: "metric-impact",
+  composition: "figure",
   kind: "hook",
   seconds: 2.5,
   moods: { technical: 0.8, editorial: 0.5, hype: 0.9, minimal: 0.9 },

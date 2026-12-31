@@ -3,6 +3,7 @@ import { clean, defineScene, fragments, readItems } from "./define.js";
 /** BentoGridScene: uneven tiles that light up when the voice reaches each one. */
 export default defineScene({
   id: "bento-grid",
+  composition: "grid",
   kind: "body",
   seconds: 3,
   moods: { technical: 0.8, editorial: 0.3, hype: 0.7, minimal: 0.7 },

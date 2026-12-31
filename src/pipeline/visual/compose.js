@@ -76,8 +76,8 @@ export function sceneCode(types) {
 export const RUNTIME_CODE = BROWSER;
 
 /** Whole project as text files; audio and fonts are written by writeThemed. */
-export function buildThemedFiles({ brief, timeline, theme, subtitleStyle, format, preset = null, projectId = "contextreel-video", voices = {}, hasMix = true }) {
-  const board = direct({ timeline, theme, subtitleStyle, format, preset, brief, voices });
+export function buildThemedFiles({ brief, timeline, theme, subtitleStyle, videoType = null, format, preset = null, projectId = "contextreel-video", voices = {}, hasMix = true }) {
+  const board = direct({ timeline, theme, subtitleStyle, videoType, format, preset, brief, voices });
   const seed = 1 + Math.floor(seeded(`${brief.title}|${brief.bigIdea}`)() * 2147483000);
   const data = { ...board, seed };
   delete data.sounds;
@@ -114,7 +114,7 @@ ${BROWSER}    </script>
     code,
     files: {
       "index.html": html,
-      "meta.json": JSON.stringify({ id: projectId, name: shortenText(brief.title, 60), theme: theme.id, format: format.id, ...(preset ? { preset: preset.id } : {}) }, null, 2),
+      "meta.json": JSON.stringify({ id: projectId, name: shortenText(brief.title, 60), theme: theme.id, videoType, motionProfile: theme.motion.profile || "theme", format: format.id, ...(preset ? { preset: preset.id } : {}) }, null, 2),
     },
   };
 }
@@ -194,7 +194,7 @@ export async function writeThemed(runtime, compositionDir, params, limits = {}) 
     const raw = path.join(audioDir, "mezcla.raw.wav");
     try {
       await writeSoundtrack(raw, {
-        total: timeline.totalDuration, drop: board.drop, sounds: music ? board.sounds : [], seed: `${brief.title}|${brief.bigIdea}`, voice, music,
+        total: timeline.totalDuration, drop: board.drop, sounds: music ? board.sounds : [], seed: `${brief.title}|${brief.bigIdea}`, voice, music, score: board.score,
       }, limits);
       await master(runtime, raw, path.join(audioDir, "mezcla.wav"), limits);
     } finally {

@@ -14,5 +14,6 @@
     "name": "ContextReel",
     "handle": "@Jrgil20"
   },
-  "theme": "brutalist-signal"
+  "theme": "brutalist-signal",
+  "motionProfile": "theme"
 }

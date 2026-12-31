@@ -1,0 +1,16 @@
+{
+  "title": "Nadie necesita otro framework",
+  "bigIdea": "El problema casi nunca es la herramienta.",
+  "audience": "programadores",
+  "tone": "profesional",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 32,
+  "keyPoints": [
+    "La obsesión por lo nuevo | Creo que cambiamos de herramienta para no mirar el problema.",
+    "El costo que nadie cuenta | Cada migración gasta semanas que el usuario jamás va a notar.",
+    "Lo aburrido funciona | Deberíamos elegir lo que el equipo entiende a las tres de la mañana."
+  ],
+  "cta": "Primero entiende el problema.",
+  "brand": { "name": "Contra la moda", "handle": "@jrgil20" }
+}

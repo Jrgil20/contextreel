@@ -106,11 +106,77 @@ const FX_LEVEL = { impacto: 0.55, golpe: 0.32, toque: 0.3, paso: 0.2, caida: 0.2
 const ROOTS = [[55, 55, 65.41, 49], [55, 43.65, 65.41, 49], [49, 58.27, 43.65, 58.27]];
 const SCALE = [1, 1.2, 1.5, 1.782, 2, 2.4, 3];
 
+const midi = (note) => 440 * 2 ** ((note - 69) / 12);
+
+/** Soft hammer on a string: a few partials that die at different speeds. */
+function piano(note, seconds, force) {
+  const f = midi(note);
+  const partials = [1, 2, 3, 4, 5, 6].filter((k) => f * k < 6500).map((k) => ({ w: TAU * f * k * (1 + 0.0002 * k * k), decay: (0.55 + 0.45 * k) * (f / 220) ** 0.4, gain: force ** (k * 0.5) / k ** 1.7 }));
+  return make(seconds, (t) => partials.reduce((sum, p) => sum + Math.sin(p.w * t) * Math.exp(-t * p.decay) * p.gain, 0) * Math.min(1, t / 0.009, (seconds - t) / 0.3));
+}
+
+/** Room for a dry bus: four echoes of prime length that feed themselves. */
+function room(bus, amount) {
+  bus.forEach((side, s) => {
+    const wet = new Float32Array(side.length);
+    for (const [ms, back] of [[37.1, 0.8], [41.3, 0.78], [47.9, 0.76], [53.3, 0.74]]) {
+      const delay = Math.round(((ms + s * 1.7) / 1000) * SR);
+      const line = new Float32Array(side.length);
+      let soft = 0;
+      for (let i = delay; i < side.length; i += 1) {
+        soft += 0.35 * (line[i - delay] - soft);
+        line[i] = side[i - delay] + soft * back;
+        wet[i] += line[i] * 0.25;
+      }
+    }
+    for (let i = 0; i < side.length; i += 1) side[i] += wet[i] * amount;
+  });
+}
+
+const add2 = (bus, [left, right]) => {
+  for (let i = 0; i < left.length; i += 1) {
+    bus[0][i] += left[i];
+    bus[1][i] += right[i];
+  }
+};
+const CHORDS = [[0, 7, 16], [-5, 2, 11], [-3, 4, 12], [-7, 0, 9]];
+const TUNE = [19, 21, 23, 24, 26, 28];
+
+const SCORES = {
+  /** Slow piano for a personal story or an essay: chords with air between them and no percussion. */
+  piano(total, rand, kit, add) {
+    const bus = [new Float32Array(Math.round(total * SR)), new Float32Array(Math.round(total * SR))];
+    const root = 48 + Math.floor(rand() * 6);
+    for (let t = 0.2, k = 0; t < total - 1.2; t += 3.5, k += 1) {
+      CHORDS[k % 4].forEach((step, i) => add(bus, piano(root + step, 5, 0.5), t + i * 0.08, 0.13, (i - 1) * 0.3));
+      const notes = 1 + Math.floor(rand() * 2);
+      for (let i = 0; i < notes; i += 1) add(bus, piano(root + TUNE[Math.floor(rand() * TUNE.length)], 4, 0.55), t + 1.5 + i, 0.1, 0.35);
+    }
+    room(bus, 0.55);
+    return bus;
+  },
+  /** Light mallets for an explanation: a steady pulse that does not compete with the voice. */
+  pulse(total, rand, kit, add) {
+    const bus = [new Float32Array(Math.round(total * SR)), new Float32Array(Math.round(total * SR))];
+    const root = 57 + Math.floor(rand() * 5);
+    const pattern = Array.from({ length: 8 }, () => Math.floor(rand() * 3));
+    for (let t = 0, k = 0; t < total - 0.8; t += 0.25, k += 1) {
+      const chord = CHORDS[Math.floor(k / 16) % 4];
+      if (k % 8 !== 7) add(bus, kit.pluck(midi(root + chord[pattern[k % 8]] + 12), 0.4), t, k % 4 ? 0.05 : 0.08, k % 2 ? 0.4 : -0.4);
+      if (k % 16 === 0) add(bus, piano(root + chord[0] - 12, 4, 0.6), t, 0.16);
+      if (k % 4 === 0 && k >= 16) add(bus, kit.kick, t, 0.22);
+      if (k % 4 === 2 && k >= 16) add(bus, kit.hat, t, 0.08, 0.3);
+    }
+    room(bus, 0.25);
+    return bus;
+  },
+};
+
 /**
  * Original soundtrack synthesized from scratch (no samples, nothing to license): tension until the
  * drop, a 120 BPM beat, one sound per on-screen hit, and the music ducking under the voice.
  */
-export function renderSoundtrack({ total, drop, sounds, seed, voice = null, music = true }) {
+export function renderSoundtrack({ total, drop, sounds, seed, voice = null, music = true, score = "beat" }) {
   const rand = seeded(seed);
   const length = Math.round(total * SR);
   const bed = [new Float32Array(length), new Float32Array(length)];
@@ -126,7 +192,8 @@ export function renderSoundtrack({ total, drop, sounds, seed, voice = null, musi
     }
   };
 
-  if (music) {
+  if (music && score !== "beat") add2(bed, SCORES[score](total, rand, kit, add));
+  else if (music) {
     const roots = ROOTS[Math.floor(rand() * ROOTS.length)];
     const melody = Array.from({ length: 8 }, () => SCALE[Math.floor(rand() * SCALE.length)]);
     const drone = make(Math.min(total, drop + 0.1), (t) => (Math.sin(TAU * roots[0] * t) + Math.sin(TAU * roots[0] * 1.011 * t) + 0.5 * Math.sin(TAU * roots[0] * 1.2 * t)) * Math.min(1, t / 0.5) * Math.min(1, (drop + 0.1 - t) / 0.1));

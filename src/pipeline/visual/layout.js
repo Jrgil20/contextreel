@@ -142,6 +142,8 @@ export function createType(theme) {
     line: (text, width, max, role = "display") => fitLine(cased(text, role), width, max, faces[role].font, faces[role].spacing),
     /** Headline in the style of the theme: a poster that fills the box or a block with air. */
     headline: (words, box, options = {}) => (options.poster ?? t.layout === "poster" ? fitPoster : fitBlock)(words, box, { face: faces.display, align: t.align, ...options }),
+    /** Words of a paragraph, each one with its own position. */
+    words: (list, box, role = "body", options = {}) => fitBlock(list, box, { face: faces[role], ...options }),
     /** Several lines of text: { size, lines: [{ t, x, y }] } ready to draw. */
     text(value, box, role = "body", { max = box.h, maxLines = 4, align = "left", valign = "top" } = {}) {
       const { words, height, top } = fitBlock(String(value).split(/\s+/), box, { face: faces[role], maxSize: max, maxLines, align, valign });

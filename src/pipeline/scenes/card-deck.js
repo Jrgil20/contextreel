@@ -3,6 +3,7 @@ import { clean, defineScene, fragments, readItems } from "./define.js";
 /** CardDeckScene: each card lands in front and pushes the previous ones back in depth. */
 export default defineScene({
   id: "card-deck",
+  composition: "cards",
   kind: "body",
   seconds: 2.5,
   moods: { technical: 0.4, editorial: 0.5, hype: 0.9, minimal: 0.7 },

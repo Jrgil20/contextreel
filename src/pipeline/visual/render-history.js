@@ -23,8 +23,8 @@ export function readHistory(runtime) {
   }
 }
 
-export function recordRender(runtime, { theme, hookType, ctaType, subtitleStyle, sceneTypes }, now = new Date()) {
-  const entry = { timestamp: now.toISOString(), theme, hookType, ctaType, subtitleStyle, sceneTypes };
+export function recordRender(runtime, { videoType, motionProfile, theme, hookType, ctaType, subtitleStyle, sceneTypes }, now = new Date()) {
+  const entry = { timestamp: now.toISOString(), ...(videoType ? { videoType, motionProfile } : {}), theme, hookType, ctaType, subtitleStyle, sceneTypes };
   writeJsonFile(historyFile(runtime), [...readHistory(runtime), entry].slice(-KEEP));
   return entry;
 }

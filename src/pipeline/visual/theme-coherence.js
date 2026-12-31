@@ -1,4 +1,7 @@
 import { contrastRatio, hexToRgb } from "../color.js";
+import { SCENES } from "../scenes/index.js";
+import { checkCaptions } from "./caption-check.js";
+import { allows, VIDEO_TYPES } from "./video-types.js";
 
 const LITERAL = /#[0-9a-f]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch|color)\(\s*[\d.]/gi;
 const NAMED = /["'`:]\s*(?:white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|cyan|magenta|lime|navy|teal|gold|silver)\s*["'`;}]/gi;
@@ -63,6 +66,8 @@ export function checkDiversity({ scenes, totalDuration }) {
   const types = scenes.map((scene) => scene.type);
   const distinct = new Set(types).size;
   types.forEach((type, i) => {
+    const shape = (id) => SCENES[id]?.composition;
+    if (i && type !== types[i - 1] && shape(type) && shape(type) === shape(types[i - 1])) findings.push({ severity: "error", code: "consecutive_composition", message: `Las escenas ${scenes[i - 1].id} y ${scenes[i].id} reparten la pantalla igual (${shape(type)}).`, selector: `#scene-${scenes[i].id}`, time: scenes[i].start });
     if (i && type === types[i - 1]) findings.push({ severity: "error", code: "consecutive_archetype", message: `Las escenas ${scenes[i - 1].id} y ${scenes[i].id} usan el mismo arquetipo (${type}).`, selector: `#scene-${scenes[i].id}`, time: scenes[i].start });
   });
   if (totalDuration > 15 && distinct < 4) {
@@ -73,14 +78,24 @@ export function checkDiversity({ scenes, totalDuration }) {
   return { ...report(findings), distinct, types };
 }
 
+/** Every scene belongs to the type of the video, unless the author drew it by hand. */
+export function checkStructure({ scenes, videoType }) {
+  if (!VIDEO_TYPES[videoType]) return [];
+  return scenes
+    .filter((scene) => !scene.byHand && !allows(videoType, { type: scene.type, variant: scene.variant }))
+    .map((scene) => ({ severity: "error", code: "foreign_scene", message: `La escena ${scene.id} (${scene.type}) no pertenece al tipo de video ${videoType}.`, selector: `#scene-${scene.id}`, time: scene.start }));
+}
+
 function report(findings) {
   const count = (severity) => findings.filter((item) => item.severity === severity).length;
   return { ok: count("error") === 0, errorCount: count("error"), warningCount: count("warning"), infoCount: 0, findings };
 }
 
-/** Add both controls to the report of HyperFrames, with the same shape as its own seven. */
+/** Add the controls of the themes to the report of HyperFrames, with the same shape as its own seven. */
 export function withThemeControls(checkReport, { theme, board, css, code }) {
-  const diversity = checkDiversity({ scenes: board.scenes, totalDuration: board.total });
+  const variety = checkDiversity({ scenes: board.scenes, totalDuration: board.total });
+  const diversity = { ...variety, ...report([...variety.findings, ...checkStructure(board)]) };
+  const captions = report(checkCaptions(board));
   const coherence = checkThemeCoherence({ theme, board, css, code });
-  return { ...checkReport, ok: Boolean(checkReport?.ok) && diversity.ok && coherence.ok, intra_video_diversity: diversity, theme_coherence: coherence };
+  return { ...checkReport, ok: Boolean(checkReport?.ok) && diversity.ok && coherence.ok && captions.ok, subtitle_integrity: captions, intra_video_diversity: diversity, theme_coherence: coherence };
 }

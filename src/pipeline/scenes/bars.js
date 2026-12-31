@@ -3,6 +3,7 @@ import { dataBands, defineScene } from "./define.js";
 /** Horizontal bars to compare amounts. */
 export default defineScene({
   id: "bars",
+  composition: "bands",
   kind: "extra",
   seconds: 3,
   moods: { technical: 0, editorial: 0, hype: 0, minimal: 0 },

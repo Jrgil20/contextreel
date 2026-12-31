@@ -1,4 +1,4 @@
-import { CTA_STYLES, MOODS, THEME_IDS } from "./options.js";
+import { CTA_STYLES, MOODS, MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "./options.js";
 import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-presets.js";
 
 export const MAX_KEY_POINTS = 5;
@@ -72,6 +72,8 @@ export const TONES = ["cercano", "energico", "didactico", "profesional"];
 export const STYLES = ["auto", "nocturno", "papel", "menta", "coral", "impacto"];
 /** `auto` lets the art director choose; `classic` keeps the engine and the `style` used before themes. */
 export const THEME_OPTIONS = ["auto", ...THEME_IDS, "classic"];
+export const TYPE_OPTIONS = ["auto", ...VIDEO_TYPE_IDS];
+export const MOTION_OPTIONS = ["auto", ...MOTION_IDS];
 export const MOOD_OPTIONS = ["auto", ...MOODS];
 export const CTA_OPTIONS = ["auto", ...CTA_STYLES];
 export const LANGUAGES = ["es", "en"];
@@ -201,6 +203,8 @@ export function normalizeBrief(input = {}) {
   const long = rawDuration > MAX_THEME_SECONDS && style !== "impacto";
   const theme = THEME_OPTIONS.includes(source.theme) && !(source.theme === "auto" && long) ? source.theme : long ? "classic" : "auto";
   const mood = MOODS.includes(source.mood) ? source.mood : "auto";
+  const videoType = VIDEO_TYPE_IDS.includes(source.videoType) ? source.videoType : "auto";
+  const motionProfile = MOTION_IDS.includes(source.motionProfile) ? source.motionProfile : "auto";
   const ctaStyle = CTA_STYLES.includes(source.ctaStyle) ? source.ctaStyle : "auto";
   const duration = Number.isFinite(rawDuration)
     ? Math.min(theme === "classic" ? 420 : MAX_THEME_SECONDS, Math.max(8, Math.round(rawDuration)))
@@ -256,6 +260,8 @@ export function normalizeBrief(input = {}) {
     showSafeZones,
     duration,
     style,
+    videoType,
+    motionProfile,
     theme,
     mood,
     ctaStyle,

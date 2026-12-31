@@ -5,6 +5,7 @@ const words = (text) => String(text).split(/\s+/).filter(Boolean);
 /** One full colour screen per word. */
 export default defineScene({
   id: "rafaga",
+  composition: "full-bleed",
   kind: "extra",
   moods: { technical: 0, editorial: 0, hype: 0.95, minimal: 0 },
   sanitize: (raw) => ({ items: readItems(raw.items, { min: 2, max: 5, chars: 14, name: "rafaga" }) }),

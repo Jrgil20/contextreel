@@ -3,6 +3,7 @@ import { clean, defineScene, readItems } from "./define.js";
 /** Dozens of names in a 3D spiral that settle into a grid. */
 export default defineScene({
   id: "muro",
+  composition: "grid",
   kind: "extra",
   seconds: 3.5,
   moods: { technical: 0, editorial: 0, hype: 0, minimal: 0 },

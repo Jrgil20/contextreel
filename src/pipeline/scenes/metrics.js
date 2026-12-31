@@ -3,6 +3,7 @@ import { dataBands, defineScene } from "./define.js";
 /** Two or three figures with their labels. */
 export default defineScene({
   id: "metrics",
+  composition: "bands",
   kind: "extra",
   seconds: 3,
   moods: { technical: 0, editorial: 0, hype: 0, minimal: 0 },

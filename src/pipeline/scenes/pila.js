@@ -3,6 +3,7 @@ import { clean, defineScene, readItems } from "./define.js";
 /** Bubbles that pile up and fly away. Only on request: `card-deck` is its general version. */
 export default defineScene({
   id: "pila",
+  composition: "list",
   kind: "extra",
   seconds: 2.5,
   moods: { technical: 0, editorial: 0, hype: 0, minimal: 0 },

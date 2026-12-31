@@ -2,6 +2,8 @@ import { isDanglingWord, IMPACTO_VOICE_LEAD as VOICE_LEAD, relativeLuminance, ro
 import { findScene } from "../scenes/index.js";
 import { scaleSafeZone } from "../social-presets.js";
 import { ACCENT_GAP, ACCENTED, createType, FONT_METRICS, frameBoxes } from "./layout.js";
+import { contentBoxes } from "./caption-check.js";
+import { VIDEO_TYPES } from "./video-types.js";
 import { alignWords, plain, syncToVoice } from "./voice-sync.js";
 
 /** Background names used before themes existed. */
@@ -67,6 +69,33 @@ export function parseEmphasis(headline) {
   return { words: clean, hot };
 }
 
+const ends = (word) => /[.,;:!?…]["»”)]*$/u.test(word.t);
+
+/** Phrases of at most `max` words, cut at the pauses of the author and never after a connector. */
+function passagesOf(words, max) {
+  const out = [[]];
+  for (const word of words) {
+    out.at(-1).push(word);
+    if (ends(word)) out.push([]);
+  }
+  const phrases = out.filter((list) => list.length);
+  // A loose word joins its neighbour, unless it is a whole sentence ("Gracias.").
+  for (let i = phrases.length - 1; i > 0; i -= 1) if (phrases[i].length === 1 && !/[.!?…]/.test(phrases[i - 1].at(-1).t) && phrases[i - 1].length < max) phrases.splice(i - 1, 2, [...phrases[i - 1], ...phrases[i]]);
+  return phrases.flatMap((list) => {
+    if (list.length <= max) return [list];
+    const parts = Math.ceil(list.length / max);
+    const result = [];
+    let from = 0;
+    for (let p = 1; p <= parts && from < list.length; p += 1) {
+      let to = p === parts ? list.length : Math.round((list.length * p) / parts);
+      while (to < list.length && to - from > 2 && isDanglingWord(list[to - 1].t)) to -= 1;
+      result.push(list.slice(from, to));
+      from = to;
+    }
+    return result;
+  });
+}
+
 /** Two decimals everywhere: enough for the eye and it keeps the composition small. */
 function rounded(value, key = "") {
   if (typeof value === "number") return key === "step" ? Number(value.toFixed(4)) : round2(value);
@@ -79,18 +108,19 @@ function rounded(value, key = "") {
  * Turn the measured timeline into a storyboard: archetype, colours, exact text positions and the
  * moment of every hit. The browser script and the soundtrack both read it, so they stay in sync.
  */
-export function direct({ timeline, theme, format, preset = null, brief, voices = {}, subtitleStyle = theme.subtitleStyle.default }) {
+export function direct({ timeline, theme, format, preset = null, brief, voices = {}, videoType = null, subtitleStyle = theme.subtitleStyle.default }) {
   const type = { ...createType(theme) };
   type.metrics = (role) => FONT_METRICS[type.faces[role].font];
   const { width: W, height: H } = format;
   const unit = Math.min(W, H) / 720;
   const portrait = H > W;
+  const kind = VIDEO_TYPES[videoType] || { tones: null, head: "theme", score: "beat", effects: 1 };
   const sounds = [];
   // Calm themes keep the beat but soften the hits.
   const loudness = 0.45 + 0.55 * theme.motion.energy;
   const sound = (t, name, gain = 1, length = undefined) => {
     const soft = ["golpe", "impacto", "caida", "paso", "subida"].includes(name) ? loudness : 1;
-    sounds.push({ t: round2(Math.max(0, Math.min(timeline.totalDuration, t))), type: name, gain: gain * soft, ...(length ? { length: round2(length) } : {}) });
+    if (kind.effects) sounds.push({ t: round2(Math.max(0, Math.min(timeline.totalDuration, t))), type: name, gain: gain * soft * kind.effects, ...(length ? { length: round2(length) } : {}) });
   };
   const count = timeline.scenes.length;
 
@@ -100,7 +130,7 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     const last = index === count - 1;
     const visual = scene.visual || { type: last ? "cta" : index ? "statement" : "kinetic-stack" };
     const archetype = findScene(visual.type);
-    const { hook, cta, body } = theme.tones;
+    const { hook, cta, body } = kind.tones || theme.tones;
     const toneName = LEGACY_COLORS[scene.color] || archetype.tone || (index === 0 ? hook : last ? cta : body[(index - 1) % body.length]);
     const tone = theme.tones[toneName];
     const voice = voices[scene.id];
@@ -116,10 +146,10 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     }
     // A caption that only repeats the headline is noise.
     const onScreen = new Set((archetype.hidesHeadline ? listed : shown).map(plain));
-    const chunks = spoken.length && readable < 0.7 ? captionChunks(spoken, format, preset, type).filter((chunk) => chunk.words.some((word) => !onScreen.has(plain(word.t)))) : [];
+    const chunks = !archetype.voiced && spoken.length && readable < 0.7 ? captionChunks(spoken, format, preset, type).filter((chunk) => chunk.words.some((word) => !onScreen.has(plain(word.t)))) : [];
     const { main, caption } = frameBoxes(format, preset, chunks.length > 0);
     // These backdrops print a running head right above the content.
-    const inset = ["columns", "scanlines", "blueprint"].includes(theme.decor.backdrop) ? Math.round(34 * unit) : 0;
+    const inset = kind.head === "folio" || (kind.head === "theme" && ["columns", "scanlines", "blueprint"].includes(theme.decor.backdrop)) ? Math.round(34 * unit) : 0;
     main.y += inset;
     main.h -= inset;
 
@@ -170,6 +200,38 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
         const gap = main.h * 0.055;
         return [{ ...main, h }, { ...main, y: main.y + h + gap, h: main.h - h - gap }];
       },
+      /** The headline already says what the voice says. */
+      said: sync.coverage >= 0.7 && spoken.length <= shown.length + 2,
+      passages: (max) => passagesOf(spoken, max),
+      /** The word of the headline worth a whole screen, at the moment it is heard. */
+      keyWord() {
+        const options = (hot.length ? hot.map((i) => shown[i]) : shown).filter((word) => plain(word));
+        const word = options.reduce((a, b) => (plain(b).length > plain(a).length ? b : a), options[0] || shown[0]);
+        const heard = spoken.find((item) => plain(item.t) === plain(word));
+        return { t: word.replace(/[,;:]+$/u, ""), start: heard ? heard.start : S + 0.2 };
+      },
+      /** The spoken words as part of the page: { top, height, words } with the moment of each one. */
+      speak(box, { role = "body", list = spoken, max = box.h, maxLines = 5, align = theme.typography.align, valign = "top", hot: strong = false, mark = false } = {}) {
+        const keys = new Set(hot.map((i) => plain(shown[i])));
+        const strongAt = list.map((_, i) => i).filter((i) => strong || (!mark && role === "display" && list.length > 1 && list.length < 8 && keys.has(plain(list[i].t))));
+        let marked = [];
+        if (mark) {
+          const phrases = passagesOf(list, 8);
+          const score = (phrase) => phrase.filter((word) => keys.has(plain(word.t))).length;
+          const pick = phrases.reduce((a, b) => (score(b) >= score(a) ? b : a));
+          marked = list.map((word) => pick.includes(word));
+        }
+        const placed = type.words(list.map((word) => word.t), box, role, { maxSize: max, maxLines, align, valign, hot: role === "display" ? strongAt : [] });
+        const words = placed.words.map((word, i) => {
+          const next = placed.words[i + 1];
+          return {
+            t: word.t, x: word.x, y: word.y, w: word.w, size: word.size, cap: word.cap, base: word.base, accent: 0, hot: strongAt.includes(i),
+            at: round2(Math.min(E - 0.3, Math.max(S + 0.02, list[i].start - 0.06))),
+            ...(marked[i] ? { marked: true, ...(marked[i + 1] && next?.line === word.line ? { reach: next.x - word.x - word.w } : {}) } : {}),
+          };
+        });
+        return { ...placed, words };
+      },
       sync: (tokens, range) => syncToVoice(tokens, spoken, range),
       /** Moment of each item: when the voice names it, or evenly spaced when it does not. */
       itemTimes(texts, { from = S + 0.3, until = E - 0.6 } = {}) {
@@ -194,11 +256,12 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     } else sound(0.03, "impacto", 0.8);
 
     const out = {
-      id: scene.id, type: archetype.id, start: S, end: E, last, tone, exit: null,
+      id: scene.id, type: archetype.id, start: S, end: E, last, tone, exit: null, byHand: Boolean(scene.visual && (!scene.visual.auto || scene.visual.adapted)),
       enter: index === 0 ? "none" : ["flash", "barras", "zoom"][index % 3],
       captions: chunks.length ? { box: caption, chunks, style: archetype.captionPlate && !["pill", "documentary-bar"].includes(subtitleStyle) ? "pill" : subtitleStyle } : null,
     };
     archetype.plan(ctx, out);
+    if (out.captions) out.occupied = contentBoxes(out);
     return out;
   });
   const energetic = scenes.findIndex((scene, i) => i > 0 && !["statement", "kinetic-stack", "cta", "vacio"].includes(scene.type));
@@ -210,6 +273,9 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     ...rounded({ W, H, unit, voiceLead: VOICE_LEAD, total: timeline.totalDuration, grid: { x: main.x, w: main.w, top: main.y }, scenes }),
     brand: brief.brand?.name || "ContextReel",
     guides: brief.showSafeZones && preset ? rounded(scaleSafeZone(preset, format)) : null,
+    head: kind.head,
+    score: kind.score,
+    videoType,
     dark: relativeLuminance(theme.palette.bg) < 0.2,
     theme,
     sounds: sounds.sort((a, b) => a.t - b.t),

@@ -5,6 +5,7 @@ const KINDS = ["message", "alert", "error"];
 /** NotificationHook: a system notice that lands on screen with the headline inside. */
 export default defineScene({
   id: "notification",
+  composition: "notice",
   kind: "hook",
   seconds: 2.5,
   moods: { technical: 0.8, editorial: 0.4, hype: 0.7, minimal: 0.8 },

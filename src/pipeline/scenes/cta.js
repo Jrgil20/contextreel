@@ -4,6 +4,7 @@ import { clean, defineScene, isRepo } from "./define.js";
 /** CtaVariants: four ways to close. Which one is used is decided by art-director.js. */
 export default defineScene({
   id: "cta",
+  composition: "action",
   aliases: ["buscar"],
   kind: "cta",
   seconds: 4,

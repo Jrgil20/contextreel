@@ -24,6 +24,7 @@ import { assignScenes, chooseLook, lookRecord } from "./visual/art-director.js";
 import { loadVoices, RUNTIME_CODE, writeThemed } from "./visual/compose.js";
 import { historyFile, readHistory, recordRender } from "./visual/render-history.js";
 import { withThemeControls } from "./visual/theme-coherence.js";
+import { withMotion } from "./visual/motion-profiles.js";
 import { resolveTheme } from "./themes/index.js";
 import { runCheck, renderComposition } from "./hyperframes.js";
 import { createJobBudget } from "./job.js";
@@ -187,7 +188,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
     };
     plan = dress(plan);
     if (themed) {
-      emit("info", { message: `Dirección de arte: tema ${look.theme} (${look.automatic ? `automático, tono ${look.mood}` : "elegido en el brief"}), apertura ${look.hookType}, cierre ${look.ctaType}, subtítulos ${look.subtitleStyle}.` });
+      emit("info", { message: `Dirección de arte: ${look.videoType} (${look.typeForced ? "elegido en el brief" : "según el texto"}), movimiento ${look.motionProfile}, tema ${look.theme} (${look.automatic ? `automático, tono ${look.mood}` : "elegido en el brief"}), apertura ${look.hookType}, cierre ${look.ctaType}, subtítulos ${look.subtitleStyle}.` });
       for (const message of look.notes) emit("warning", { message });
     }
     const draftPlan = structuredClone(plan);
@@ -349,19 +350,19 @@ export async function createVideo(runtime, briefInput, options = {}) {
           ? "Montando escenas HyperFrames sincronizadas con la voz…"
           : `Aplicando correcciones y re-verificando la composición (pasada ${attempt + 1}/${maxVisualPasses})…`,
       );
-      if (themed) theme = resolveTheme(look.theme, { brief, highContrast: state.forceHighContrast });
+      if (themed) theme = withMotion(resolveTheme(look.theme, { brief, highContrast: state.forceHighContrast }), look.motionProfile);
       else palette = computePalette(brief, { highContrast: state.forceHighContrast });
       syncTimelineVisuals(timeline, plan);
       const parts = { brief, plan, timeline, palette, format, preset, state, projectId };
       let written = null;
       if (themed) {
-        written = await writeThemed(runtime, paths.compositionDir, { brief, timeline, theme, subtitleStyle: look.subtitleStyle, format, preset, projectId, voices }, budget.limit(120000));
+        written = await writeThemed(runtime, paths.compositionDir, { brief, timeline, theme, subtitleStyle: look.subtitleStyle, videoType: look.videoType, format, preset, projectId, voices }, budget.limit(120000));
         hasAudioTrack = written.hasMix;
       } else writeComposition(runtime, paths.compositionDir, parts);
       progress(
         "composicion",
         48 + attempt * 5,
-        `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft${themed ? ", variedad y coherencia del tema" : ""}) · pasada ${attempt + 1}…`,
+        `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft${themed ? ", variedad, coherencia del tema y subtítulos" : ""}) · pasada ${attempt + 1}…`,
       );
       latestCheck = await runCheck(runtime, paths.compositionDir, budget.limit(240000));
       budget.check();

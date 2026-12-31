@@ -19,8 +19,28 @@
   const alpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
   const painters = [];
 
+  /** Same curve as the CSS cubic-bezier with these four numbers. */
+  function bezier(x1, y1, x2, y2) {
+    const at = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    return (p) => {
+      if (p <= 0) return 0;
+      if (p >= 1) return 1;
+      let low = 0;
+      let high = 1;
+      for (let i = 0; i < 24; i += 1) {
+        const mid = (low + high) / 2;
+        if (at(x1, x2, mid) < p) low = mid;
+        else high = mid;
+      }
+      return at(y1, y2, (low + high) / 2);
+    };
+  }
+
+  // A motion profile replaces the spring with its own curve.
   // Damped spring (mass 1) with the stiffness and damping of the theme, as a GSAP ease.
   const spring = (() => {
+    if (M.curve === "steps") return { ease: (p) => Math.min(1, Math.ceil(p * 5) / 5), duration: M.duration };
+    if (M.curve) return { ease: bezier(...M.curve), duration: M.duration };
     const { stiffness, damping } = M.springConfig;
     const w = Math.sqrt(stiffness);
     const z = damping / (2 * w);
@@ -74,7 +94,25 @@
     parent.appendChild(node);
     return { node, parts };
   }
-  const from = (node, a, b, at) => tl.fromTo(node, a, { immediateRender: false, ...b }, at);
+  /** Make an animation written by a scene obey the profile: no bounces, and no scaling when it is rigid. */
+  const TURNS = ["scale", "rotation", "rotationX", "rotationY", "rotationZ", "skewX", "skewY", "z"];
+  function obey(vars) {
+    if (!M.profile) return vars;
+    const out = { ...vars };
+    if (typeof out.ease === "string" && /back|elastic|bounce/.test(out.ease)) out.ease = spring.ease;
+    if (!M.rigid) return out;
+    // Something that grew from nothing now simply appears.
+    if (out.scale === 0 && out.opacity === undefined) out.opacity = 0;
+    if (out.scale === 1 && out.opacity === undefined) out.opacity = 1;
+    for (const key of TURNS) delete out[key];
+    return out;
+  }
+  const safe = {
+    to: (node, vars, at) => tl.to(node, obey(vars), at),
+    set: (node, vars, at) => tl.set(node, obey(vars), at),
+    fromTo: (node, a, b, at) => tl.fromTo(node, obey(a), obey(b), at),
+  };
+  const from = (node, a, b, at) => safe.fromTo(node, a, { immediateRender: false, ...b }, at);
   const shake = (at, power) => {
     const p = power * M.energy;
     if (p < 2) return;
@@ -89,6 +127,8 @@
     tl.set(node, { opacity: 0 }, 0);
     const go = (a, b) => from(node, { opacity: 0, ...a }, { opacity: 1, duration: spring.duration, ease: spring.ease, ...b }, at);
     if (M.entrance === "slam") go({ y: distance * 3 * U, scale: 1.12, rotation: order % 2 ? 6 : -6 }, { y: 0, scale: 1, rotation: 0 });
+    else if (M.entrance === "snap") go(order % 2 ? { x: distance * U } : { y: distance * U }, { x: 0, y: 0 });
+    else if (M.entrance === "mask" && M.profile) from(node, { opacity: 1, clipPath: order % 2 ? "inset(-5% 105% -5% -5%)" : "inset(105% -5% -5% -5%)" }, { opacity: 1, clipPath: "inset(-5% -5% -5% -5%)", duration: spring.duration, ease: spring.ease }, at);
     else if (M.entrance === "rise") go({ y: distance * U }, { y: 0 });
     else if (M.entrance === "mask") from(node, { opacity: 1, clipPath: "inset(0% 0% 100% 0%)" }, { opacity: 1, clipPath: "inset(0% 0% 0% 0%)", duration: 0.5, ease: "power3.inOut" }, at);
     else if (M.entrance === "draw") from(node, { opacity: 1, clipPath: "inset(-12% 112% -12% -12%)" }, { opacity: 1, clipPath: "inset(-12% -12% -12% -12%)", duration: 0.45, ease: "power2.inOut" }, at);
@@ -106,24 +146,25 @@
   function wordIn(node, ink, word, i, scene) {
     const at = word.at;
     if (M.entrance === "slam") (word.hot ? SLAMS[0] : SLAMS[(i + scene.index) % SLAMS.length])(node, at);
+    else if (M.entrance === "snap") from(node, { opacity: 0, y: word.size * (i % 2 ? -0.3 : 0.3) }, { opacity: 1, y: 0, duration: spring.duration, ease: spring.ease }, at);
     else if (M.entrance === "type") return void tl.set(node, { opacity: 1 }, at + 0.03);
     else if (M.entrance === "mask" || M.entrance === "draw") {
       tl.set(node, { opacity: 1 }, at);
       const up = M.entrance === "mask";
-      from(ink, { clipPath: up ? "inset(-20% -12% 125% -12%)" : "inset(-20% 112% -30% -6%)", y: up ? word.size * 0.5 : 0 }, { clipPath: up ? "inset(-20% -12% -30% -12%)" : "inset(-20% -6% -30% -6%)", y: 0, duration: up ? 0.42 : 0.3, ease: up ? "power3.out" : "power2.out" }, at);
+      from(ink, { clipPath: up ? "inset(-20% -12% 125% -12%)" : "inset(-20% 112% -30% -6%)", y: up ? word.size * 0.5 : 0 }, { clipPath: up ? "inset(-20% -12% -30% -12%)" : "inset(-20% -6% -30% -6%)", y: 0, duration: M.profile ? spring.duration : up ? 0.42 : 0.3, ease: M.profile ? spring.ease : up ? "power3.out" : "power2.out" }, at);
     } else if (M.entrance === "fade-scale") from(node, { opacity: 0, scale: 0.7, y: word.size * 0.25 }, { opacity: 1, scale: 1, y: 0, duration: spring.duration, ease: spring.ease }, at);
     else from(node, { opacity: 0, y: word.size * 0.55 }, { opacity: 1, y: 0, duration: spring.duration, ease: spring.ease }, at);
   }
 
   /** Words placed by layout.js. Each one enters when the voice says it. */
-  function words(parent, scene, list, { still = false, color = scene.tone.fg } = {}) {
+  function words(parent, scene, list, { still = false, plain = false, color = scene.tone.fg } = {}) {
     const tone = scene.tone;
     const holder = el(parent, "full");
     // Words cross each other for a few frames while they land; director.js guarantees the final gap.
     holder.setAttribute("data-layout-allow-overlap", "");
     const nodes = list.map((word, i) => {
       const box = el(holder, `word ${word.hot ? "f-hot" : "f-display"}`, { left: word.x, top: word.y, fontSize: word.size, width: word.w + 2, height: word.size, color });
-      const kind = T.typography.emphasis === "signal" ? (tone.name === "base" ? "color" : "plate") : T.typography.emphasis;
+      const kind = plain ? "color" : T.typography.emphasis === "signal" ? (tone.name === "base" ? "color" : "plate") : T.typography.emphasis;
       if (word.hot) {
         const pad = word.size * (kind === "box" ? 0.09 : 0.045);
         const area = { left: word.joined ? -1 : -pad, top: word.base - word.cap - pad - word.accent, width: word.w + (word.joined ? 1 : pad) + (word.reach || pad), height: word.cap + word.accent + pad * 2.4 + (T.typography.uppercase ? 0 : word.size * 0.16) };
@@ -173,6 +214,26 @@
       } else if (scene.end - settled > 0.3 && T.typography.layout === "poster") from(holder, { scale: 1 }, { scale: 1.035, duration: scene.end - settled, ease: "none" }, settled);
     }
     return { holder, nodes };
+  }
+
+  /**
+   * The spoken words as part of the page. `light`: the text is there and each word lights up when it
+   * is heard. `reveal`: each word appears at that moment.
+   */
+  function speech(parent, scene, list, { mode = "light", role = "body", color = scene.tone.fg } = {}) {
+    const holder = el(parent, "full");
+    holder.setAttribute("data-layout-allow-overlap", "");
+    const reveal = mode === "reveal";
+    return list.map((word, i) => {
+      const node = el(holder, `word f-${role}`, { left: word.x, top: word.y, fontSize: word.size, width: word.w + 2, height: word.size, color: reveal ? color : scene.tone.muted }, word.t);
+      if (!reveal) tl.set(node, { color: word.marked ? scene.tone.hotInk : color }, word.at + 0.03);
+      else if (scene.index || i) {
+        tl.set(node, { opacity: 0 }, 0);
+        if (["type", "snap", "slam"].includes(M.entrance)) tl.set(node, { opacity: 1 }, word.at + 0.03);
+        else from(node, { opacity: 0, y: word.size * 0.25 }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, word.at);
+      }
+      return node;
+    });
   }
 
   /** Lines measured by layout.js. */
@@ -263,14 +324,23 @@
   };
   function runningHead(scene, box) {
     const g = B.grid;
-    if (!["columns", "scanlines", "blueprint"].includes(T.decor.backdrop)) return;
+    // Over a solid half of the screen the label takes the ink of that half.
+    const ink = (x) => (scene.plane && scene.plane.y <= g.top - 44 * U && x >= scene.plane.x && x < scene.plane.x + scene.plane.w ? scene.tone.hotInk : scene.tone.muted);
+    if (B.head === "folio") {
+      // Page number in the corner, as in a magazine. The front page has its own masthead.
+      if (scene.type === "cover") return;
+      const line = { top: g.top - 14 * U, fontSize: 20 * U, height: 24 * U, lineHeight: 1.2, color: scene.tone.muted };
+      el(box, "tag f-body", { ...line, left: g.x }, B.brand);
+      return void el(box, "tag f-body", { ...line, right: W - g.x - g.w }, `${scene.index + 1} — ${B.scenes.length}`);
+    }
+    if (B.head === "none" || !["columns", "scanlines", "blueprint"].includes(T.decor.backdrop)) return;
     const page = `${String(scene.index + 1).padStart(2, "0")}/${String(B.scenes.length).padStart(2, "0")}`;
     const labels = { columns: [B.brand, page], scanlines: [`~/${B.brand.toLowerCase().replace(/\s+/g, "-")}`, `[${page}]`], blueprint: [`${B.brand} · ${page}`, `X ${Math.round(g.x)}  Y ${Math.round(g.top)}`] }[T.decor.backdrop];
     const size = 19 * U;
     const style = { top: g.top - 44 * U, fontSize: size, height: size * 1.2, lineHeight: 1.2, color: scene.tone.muted };
     const cls = `tag ${T.decor.backdrop === "columns" ? "f-body" : "f-mono"}`;
-    el(box, cls, { ...style, left: g.x }, labels[0]);
-    el(box, cls, { ...style, right: W - g.x - g.w }, labels[1]);
+    el(box, cls, { ...style, color: ink(g.x), left: g.x }, labels[0]);
+    el(box, cls, { ...style, color: ink(g.x + g.w - 1), right: W - g.x - g.w }, labels[1]);
   }
 
   // ---------------------------------------------------------------- subtitles
@@ -325,8 +395,8 @@
   // ---------------------------------------------------------------- scenes and cuts
   // 1 in the theme with the strongest tilt, 0 in those that keep everything straight.
   const tilt = Math.abs(T.typography.defaultTilt) / 2;
-  const kit = { tilt, B, W, H, U, T, M, tl, rnd, clamp, alpha, spring, el, ignore, canvas, svg, from, shake, flash, appear, words, text, panel, paint: (fn) => painters.push(fn) };
-  const HANDOVER = M.transitionStyle === "hard-cut" ? 0 : 0.5;
+  const kit = { tilt, B, W, H, U, T, M, tl: safe, rnd, clamp, alpha, spring, el, ignore, canvas, svg, from, shake, flash, appear, words, speech, text, panel, paint: (fn) => painters.push(fn) };
+  const HANDOVER = { "hard-cut": 0, cut: 0, scroll: 0.3, reveal: 0.8 }[M.transitionStyle] ?? 0.5;
   const boxes = [];
   B.scenes.forEach((scene, index) => {
     scene.index = index;
@@ -351,6 +421,18 @@
     if (!index) return void shake(0.02, 16);
     const at = scene.start;
     const previous = boxes[index - 1];
+    if (M.transitionStyle === "cut") return void shake(at, 12);
+    if (M.transitionStyle === "scroll") {
+      // The page moves up in whole steps, like the output of a terminal.
+      from(box, { y: H }, { y: 0, duration: HANDOVER, ease: spring.ease }, at);
+      return void tl.to(previous, { y: -H, duration: HANDOVER, ease: spring.ease }, at);
+    }
+    if (M.transitionStyle === "reveal") {
+      const hidden = [null, "inset(100% 0% 0% 0%)", "inset(0% 0% 0% 100%)"][index % 3];
+      if (hidden) from(box, { clipPath: hidden }, { clipPath: "inset(0% 0% 0% 0%)", duration: HANDOVER, ease: spring.ease }, at);
+      else from(box, { opacity: 0 }, { opacity: 1, duration: HANDOVER * 0.8, ease: "power1.inOut" }, at);
+      return;
+    }
     if (M.transitionStyle === "slide") {
       from(box, { x: W }, { x: 0, duration: HANDOVER, ease: "power3.inOut" }, at);
       tl.to(previous, { x: -W, duration: HANDOVER, ease: "power3.inOut" }, at);
