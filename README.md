@@ -296,6 +296,7 @@ contextreel/
 │   └── articulo-discord/      # brief.json + guion.json del video académico
 ├── docs/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
+│   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
 ├── test/                      # 115 pruebas unitarias/servidor + integración de render
 ├── .env.example

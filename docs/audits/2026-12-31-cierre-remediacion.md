@@ -3,7 +3,7 @@
 - **Fecha:** 2026-12-31
 - **Base:** [`auditoría`](2026-12-30-auditoria-seguridad.md) y [`plan`](2026-12-30-plan-remediacion-seguridad.md)
 - **Decisiones:** [`docs/DECISIONS.md`](../DECISIONS.md)
-- **Resultado:** 43 de 43 hallazgos y 4 de 4 primitivas implementados. Dos de ellos (`X-97d6cc2fc3` y `X-5dac1dc8f8`) no se han validado en Windows.
+- **Resultado:** 43 de 43 hallazgos y 4 de 4 primitivas implementados. Dos de ellos (`X-97d6cc2fc3` y `X-5dac1dc8f8`) no se han validado en Windows; ver la [lista de pruebas](../PRUEBAS-WINDOWS.md).
 
 La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se recuperaron de los diffs conservados; la Ola A, `job.js` y las pruebas se reescribieron y se revisaron de nuevo.
 
