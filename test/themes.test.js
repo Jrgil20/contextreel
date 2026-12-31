@@ -47,7 +47,7 @@ const EVERY = [
   { type: "muro", value: "34", items: Array.from({ length: 12 }, (_, i) => `pieza ${i}`) }, { type: "metrics", items: [{ value: "79,81 %", label: "algoritmo" }, { value: "20,10 %", label: "caché" }] },
   { type: "node-flow", items: LIST }, { type: "bars", items: [{ label: "uno", value: 3 }, { label: "dos", value: 5 }] }, { type: "split-panel", value: "3", label: "claves" }, { type: "line-list", items: LIST },
   { type: "split-panel", lines: ["const uno = 1;", "suma(uno);"] }, { type: "phrase-flow" }, { type: "whisper-line" }, { type: "breath" }, { type: "verses" }, { type: "cover" }, { type: "chapter", number: "2" }, { type: "pull-quote" }, { type: "marked-text" },
-  { type: "colophon" }, { type: "recap", items: LIST }, { type: "soft-close" }, { type: "cta", query: "Jrgil20/contextreel" },
+  { type: "colophon" }, { type: "recap", items: LIST }, { type: "soft-close" }, { type: "demo", clip: "app.mp4" }, { type: "footage", clip: "calle.png" }, { type: "cta", query: "Jrgil20/contextreel" },
 ];
 const everyScript = { scenes: EVERY.map((visual, i) => ({ headline: `Una idea *número ${i + 1}*`, voice: "La voz cuenta algo distinto del titular.", visual })) };
 

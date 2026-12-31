@@ -86,6 +86,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
     onEvent = () => {},
     fetchImpl = fetch,
     synthesizePlanImpl = synthesizePlan,
+    mediaDir,
     projectId = newProjectId(),
     script = null,
     scriptSource = "script",
@@ -356,7 +357,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
       const parts = { brief, plan, timeline, palette, format, preset, state, projectId };
       let written = null;
       if (themed) {
-        written = await writeThemed(runtime, paths.compositionDir, { brief, timeline, theme, subtitleStyle: look.subtitleStyle, videoType: look.videoType, format, preset, projectId, voices }, budget.limit(120000));
+        written = await writeThemed(runtime, paths.compositionDir, { brief, timeline, theme, subtitleStyle: look.subtitleStyle, videoType: look.videoType, format, preset, projectId, voices, mediaDir }, budget.limit(120000));
         hasAudioTrack = written.hasMix;
       } else writeComposition(runtime, paths.compositionDir, parts);
       progress(

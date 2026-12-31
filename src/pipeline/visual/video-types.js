@@ -15,7 +15,7 @@ export const VIDEO_TYPES = Object.freeze({
   "product-launch": {
     label: "Lanzamiento",
     openings: ["kinetic-stack", "metric-impact", "notification"],
-    bodies: ["terminal", "node-flow", "metric-impact", "kinetic-stack", "waveform", "statement", "pila", "vacio", "muro", "rafaga", "tunel", "metrics", "bars"],
+    bodies: ["terminal", "node-flow", "metric-impact", "kinetic-stack", "waveform", "statement", "pila", "vacio", "muro", "rafaga", "tunel", "metrics", "bars", "demo", "footage"],
     free: ["kinetic-stack", "waveform", "statement"],
     closings: ["search-bar", "repo-card", "command-copy", "minimal-handle"],
     themes: { "terminal-noir": 1, "linear-dark": 0.95, "brutalist-signal": 0.6, "blueprint-tech": 0.8, "kinetic-minimal": 0.5, "swiss-editorial": 0.1 },
@@ -25,7 +25,7 @@ export const VIDEO_TYPES = Object.freeze({
   "storytelling-personal": {
     label: "Historia personal",
     openings: ["phrase-flow", "breath", "whisper-line"],
-    bodies: ["phrase-flow", "whisper-line", "breath", "verses"],
+    bodies: ["phrase-flow", "whisper-line", "breath", "verses", "footage"],
     free: ["phrase-flow", "whisper-line", "breath"],
     closings: ["soft-close", "minimal-handle"],
     themes: { "kinetic-minimal": 0.9, "swiss-editorial": 0.85, "linear-dark": 0.75, "terminal-noir": 0.15, "brutalist-signal": 0.1, "blueprint-tech": 0.1 },
@@ -35,7 +35,7 @@ export const VIDEO_TYPES = Object.freeze({
   "explainer-breakdown": {
     label: "Explicativo",
     openings: ["split-panel", "split-compare", "line-list"],
-    bodies: ["split-panel", "split-compare", "line-list", "card-deck", "timeline-flow", "bento-grid", "code-diff", "statement", "metrics", "bars"],
+    bodies: ["split-panel", "split-compare", "line-list", "card-deck", "timeline-flow", "bento-grid", "code-diff", "statement", "metrics", "bars", "demo", "footage"],
     free: ["split-panel", "bento-grid", "timeline-flow", "statement"],
     closings: ["recap", "minimal-handle"],
     themes: { "blueprint-tech": 0.95, "kinetic-minimal": 0.85, "linear-dark": 0.85, "swiss-editorial": 0.5, "terminal-noir": 0.5, "brutalist-signal": 0.45 },
@@ -45,7 +45,7 @@ export const VIDEO_TYPES = Object.freeze({
   "editorial-essay": {
     label: "Ensayo",
     openings: ["cover", "pull-quote", "marked-text"],
-    bodies: ["chapter", "pull-quote", "marked-text"],
+    bodies: ["chapter", "pull-quote", "marked-text", "footage"],
     free: ["marked-text", "chapter", "pull-quote"],
     closings: ["colophon", "minimal-handle"],
     themes: { "swiss-editorial": 1, "brutalist-signal": 0.3, "kinetic-minimal": 0.6, "linear-dark": 0.4, "terminal-noir": 0.2, "blueprint-tech": 0.2 },

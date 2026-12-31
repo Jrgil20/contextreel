@@ -8,6 +8,7 @@ import { shortenText } from "../quality.js";
 import { SCENES } from "../scenes/index.js";
 import { runCommand } from "../proc.js";
 import { direct } from "./director.js";
+import { prepareMedia } from "./media.js";
 import { seeded } from "./music.js";
 import { decodeVoice, readFloatWav, SAMPLE_RATE, voiceEnvelope } from "./voice-sync.js";
 
@@ -75,9 +76,13 @@ export function sceneCode(types) {
 
 export const RUNTIME_CODE = BROWSER;
 
+/** Frames of the recordings, loaded with the page and never shown by themselves. */
+const mediaHtml = (board, media) =>
+  board.scenes.filter((scene) => scene.film).map((scene) => `      <div id="film-${scene.id}" data-layout-ignore style="display:none">${media[scene.id].files.map((file) => `<img src="${file}" alt="">`).join("")}</div>\n`).join("");
+
 /** Whole project as text files; audio and fonts are written by writeThemed. */
-export function buildThemedFiles({ brief, timeline, theme, subtitleStyle, videoType = null, format, preset = null, projectId = "contextreel-video", voices = {}, hasMix = true }) {
-  const board = direct({ timeline, theme, subtitleStyle, videoType, format, preset, brief, voices });
+export function buildThemedFiles({ brief, timeline, theme, subtitleStyle, videoType = null, format, preset = null, projectId = "contextreel-video", voices = {}, media = {}, hasMix = true }) {
+  const board = direct({ timeline, theme, subtitleStyle, videoType, format, preset, brief, voices, media });
   const seed = 1 + Math.floor(seeded(`${brief.title}|${brief.bigIdea}`)() * 2147483000);
   const data = { ...board, seed };
   delete data.sounds;
@@ -99,7 +104,7 @@ export function buildThemedFiles({ brief, timeline, theme, subtitleStyle, videoT
   <body>
     <div id="root" data-composition-id="contextreel" data-start="0" data-duration="${total}" data-width="${width}" data-height="${height}" data-fps="30">
       <div id="cam"></div>
-      <div id="flash" data-layout-ignore></div>
+${mediaHtml(board, media)}      <div id="flash" data-layout-ignore></div>
 ${hasMix ? `      <audio id="mix" class="clip" src="assets/audio/mezcla.wav" data-start="0" data-duration="${total}" data-track-index="1" data-volume="1"></audio>\n` : ""}    </div>
     <script>window.__timelines = window.__timelines || {}; window.__storyboard = ${json}; window.__scenes = {};</script>
     <script>
@@ -170,7 +175,8 @@ export async function writeThemed(runtime, compositionDir, params, limits = {}) 
   const { timeline, brief, voices } = params;
   const music = brief.music !== false;
   const hasMix = music || Object.keys(voices).length > 0;
-  const { files, board, css, code } = buildThemedFiles({ ...params, hasMix });
+  const media = await prepareMedia(runtime, compositionDir, params, limits);
+  const { files, board, css, code } = buildThemedFiles({ ...params, media, hasMix });
   const audioDir = path.join(compositionDir, "assets", "audio");
   const fontsDir = path.join(compositionDir, "assets", "fonts");
   fs.mkdirSync(audioDir, { recursive: true });

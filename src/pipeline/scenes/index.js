@@ -30,12 +30,14 @@ import colophon from "./colophon.js";
 import splitPanel from "./split-panel.js";
 import lineList from "./line-list.js";
 import recap from "./recap.js";
+import demo from "./demo.js";
+import footage from "./footage.js";
 import nodeFlow from "./node-flow.js";
 
 export { CTA_STYLES } from "../options.js";
 
 const LIST = [stack, split, metric, notification, bento, diff, timeline, terminal, waveform, statement, deck, cta, pila, vacio, muro, rafaga, tunel, metrics, bars,
-  nodeFlow, splitPanel, lineList, recap, phraseFlow, whisper, breath, verses, softClose, cover, chapter, quote, marked, colophon];
+  nodeFlow, splitPanel, lineList, recap, phraseFlow, whisper, breath, verses, softClose, cover, chapter, quote, marked, colophon, demo, footage];
 
 /** Every scene archetype by id. */
 export const SCENES = Object.freeze(Object.fromEntries(LIST.map((scene) => [scene.id, scene])));

@@ -108,7 +108,7 @@ function rounded(value, key = "") {
  * Turn the measured timeline into a storyboard: archetype, colours, exact text positions and the
  * moment of every hit. The browser script and the soundtrack both read it, so they stay in sync.
  */
-export function direct({ timeline, theme, format, preset = null, brief, voices = {}, videoType = null, subtitleStyle = theme.subtitleStyle.default }) {
+export function direct({ timeline, theme, format, preset = null, brief, voices = {}, media = {}, videoType = null, subtitleStyle = theme.subtitleStyle.default }) {
   const type = { ...createType(theme) };
   type.metrics = (role) => FONT_METRICS[type.faces[role].font];
   const { width: W, height: H } = format;
@@ -175,7 +175,7 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     const spread = (n, from, until) => Array.from({ length: n }, (_, i) => round2(from + ((until - from) * i) / Math.max(1, n)));
 
     const ctx = {
-      index, last, S, E, W, H, unit, portrait, main, theme, tones: theme.tones, tone, type, visual, voice, speech, spoken, shown, brief,
+      index, last, S, E, W, H, unit, portrait, main, theme, tones: theme.tones, tone, type, visual, media: media[scene.id] || null, voice, speech, spoken, shown, brief,
       speechStart: S + VOICE_LEAD, es: brief.language !== "en", brand: brief.brand?.name || "ContextReel", handle: brief.brand?.handle || "",
       sound, timed, layout, spread,
       headline: (box, options) => {

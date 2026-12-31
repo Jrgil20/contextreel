@@ -57,6 +57,7 @@ const VALUE_OPTIONS = new Set([
   "tts",
   "tts-speed",
   "voice-dir",
+  "media-dir",
   "project-id",
 ]);
 
@@ -214,6 +215,7 @@ COMANDOS
       --language/--resolution/--duration/--points/--context-file/--brand-name/--handle
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
+      --media-dir <carpeta>   Grabaciones e imágenes de las escenas «demo» y «footage»
       --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
       --type <tipo>           ${TYPE_OPTIONS.join(" | ")}
       --motion <perfil>       ${MOTION_OPTIONS.join(" | ")}
@@ -378,6 +380,7 @@ async function main() {
     const project = await createVideo(baseRuntime, rawBrief, {
       // Recordings cannot be shortened, so the script has to fit as it is.
       ...(voiceDir ? { synthesizePlanImpl: voiceFromFolder(path.resolve(voiceDir)), maxPlanPasses: 1, maxVoicePasses: 1 } : {}),
+      mediaDir: argv.options["media-dir"] ? path.resolve(argv.options["media-dir"]) : undefined,
       projectId: argv.options["project-id"] || undefined,
       script,
       scriptSource: argv.options.script ? path.basename(path.resolve(argv.options.script)) : undefined,

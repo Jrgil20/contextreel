@@ -93,6 +93,13 @@ export const isRepo = (text) => /^[\w-]{1,39}\/[\w.-]{1,60}$/.test(String(text |
  *   draw(scene, box, kit) DOM and animation. It is copied into the composition as text, so it can
  *                      only use its arguments, and every colour, font and shape comes from `kit`
  */
+/** File name of a recording: no folders, only formats that FFmpeg reads as picture. */
+export function readClip(raw, name) {
+  const clip = String(raw.clip ?? "").trim();
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,80}\.(mp4|webm|mov|png|jpe?g|webp)$/iu.test(clip)) throw new Error(`El efecto «${name}» necesita "clip": el nombre de un MP4, WebM, MOV, PNG, JPG o WebP de la carpeta --media-dir.`);
+  return { clip };
+}
+
 export function defineScene(scene) {
   for (const key of ["id", "kind", "composition", "moods", "plan", "draw"]) if (scene[key] === undefined) throw new Error(`Escena ${scene.id || "?"}: falta ${key}.`);
   return Object.freeze({ seconds: 0, tail: 0, voiced: false, sanitize: () => ({}), derive: () => ({}), reads: () => "", aliases: [], ...scene });

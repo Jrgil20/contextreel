@@ -82,6 +82,29 @@
     });
     return node;
   }
+  /** A recording drawn frame by frame inside `area`, filling it from the top. */
+  function film(parent, scene, area) {
+    const node = ignore(document.createElement("canvas"));
+    node.width = Math.round(area.w * 1.5);
+    node.height = Math.round(area.h * 1.5);
+    node.className = "plate";
+    for (const [key, value] of Object.entries({ left: area.x, top: area.y, width: area.w, height: area.h })) node.style[key] = `${value}px`;
+    parent.appendChild(node);
+    if (!scene.film) return node;
+    const ctx = node.getContext("2d");
+    const frames = document.querySelectorAll(`#film-${scene.id} img`);
+    let shown = null;
+    painters.push((t) => {
+      // Before and after the scene the nearest frame stays, so a transition never shows a hole.
+      const index = Math.min(frames.length - 1, Math.max(0, Math.floor(((t - scene.start) / (scene.end - scene.start)) * frames.length)));
+      const image = frames[index];
+      if (shown === index || !image.naturalWidth) return;
+      shown = index;
+      const zoom = Math.max(node.width / image.naturalWidth, node.height / image.naturalHeight);
+      ctx.drawImage(image, (node.width - image.naturalWidth * zoom) / 2, 0, image.naturalWidth * zoom, image.naturalHeight * zoom);
+    });
+    return node;
+  }
   function svg(parent, viewBox, style, shapes) {
     const make = (name, attrs) => {
       const node = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -397,7 +420,7 @@
   // ---------------------------------------------------------------- scenes and cuts
   // 1 in the theme with the strongest tilt, 0 in those that keep everything straight.
   const tilt = Math.abs(T.typography.defaultTilt) / 2;
-  const kit = { tilt, B, W, H, U, T, M, tl: safe, rnd, clamp, alpha, spring, el, ignore, canvas, svg, from, shake, flash, appear, words, speech, text, panel, paint: (fn) => painters.push(fn) };
+  const kit = { tilt, B, W, H, U, T, M, tl: safe, rnd, clamp, alpha, spring, el, ignore, canvas, film, svg, from, shake, flash, appear, words, speech, text, panel, paint: (fn) => painters.push(fn) };
   const HANDOVER = { "hard-cut": 0, cut: 0, scroll: 0.3, reveal: 0.8 }[M.transitionStyle] ?? 0.5;
   const boxes = [];
   const fronts = [];
