@@ -8,6 +8,7 @@ import { FORMATS, normalizeBrief } from "../src/pipeline/brief.js";
 import { readCappedBody, readErrorDetail, readLimit, redactSecrets } from "../src/pipeline/http.js";
 import { createVideo } from "../src/pipeline/index.js";
 import { BudgetError, createJobBudget } from "../src/pipeline/job.js";
+import { startServer } from "../src/server.js";
 import { extractJsonObject, requestLlmPlan } from "../src/pipeline/llm.js";
 import { writePlan } from "../src/pipeline/scriptwriter.js";
 import { projectPaths, readStoredProject } from "../src/pipeline/store.js";
@@ -165,13 +166,18 @@ test("voz: un fallo local nunca sube a un motor de pago y el presupuesto detiene
 test("trabajo: el plazo común se distingue de la cancelación", async (t) => {
   const budget = createJobBudget(fixture(t, { CONTEXTREEL_JOB_TIMEOUT_MS: "20" }));
   budget.check();
-  // AbortSignal timers do not keep the process alive on their own.
   await new Promise((resolve) => { setTimeout(resolve, 60); });
   assert.throws(() => budget.check(), /tiempo máximo del trabajo/);
   const controller = new AbortController();
   const cancelled = createJobBudget(fixture(t), controller.signal);
   controller.abort();
   assert.throws(() => cancelled.check(), /se canceló/);
+  // The first cause wins even if the deadline also expires during cleanup.
+  const outer = new AbortController();
+  const both = createJobBudget(fixture(t, { CONTEXTREEL_JOB_TIMEOUT_MS: "20" }), outer.signal);
+  outer.abort();
+  await new Promise((resolve) => { setTimeout(resolve, 60); });
+  assert.match(both.failure().message, /se canceló/);
 });
 
 const video = (t, env, options) => {
@@ -213,4 +219,82 @@ test("pipeline: la segunda pasada de voz se adapta al ritmo real o no se paga", 
     }), passes === 1 ? /voz y duración real no aprobado/ : /check no se ejecutó/);
     assert.equal(totals.length, passes);
   }
+});
+
+test("HTTP: un error mayor que el tope conserva su clasificación y su reintento", async (t) => {
+  const big = `<html>${"x".repeat(5000)}</html>`;
+  let calls = 0;
+  const failing = (status) => eleven(fixture(t), async () => { calls += 1; return new Response(big, { status }); });
+  await assert.rejects(failing(402), (e) => e.httpStatus === 402 && e.quotaExhausted);
+  assert.equal(calls, 1);
+  await assert.rejects(failing(502), (e) => e.httpStatus === 502);
+  assert.equal(calls, 3);
+  await assert.rejects(requestLlmPlan(fixture(t), brief, FORMATS.portrait, { fetchImpl: async () => new Response(big, { status: 401 }) }), (e) => e.status === 401);
+});
+
+test("HTTP: no se filtra una clave con espacios ni cortada por el tope", async (t) => {
+  const key = "clavesinprefijo0123456789abcdef";
+  const runtime = fixture(t, { ELEVENLABS_API_KEY: ` ${key} ` });
+  assert.doesNotMatch(redactSecrets(runtime, `Invalid key: ${key}`), /clavesinprefijo/);
+  const cut = `${" ".repeat(4080)}${key}`;
+  assert.doesNotMatch(await readErrorDetail(runtime, new Response(cut), signal), /clave/);
+});
+
+test("Kokoro: el lote recibe el tope del trabajo y no uno propio", async (t) => {
+  const runtime = fixture(t, { PATH: process.env.PATH });
+  const seen = path.join(runtime.dataDir, "visto.json");
+  const fake = path.join(runtime.dataDir, "python");
+  // cp keeps the manifest that would reach kokoro-batch.py.
+  fs.writeFileSync(fake, `#!/bin/sh\ncp "$4" '${seen}'\nexit 124\n`, { mode: 0o755 });
+  fs.mkdirSync(path.join(runtime.dataDir, "scripts"));
+  for (const name of ["scripts/kokoro-batch.py", "modelo", "voces"]) fs.writeFileSync(path.join(runtime.dataDir, name), "x");
+  const cli = path.join(runtime.dataDir, "cli");
+  const gsap = path.join(runtime.dataDir, "gsap");
+  for (const f of [cli, gsap]) fs.writeFileSync(f, "x");
+  Object.assign(runtime.tools, { pythonPath: fake, hyperframesCli: cli, hyperframesDir: runtime.dataDir, gsapPath: gsap });
+  Object.assign(runtime.env, { HYPERFRAMES_KOKORO_MODEL: path.join(runtime.dataDir, "modelo"), HYPERFRAMES_KOKORO_VOICES: path.join(runtime.dataDir, "voces") });
+  runtime.ttsPreference = "kokoro";
+  const long = { scenes: [{ id: "s1", voice: "hola ".repeat(5000) }] };
+  await assert.rejects(synthesizePlan(runtime, long, brief, runtime.dataDir, { caps: caps("kokoro", "kokoro") }), /tiempo de síntesis/);
+  assert.equal(JSON.parse(fs.readFileSync(seen, "utf8")).maxTotalChars, 25000);
+});
+
+test("voz: synthesizePlan tampoco cambia en silencio un motor forzado", async (t) => {
+  const runtime = { ...fixture(t), ttsPreference: "elevenlabs" };
+  await assert.rejects(synthesizePlan(runtime, plan, brief, runtime.dataDir, { caps: caps("kokoro", "kokoro") }), /no está disponible/);
+});
+
+async function post(studio) {
+  const res = await fetch(`${studio.url}/api/projects`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: { title: "T" } }),
+  });
+  return (await res.json()).projectId;
+}
+
+test("servidor: al cerrar se cancela el trabajo en curso", async (t) => {
+  const { dataDir } = fixture(t);
+  const runtime = createRuntime({ dataDir, useDotEnv: false, env: { PATH: "" } });
+  let seen;
+  const studio = await startServer({
+    runtime, port: 0, quiet: true,
+    createVideoImpl: (_r, _b, options) => {
+      seen = options.signal;
+      return new Promise((_resolve, reject) => { options.signal.addEventListener("abort", () => reject(options.signal.reason)); });
+    },
+  });
+  await post(studio);
+  await studio.close();
+  assert.ok(seen.aborted);
+});
+
+test("servidor: un límite mal configurado deja el proyecto como fallido en disco", async (t) => {
+  const { dataDir } = fixture(t);
+  const runtime = createRuntime({ dataDir, useDotEnv: false, env: { PATH: "", CONTEXTREEL_JOB_TIMEOUT_MS: "0" } });
+  const studio = await startServer({ runtime, port: 0, quiet: true });
+  t.after(() => studio.close());
+  const id = await post(studio);
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
+  const stored = readStoredProject(runtime, id);
+  assert.equal(stored.status, "failed");
+  assert.match(stored.error, /CONTEXTREEL_JOB_TIMEOUT_MS/);
 });

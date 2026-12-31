@@ -580,6 +580,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
     }
     emit("error", { message: cleanError(error), stage });
     throw error;
+  } finally {
+    budget.dispose();
   }
 }
 

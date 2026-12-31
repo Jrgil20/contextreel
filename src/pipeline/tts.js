@@ -361,7 +361,13 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent, b
       text: scene.voice,
       output: path.join(audioDir, `${scene.id}.wav`),
     }));
-    fs.writeFileSync(manifestPath, JSON.stringify({ voice, speed, lang: langArg, items: outputs }), "utf8");
+    fs.writeFileSync(manifestPath, JSON.stringify({
+      voice,
+      speed,
+      lang: langArg,
+      maxTotalChars: voiceChars(plan), // already charged to the job budget
+      items: outputs,
+    }), "utf8");
     try {
       onEvent?.({
         type: "info",
@@ -617,6 +623,9 @@ export async function synthesizePlan(runtime, plan, brief, compositionDir, optio
   const audioDir = path.join(compositionDir, "assets", "audio");
   fs.mkdirSync(audioDir, { recursive: true });
   const preference = runtime.ttsPreference || "auto";
+  if (preference !== "auto" && caps.tts.selected !== preference) {
+    throw new Error(`El motor de voz forzado (${preference}) no está disponible. Revisa CONTEXTREEL_TTS y sus requisitos.`);
+  }
   const candidates = PROVIDER_PRIORITY.slice(PROVIDER_PRIORITY.indexOf(caps.tts.selected))
     .filter((name) => !budget.failedProviders.has(name) && (name === "silent" || caps.tts.available[name]?.available));
   const warnings = [];

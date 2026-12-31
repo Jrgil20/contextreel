@@ -18,7 +18,9 @@ export function redactSecrets(runtime, message) {
     runtime.env?.DEEPSEEK_API_KEY,
     runtime.env?.OPENROUTER_API_KEY,
   ];
-  for (const key of keys.filter(Boolean).sort((a, b) => b.length - a.length)) {
+  // HTTP clients trim header values, so a server may echo the key without its outer spaces.
+  const variants = new Set(keys.flatMap((key) => [String(key || ""), String(key || "").trim()]));
+  for (const key of [...variants].filter((key) => key.trim()).sort((a, b) => b.length - a.length)) {
     text = text.replaceAll(key, "[oculto]");
   }
   return text.replace(/(?<![a-z0-9])sk[-_][a-z0-9._-]+/gi, "[oculto]");
@@ -38,9 +40,10 @@ export function cancelBody(response) {
 
 export class BodyLimitError extends Error {}
 
-export async function readCappedBody(response, maxBytes, signal) {
+/** Read at most `maxBytes`. Beyond that it throws, or keeps the start when `truncate` is set. */
+export async function readCappedBody(response, maxBytes, signal, { truncate = false } = {}) {
   const tooLarge = () => new BodyLimitError(`La respuesta HTTP ${response.status} supera el límite de ${maxBytes} bytes.`);
-  if (signal.aborted || Number(response.headers?.get?.("content-length")) > maxBytes) {
+  if (signal.aborted || (!truncate && Number(response.headers?.get?.("content-length")) > maxBytes)) {
     cancelBody(response);
     signal.throwIfAborted();
     throw tooLarge();
@@ -52,8 +55,8 @@ export async function readCappedBody(response, maxBytes, signal) {
     else if (response.text) data = await response.text();
     else data = JSON.stringify(await response.json());
     signal.throwIfAborted();
-    if (Buffer.byteLength(data) > maxBytes) throw tooLarge();
-    return Buffer.from(data);
+    if (Buffer.byteLength(data) > maxBytes && !truncate) throw tooLarge();
+    return Buffer.from(data).subarray(0, maxBytes);
   }
   const reader = response.body.getReader();
   const cancel = () => Promise.resolve(reader.cancel()).catch(() => {});
@@ -68,7 +71,8 @@ export async function readCappedBody(response, maxBytes, signal) {
       const next = bytes + value.byteLength;
       if (next > maxBytes) {
         cancel();
-        throw tooLarge();
+        if (!truncate) throw tooLarge();
+        return Buffer.concat([buffer.subarray(0, bytes), value.subarray(0, maxBytes - bytes)]);
       }
       // Keep memory bounded even for streams with many tiny chunks.
       if (next > buffer.length) {
@@ -94,6 +98,9 @@ export async function readErrorDetail(runtime, response, signal) {
     cancelBody(response);
     throw error;
   }
-  const bytes = await readCappedBody(response, cap, signal);
-  return redactSecrets(runtime, bytes.toString("utf8")).replace(/\s+/g, " ").trim();
+  const bytes = await readCappedBody(response, cap, signal, { truncate: true });
+  let text = bytes.toString("utf8");
+  // The cut may split a key, which would no longer match: drop the end of a truncated body.
+  if (bytes.length === cap) text = text.slice(0, -256);
+  return redactSecrets(runtime, text).replace(/\s+/g, " ").trim();
 }

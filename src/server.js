@@ -198,6 +198,7 @@ export async function startServer(options = {}) {
   const jobs = new Map();
   const queue = [];
   let activeId = null;
+  const shutdown = new AbortController();
 
   // Any project persisted as queued/running without a live job was interrupted by a restart.
   for (const stored of listStoredProjects(runtime)) {
@@ -265,10 +266,11 @@ export async function startServer(options = {}) {
   }
 
   async function runJob(job) {
+    let budget = null;
     try {
       // Queue wait does not consume the execution budget. The worker stays occupied
       // until cancellation has actually stopped the pipeline and its subprocesses.
-      const budget = createJobBudget(runtime);
+      budget = createJobBudget(runtime, shutdown.signal);
       const project = await createVideoImpl(runtime, job.brief, {
         budget,
         signal: budget.signal,
@@ -295,8 +297,20 @@ export async function startServer(options = {}) {
         const errorEvent = { type: "error", message: job.error, at: new Date().toISOString(), projectId: job.id };
         job.events.push(errorEvent);
         broadcast(job, errorEvent);
+        const stored = readStoredProject(runtime, job.id);
+        if (stored?.status === "queued") {
+          try {
+            writeJsonFile(projectPaths(runtime, job.id).projectFile, {
+              ...stored, status: "failed", error: job.error, completedAt: errorEvent.at,
+            });
+          } catch {
+            // ignore persistence errors while reporting a failure
+          }
+        }
       }
       broadcast(job, { type: "state", job: publicJob(job) });
+    } finally {
+      budget?.dispose();
     }
   }
 
@@ -635,6 +649,9 @@ export async function startServer(options = {}) {
     host,
     runtime,
     async close() {
+      // Stop the running job and its subprocesses; queued ones are marked on the next start.
+      queue.length = 0;
+      shutdown.abort();
       for (const job of jobs.values()) {
         for (const listener of job.listeners) {
           try {
