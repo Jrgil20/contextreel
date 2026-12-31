@@ -1,9 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { childEnv, detectCapabilities, getTtsSettings } from "../config.js";
 import { probeAudioDuration, requireFfmpeg } from "./audio.js";
 import { runCommand } from "./proc.js";
+import { BodyLimitError, cancelBody, readCappedBody, readErrorDetail, redactSecrets, remoteError } from "./http.js";
+import { BudgetError, createJobBudget } from "./job.js";
 
 export function getTtsSpeed(runtime) {
   const raw = Number(runtime.env.CONTEXTREEL_TTS_SPEED);
@@ -13,17 +16,22 @@ export function getTtsSpeed(runtime) {
 
 /**
  * Level every synthesized scene clip to a consistent speech loudness target (-16 LUFS, -1.5 dBTP)
- * so voice volume stays clear and even across scenes. Never throws; falls back to the original clip.
+ * so voice volume stays clear and even across scenes. Keep the original on ordinary FFmpeg failures.
  */
-export async function normalizeClipLoudness(runtime, file) {
+export async function normalizeClipLoudness(runtime, file, { signal, timeoutMs = 60000 } = {}) {
   if (!runtime.tools.ffmpegPath || !fs.existsSync(file)) return false;
   const ext = path.extname(file).toLowerCase();
+  if (ext !== ".mp3" && ext !== ".wav") return false;
   const tmp = file.replace(/(\.[^.]+)$/, ".norm$1");
   const args = [
     "-y",
     "-hide_banner",
     "-loglevel",
     "error",
+    "-protocol_whitelist",
+    "file",
+    "-f",
+    ext.slice(1),
     "-i",
     file,
     "-af",
@@ -32,16 +40,15 @@ export async function normalizeClipLoudness(runtime, file) {
     "44100",
   ];
   if (ext === ".wav") args.push("-c:a", "pcm_s16le", "-ac", "1");
-  else if (ext === ".mp3") args.push("-c:a", "libmp3lame", "-b:a", "128k", "-ac", "1");
-  else args.push("-c:a", "aac", "-b:a", "128k", "-ac", "1");
+  else args.push("-c:a", "libmp3lame", "-b:a", "128k", "-ac", "1");
   args.push(tmp);
   try {
     const res = await runCommand(runtime.tools.ffmpegPath, args, {
-      env: runtime.env,
-      timeoutMs: 60000,
+      env: childEnv(runtime),
+      timeoutMs,
+      signal,
     });
-    if (res.code === 0 && fs.existsSync(tmp) && fs.statSync(tmp).size > 500) {
-      fs.rmSync(file, { force: true });
+    if (res.code === 0 && !res.aborted && !res.timedOut && fs.existsSync(tmp) && fs.statSync(tmp).size > 500) {
       fs.renameSync(tmp, file);
       return true;
     }
@@ -56,11 +63,11 @@ export async function normalizeClipLoudness(runtime, file) {
   return false;
 }
 
-function kokoroCacheFiles() {
+function kokoroCacheFiles(env) {
   const root = path.join(os.homedir(), ".cache", "hyperframes", "tts");
   return {
-    model: process.env.HYPERFRAMES_KOKORO_MODEL || path.join(root, "models", "kokoro-v1.0.onnx"),
-    voices: process.env.HYPERFRAMES_KOKORO_VOICES || path.join(root, "voices", "voices-v1.0.bin"),
+    model: env.HYPERFRAMES_KOKORO_MODEL || path.join(root, "models", "kokoro-v1.0.onnx"),
+    voices: env.HYPERFRAMES_KOKORO_VOICES || path.join(root, "voices", "voices-v1.0.bin"),
   };
 }
 
@@ -121,8 +128,9 @@ function voiceLabel(provider, brief, caps, runtime) {
  * so the pipeline can avoid pointless retries and fall back cleanly to a local TTS engine.
  */
 export function classifyElevenLabsError(status, detailText = "") {
-  const detail = String(detailText || "").replace(/\s+/g, " ").trim().slice(0, 260);
-  const lower = detail.toLowerCase();
+  const clean = redactSecrets({}, detailText).replace(/\s+/g, " ").trim();
+  const detail = clean.slice(0, 260);
+  const lower = clean.toLowerCase();
   const isQuotaText =
     lower.includes("quota_exceeded") ||
     lower.includes("insufficient_credits") ||
@@ -146,6 +154,15 @@ export function classifyElevenLabsError(status, detailText = "") {
       retryable: false,
       quotaExhausted: false,
       userMessage: `ElevenLabs rechazó la autenticación o permisos (HTTP ${status || "?"})${detail ? `: ${detail}` : ""}`,
+    };
+  }
+  if ([408, 504, 524].includes(status) || lower.includes("timeout") || lower.includes("timed out")) {
+    return {
+      kind: "timeout",
+      httpStatus: status,
+      retryable: false,
+      quotaExhausted: false,
+      userMessage: `ElevenLabs agotó el tiempo de espera (HTTP ${status}).`,
     };
   }
   if (status === 429 || lower.includes("rate_limit") || lower.includes("too_many_requests")) {
@@ -175,12 +192,72 @@ export function classifyElevenLabsError(status, detailText = "") {
   };
 }
 
-export async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchImpl = fetch, onEvent, retryDelayMs = 1200 } = {}) {
+function voiceChars(plan) {
+  return plan.scenes.reduce((sum, scene) => sum + scene.voice.length, 0);
+}
+
+async function requestClip(runtime, url, payload, { budget, fetchImpl, retryDelayMs }) {
+  // Only an explicit transient HTTP status can trigger a second paid request.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    budget.check();
+    if (budget.paidChars < payload.text.length) throw new BudgetError("Presupuesto de caracteres de ElevenLabs agotado.");
+    if (budget.audioBytes < 800) throw new BudgetError("Presupuesto de bytes de audio agotado.");
+    budget.paidChars -= payload.text.length;
+    const signal = AbortSignal.any([budget.signal, AbortSignal.timeout(60000)]);
+    const response = await fetchImpl(url, {
+      method: "POST",
+      redirect: "error",
+      headers: { "Content-Type": "application/json", "xi-api-key": runtime.env.ELEVENLABS_API_KEY },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!response.ok) {
+      const info = classifyElevenLabsError(response.status, await readErrorDetail(runtime, response, signal));
+      if (info.retryable && attempt === 0) {
+        if (retryDelayMs > 0) await delay(retryDelayMs, undefined, { signal: budget.signal });
+        continue;
+      }
+      throw Object.assign(new Error(info.userMessage), {
+        httpStatus: info.httpStatus,
+        errorKind: info.kind,
+        quotaExhausted: info.quotaExhausted,
+      });
+    }
+    const type = response.headers?.get?.("content-type")?.split(";")[0].trim().toLowerCase();
+    if (response.headers && !["audio/mpeg", "audio/mp3"].includes(type)) {
+      cancelBody(response);
+      throw new Error("ElevenLabs no devolvió un tipo de contenido MP3.");
+    }
+    const maxBytes = Math.min(budget.clipBytes, budget.audioBytes);
+    let buffer;
+    try {
+      buffer = await readCappedBody(response, maxBytes, signal);
+    } catch (error) {
+      if (error instanceof BodyLimitError && maxBytes === budget.audioBytes) {
+        throw new BudgetError(`La respuesta supera el presupuesto de audio restante de ${maxBytes} bytes.`);
+      }
+      throw error;
+    }
+    budget.audioBytes -= buffer.length;
+    if (buffer.length < 800) throw new Error("ElevenLabs devolvió un audio vacío o demasiado corto.");
+    const frameSync = buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0;
+    if (!frameSync && buffer.toString("latin1", 0, 3) !== "ID3") {
+      throw new Error("ElevenLabs devolvió audio sin cabecera MP3 válida.");
+    }
+    return buffer;
+  }
+}
+
+export async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, options = {}) {
+  const { fetchImpl = fetch, onEvent, retryDelayMs = 1200, budget = createJobBudget(runtime, options.signal) } = options;
   if (!String(runtime.env.ELEVENLABS_API_KEY || "").trim()) {
     const err = new Error("ELEVENLABS_API_KEY no está configurada.");
     err.provider = "elevenlabs";
     err.errorKind = "auth";
     throw err;
+  }
+  if (voiceChars(plan) > budget.paidChars) {
+    throw new BudgetError("El guion supera el presupuesto de caracteres restante de ElevenLabs.");
   }
   const settings = getTtsSettings(runtime);
   const voiceId = settings.elevenlabsVoiceId;
@@ -203,43 +280,21 @@ export async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, {
         use_speaker_boost: true,
       },
     };
-    let lastError = null;
-    let response = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        response = await fetchImpl(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "xi-api-key": runtime.env.ELEVENLABS_API_KEY },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(60000),
-        });
-        if (response.ok) break;
-        const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 260);
-        const info = classifyElevenLabsError(response.status, detail);
-        const err = new Error(info.userMessage);
-        err.provider = "elevenlabs";
-        err.httpStatus = info.httpStatus;
-        err.errorKind = info.kind;
-        err.quotaExhausted = info.quotaExhausted;
-        lastError = err;
-        if (info.retryable && attempt === 0) {
-          if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-          continue;
-        }
-        break;
-      } catch (error) {
-        lastError = error;
-        if (attempt === 0) {
-          if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(800, retryDelayMs)));
-          continue;
-        }
-      }
+    let buffer;
+    try {
+      buffer = await requestClip(runtime, url, payload, { budget, fetchImpl, retryDelayMs });
+    } catch (error) {
+      budget.check();
+      if (error instanceof BudgetError) throw error;
+      const timeout = error.name === "TimeoutError" || error.name === "AbortError";
+      throw Object.assign(remoteError(runtime, error), {
+        provider: "elevenlabs",
+        httpStatus: error.httpStatus,
+        errorKind: timeout ? "timeout" : error.errorKind,
+        quotaExhausted: Boolean(error.quotaExhausted),
+      });
     }
-    if (!response || !response.ok) {
-      throw lastError || new Error("ElevenLabs no respondió.");
-    }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length < 800) throw new Error("ElevenLabs devolvió un audio vacío o demasiado corto.");
+    budget.check();
     const fileName = `${scene.id}.mp3`;
     const file = path.join(audioDir, fileName);
     fs.writeFileSync(file, buffer);
@@ -264,14 +319,31 @@ export async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, {
   };
 }
 
-async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent }) {
+function chargeLocalVoice(plan, budget) {
+  budget.check();
+  const chars = voiceChars(plan);
+  if (chars > budget.localChars) throw new BudgetError("Presupuesto de caracteres de voz local agotado.");
+  budget.localChars -= chars;
+}
+
+function checkLocalResult(result, budget, batch = false) {
+  budget.check();
+  if (result.timedOut || result.aborted || (batch && result.code === 124)) {
+    throw Object.assign(new Error("Se agotó el tiempo de síntesis de voz local."), { errorKind: "timeout" });
+  }
+  if (result.outputExceeded || (batch && result.code === 65)) {
+    throw new BudgetError("La síntesis de voz local superó sus límites de entrada o salida.");
+  }
+}
+
+async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent, budget }) {
   requireEngine(runtime);
   const voice = resolveKokoroVoice(brief);
   const lang = brief.language === "en" ? "en" : "es";
   const langArg = lang === "en" ? "en-us" : "es";
   const speed = getTtsSpeed(runtime);
   const meta = voiceLabel("kokoro", brief, null, runtime);
-  const cache = kokoroCacheFiles();
+  const cache = kokoroCacheFiles(runtime.env);
   const batchScript = path.join(runtime.rootDir, "scripts", "kokoro-batch.py");
 
   // Fast path: load the cached Kokoro ONNX model once and render every scene in one Python process.
@@ -281,6 +353,7 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
     fs.existsSync(cache.model) &&
     fs.existsSync(cache.voices)
   ) {
+    chargeLocalVoice(plan, budget);
     const manifestPath = path.join(audioDir, ".kokoro-manifest.json");
     const resultsPath = path.join(audioDir, ".kokoro-results.json");
     const outputs = plan.scenes.map((scene) => ({
@@ -288,7 +361,13 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
       text: scene.voice,
       output: path.join(audioDir, `${scene.id}.wav`),
     }));
-    fs.writeFileSync(manifestPath, JSON.stringify({ voice, speed, lang: langArg, items: outputs }), "utf8");
+    fs.writeFileSync(manifestPath, JSON.stringify({
+      voice,
+      speed,
+      lang: langArg,
+      maxTotalChars: voiceChars(plan), // already charged to the job budget
+      items: outputs,
+    }), "utf8");
     try {
       onEvent?.({
         type: "info",
@@ -297,8 +376,9 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
       const res = await runCommand(
         runtime.tools.pythonPath,
         [batchScript, cache.model, cache.voices, manifestPath, resultsPath],
-        { cwd: runtime.rootDir, env: childEnv(runtime), timeoutMs: 900000 },
+        { cwd: runtime.rootDir, env: childEnv(runtime), ...budget.limit(900000) },
       );
+      checkLocalResult(res, budget, true);
       if (res.code !== 0 || !fs.existsSync(resultsPath)) {
         const detail = (res.stderr || res.stdout || "").trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 300);
         throw new Error(`código ${res.code}${res.timedOut ? ", tiempo agotado" : ""}: ${detail || "sin detalle"}`);
@@ -328,6 +408,7 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
         perScene,
       };
     } catch (error) {
+      if (error instanceof BudgetError || error.errorKind === "timeout") throw error;
       onEvent?.({
         type: "warning",
         message: `Kokoro en lote no estuvo disponible (${String(error.message || error).slice(0, 220)}); se sintetiza escena por escena con HyperFrames TTS.`,
@@ -354,6 +435,7 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
   }
 
   // Portable path: HyperFrames CLI per scene (it also downloads the model on first use if needed).
+  chargeLocalVoice(plan, budget);
   const perScene = [];
   let index = 0;
   for (const scene of plan.scenes) {
@@ -383,8 +465,9 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
           outFile,
           "--json",
         ],
-        { cwd: runtime.rootDir, env: childEnv(runtime), timeoutMs: 300000 },
+        { cwd: runtime.rootDir, env: childEnv(runtime), ...budget.limit(300000) },
       );
+      checkLocalResult(res, budget);
       if (res.code !== 0 || !fs.existsSync(outFile)) {
         const detail = (res.stderr || res.stdout || "").trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 400);
         throw new Error(`HyperFrames TTS falló (código ${res.code}${res.timedOut ? ", tiempo agotado" : ""}): ${detail || "sin detalle"}`);
@@ -417,13 +500,14 @@ async function synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent })
   };
 }
 
-async function synthesizeWithSapi(runtime, plan, brief, audioDir, { onEvent }) {
+async function synthesizeWithSapi(runtime, plan, brief, audioDir, { onEvent, budget }) {
   requireFfmpeg(runtime);
   if (process.platform !== "win32" || !runtime.tools.powershellPath) {
     throw new Error("La voz SAPI solo está disponible en Windows con PowerShell.");
   }
   const scriptPath = path.join(runtime.rootDir, "scripts", "sapi-tts.ps1");
   if (!fs.existsSync(scriptPath)) throw new Error("No se encontró scripts/sapi-tts.ps1.");
+  chargeLocalVoice(plan, budget);
   const lang = brief.language === "en" ? "en" : "es";
   const rate = Number.isFinite(Number(runtime.env.CONTEXTREEL_SAPI_RATE))
     ? Math.round(Number(runtime.env.CONTEXTREEL_SAPI_RATE))
@@ -461,8 +545,9 @@ async function synthesizeWithSapi(runtime, plan, brief, audioDir, { onEvent }) {
       const res = await runCommand(runtime.tools.powershellPath, args, {
         cwd: runtime.rootDir,
         env: childEnv(runtime),
-        timeoutMs: 180000,
+        ...budget.limit(180000),
       });
+      checkLocalResult(res, budget);
       if (res.code !== 0 || !fs.existsSync(outFile)) {
         const detail = (res.stderr || res.stdout || "").trim().slice(0, 400);
         throw new Error(`SAPI falló (código ${res.code}): ${detail || "sin detalle"}`);
@@ -520,73 +605,48 @@ function synthesizeSilent(plan, brief) {
   };
 }
 
-function clearAudioDir(audioDir) {
-  fs.rmSync(audioDir, { recursive: true, force: true });
-  fs.mkdirSync(audioDir, { recursive: true });
-}
+const SYNTHESIZERS = {
+  elevenlabs: synthesizeWithElevenLabs,
+  kokoro: synthesizeWithKokoro,
+  sapi: synthesizeWithSapi,
+  silent: (_runtime, plan, brief) => synthesizeSilent(plan, brief),
+};
 
 /**
- * Synthesize every scene's voice line. Auto mode falls back to the next available engine if one fails.
- * Returns { provider, providerLabel, voice, voiceLabel, hasAudio, perScene[], warnings[] }.
+ * Only provider failures can trigger fallback. Never discard paid MP3s on a local
+ * fallback, a failed probe or a second pass that cannot start.
  */
 export async function synthesizePlan(runtime, plan, brief, compositionDir, options = {}) {
-  const { fetchImpl = fetch, onEvent, retryDelayMs = 1200, providers = {} } = options;
+  const { onEvent, providers = {}, budget = createJobBudget(runtime, options.signal) } = options;
   const caps = options.caps || (await detectCapabilities(runtime));
+  budget.check();
   const audioDir = path.join(compositionDir, "assets", "audio");
-  clearAudioDir(audioDir);
-  const selected = caps.tts.selected;
+  fs.mkdirSync(audioDir, { recursive: true });
   const preference = runtime.ttsPreference || "auto";
-  const order = [selected, ...PROVIDER_PRIORITY.filter((name) => name !== selected)];
-  const candidates = [];
-  for (const name of order) {
-    if (name === "elevenlabs" && !caps.tts.available.elevenlabs.available) continue;
-    if (name === "kokoro" && !caps.tts.available.kokoro.available) continue;
-    if (name === "sapi" && !caps.tts.available.sapi.available) continue;
-    candidates.push(name);
+  if (preference !== "auto" && caps.tts.selected !== preference) {
+    throw new Error(`El motor de voz forzado (${preference}) no está disponible. Revisa CONTEXTREEL_TTS y sus requisitos.`);
   }
-  if (!candidates.length) candidates.push("silent");
+  const candidates = PROVIDER_PRIORITY.slice(PROVIDER_PRIORITY.indexOf(caps.tts.selected))
+    .filter((name) => !budget.failedProviders.has(name) && (name === "silent" || caps.tts.available[name]?.available));
   const warnings = [];
-  let lastError = null;
   let fallback = null;
-  for (const provider of candidates) {
+  let result;
+  for (const [index, provider] of candidates.entries()) {
+    budget.check();
+    if (provider === "kokoro" || provider === "sapi") {
+      // Do not mistake a previous local pass's output for a new synthesis.
+      for (const scene of plan.scenes) fs.rmSync(path.join(audioDir, `${scene.id}.wav`), { force: true });
+    }
     try {
-      let result;
-      if (typeof providers[provider] === "function") {
-        result = await providers[provider](runtime, plan, brief, audioDir, { fetchImpl, onEvent, retryDelayMs });
-      } else if (provider === "elevenlabs") {
-        result = await synthesizeWithElevenLabs(runtime, plan, brief, audioDir, { fetchImpl, onEvent, retryDelayMs });
-      } else if (provider === "kokoro") {
-        result = await synthesizeWithKokoro(runtime, plan, brief, audioDir, { onEvent });
-      } else if (provider === "sapi") {
-        result = await synthesizeWithSapi(runtime, plan, brief, audioDir, { onEvent });
-      } else {
-        result = synthesizeSilent(plan, brief);
-      }
-      const audioItems = result.perScene.filter((item) => item.hasAudio && item.file);
-      if (audioItems.length && !options.skipLoudnessAndProbe) {
-        // Level every clip to the same speech loudness before timing, so volume is even and clear.
-        onEvent?.({
-          type: "info",
-          message: `Normalizando volumen de la voz a -16 LUFS (${audioItems.length} clip${audioItems.length === 1 ? "" : "s"})…`,
-        });
-        for (const item of audioItems) await normalizeClipLoudness(runtime, item.file);
-        // Probe real durations with ffprobe (audio-first timing).
-        for (const item of audioItems) {
-          item.durationSeconds = await probeAudioDuration(runtime, item.file);
-        }
-      }
-      result.warnings = warnings;
-      result.fallback = fallback
-        ? { ...fallback, to: provider, toLabel: result.providerLabel || provider }
-        : null;
-      return result;
+      const synthesize = providers[provider] || SYNTHESIZERS[provider];
+      result = await synthesize(runtime, plan, brief, audioDir, { ...options, budget, signal: budget.signal });
+      break;
     } catch (error) {
-      lastError = error;
-      const reason = String(error.message || error).slice(0, 320);
-      const nextIndex = candidates.indexOf(provider) + 1;
-      const nextProvider = candidates[nextIndex] || null;
-      const isQuotaOrAuth =
-        error?.errorKind === "quota" || error?.errorKind === "auth" || error?.errorKind === "rate_limit";
+      budget.check();
+      if (error instanceof BudgetError) throw error;
+      budget.failedProviders.add(provider);
+      const reason = redactSecrets(runtime, error.message || error).slice(0, 320);
+      const nextProvider = candidates[index + 1];
       const message =
         preference === "auto" && nextProvider
           ? `El motor de voz ${provider} falló (${reason}). Se aplica fallback automático a ${nextProvider}.`
@@ -594,25 +654,39 @@ export async function synthesizePlan(runtime, plan, brief, compositionDir, optio
       warnings.push(message);
       onEvent?.({ type: "warning", message });
       if (preference !== "auto") {
-        const strictErr = new Error(
-          `El motor de voz forzado (${preference}) falló: ${String(error.message || error)}`,
-        );
-        strictErr.provider = error?.provider || provider;
-        strictErr.httpStatus = error?.httpStatus;
-        strictErr.errorKind = error?.errorKind;
-        strictErr.quotaExhausted = Boolean(error?.quotaExhausted);
-        throw strictErr;
+        throw Object.assign(new Error(`El motor de voz forzado (${preference}) falló: ${reason}`), {
+          provider,
+          httpStatus: error.httpStatus,
+          errorKind: error.errorKind,
+          quotaExhausted: Boolean(error.quotaExhausted),
+        });
       }
       fallback = {
         from: provider,
         reason,
-        kind: error?.errorKind || (isQuotaOrAuth ? "quota" : "error"),
-        httpStatus: error?.httpStatus ?? null,
-        quotaExhausted: Boolean(error?.quotaExhausted),
+        kind: error.errorKind || "error",
+        httpStatus: error.httpStatus ?? null,
+        quotaExhausted: Boolean(error.quotaExhausted),
       };
-      // Before trying a different engine, clear partially written files.
-      clearAudioDir(audioDir);
     }
   }
-  throw lastError || new Error("No se pudo sintetizar la voz con ningún motor disponible.");
+  budget.check();
+  if (!result) throw new Error("No se pudo sintetizar la voz con ningún motor disponible.");
+  const audioItems = result.perScene.filter((item) => item.hasAudio && item.file);
+  if (audioItems.length && !options.skipLoudnessAndProbe) {
+    onEvent?.({
+      type: "info",
+      message: `Normalizando volumen de la voz a -16 LUFS (${audioItems.length} clip${audioItems.length === 1 ? "" : "s"})…`,
+    });
+    for (const item of audioItems) await normalizeClipLoudness(runtime, item.file, budget.limit(60000));
+    for (const item of audioItems) {
+      item.durationSeconds = await probeAudioDuration(runtime, item.file, budget.limit(30000));
+    }
+    budget.check();
+  }
+  result.warnings = warnings;
+  result.fallback = fallback
+    ? { ...fallback, to: result.provider, toLabel: result.providerLabel || result.provider }
+    : null;
+  return result;
 }

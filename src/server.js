@@ -7,6 +7,7 @@ import { createRuntime, detectCapabilities, safePublicCapabilities } from "./con
 import { DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, normalizeBrief, STYLES, TONES } from "./pipeline/brief.js";
 import { listPresetsWithFreshness, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
+import { createJobBudget } from "./pipeline/job.js";
 import {
   listStoredProjects,
   newProjectId,
@@ -189,6 +190,7 @@ export async function startServer(options = {}) {
       ? Number(options.port)
       : Number(runtime.env.CONTEXTREEL_PORT || 4317);
   const quiet = Boolean(options.quiet);
+  const createVideoImpl = options.createVideoImpl || createVideo;
 
   const capabilities = await detectCapabilities(runtime, { refresh: true });
 
@@ -196,6 +198,7 @@ export async function startServer(options = {}) {
   const jobs = new Map();
   const queue = [];
   let activeId = null;
+  const shutdown = new AbortController();
 
   // Any project persisted as queued/running without a live job was interrupted by a restart.
   for (const stored of listStoredProjects(runtime)) {
@@ -263,13 +266,20 @@ export async function startServer(options = {}) {
   }
 
   async function runJob(job) {
+    let budget = null;
     try {
-      const project = await createVideo(runtime, job.brief, {
+      // Queue wait does not consume the execution budget. The worker stays occupied
+      // until cancellation has actually stopped the pipeline and its subprocesses.
+      budget = createJobBudget(runtime, shutdown.signal);
+      const project = await createVideoImpl(runtime, job.brief, {
+        budget,
+        signal: budget.signal,
         projectId: job.id,
         script: job.script || undefined,
         scriptSource: job.script ? "api" : undefined,
         onEvent: (event) => handleJobEvent(job, event),
       });
+      if (job.status !== "completed") budget.check();
       job.project = project;
       if (job.status !== "completed") {
         job.status = "completed";
@@ -287,8 +297,20 @@ export async function startServer(options = {}) {
         const errorEvent = { type: "error", message: job.error, at: new Date().toISOString(), projectId: job.id };
         job.events.push(errorEvent);
         broadcast(job, errorEvent);
+        const stored = readStoredProject(runtime, job.id);
+        if (stored?.status === "queued") {
+          try {
+            writeJsonFile(projectPaths(runtime, job.id).projectFile, {
+              ...stored, status: "failed", error: job.error, completedAt: errorEvent.at,
+            });
+          } catch {
+            // ignore persistence errors while reporting a failure
+          }
+        }
       }
       broadcast(job, { type: "state", job: publicJob(job) });
+    } finally {
+      budget?.dispose();
     }
   }
 
@@ -455,10 +477,12 @@ export async function startServer(options = {}) {
             return;
           }
         }
-        if (queue.length >= MAX_QUEUED_JOBS) {
+        const rejectIfFull = () => {
+          if (queue.length < MAX_QUEUED_JOBS) return false;
           sendJson(res, 429, { error: "Cola de generación llena. Espera a que terminen los trabajos en curso." });
-          return;
-        }
+          return true;
+        };
+        if (rejectIfFull()) return;
         const body = await readJsonBody(req);
         const briefInput = body && typeof body.brief === "object" && body.brief !== null ? body.brief : body;
         if (!briefInput || typeof briefInput !== "object" || Array.isArray(briefInput)) {
@@ -467,6 +491,8 @@ export async function startServer(options = {}) {
         }
         const scriptInput =
           body && body.script && typeof body.script === "object" ? body.script : null;
+        // Other requests may have filled the queue while this body was being read.
+        if (rejectIfFull()) return;
         const job = createJob(briefInput, scriptInput);
         sendJson(res, 202, { projectId: job.id, project: publicJob(job) });
         return;
@@ -612,6 +638,9 @@ export async function startServer(options = {}) {
     console.log(`  Datos: ${runtime.dataDir}`);
     console.log(`  Guion: ${capabilities.llm.label}`);
     console.log(`  Voz:   ${capabilities.tts.selected} (${capabilities.tts.selectionReason})`);
+    if (!["127.0.0.1", "localhost", "::1"].includes(host)) {
+      console.log("  AVISO: el estudio no pide contraseña y otros equipos de tu red podrían acceder a él.");
+    }
     console.log("  Pulsa Ctrl+C para detener el servidor.");
   }
   if (options.open) openBrowser(url);
@@ -623,6 +652,9 @@ export async function startServer(options = {}) {
     host,
     runtime,
     async close() {
+      // Stop the running job and its subprocesses; queued ones are marked on the next start.
+      queue.length = 0;
+      shutdown.abort();
       for (const job of jobs.values()) {
         for (const listener of job.listeners) {
           try {

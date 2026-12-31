@@ -9,11 +9,11 @@
 | Bloque | Hallazgos confirmados | Primitivas | Estado |
 | --- | ---: | ---: | --- |
 | **Lote ejecutado en PR #2 (P0 + P1 crítico)** | **9** | **1** | **Cerrado y verificado (`pnpm test`: 64/64)** |
-| **Ola A** — Validación determinista y complejidad lineal (`brief`, `social-presets`, `quality`, `scriptwriter`, `composition`) | 13 | 0 | Pendiente |
-| **Ola B** — Clientes HTTP LLM/ElevenLabs y presupuestos del pipeline (`llm`, `tts`, `index`) | 18 | 0 | Pendiente |
-| **Ola C** — Subprocesos, FFmpeg y Kokoro Python (`audio`, `proc`, `kokoro-batch.py`) | 3 | 3 | Pendiente |
-| **Ola D** — Verificación integral (`pnpm test`, `pnpm test:integration` y re-auditoría incremental) | — | — | Pendiente |
-| **Total** | **43** | **4** | **9/43 cerrados** |
+| **Ola A** — Validación determinista y complejidad lineal (`brief`, `social-presets`, `quality`, `scriptwriter`, `composition`) | 13 | 0 | Cerrada (2026-12-31) |
+| **Ola B** — Clientes HTTP LLM/ElevenLabs y presupuestos del pipeline (`llm`, `tts`, `index`) | 18 | 0 | Cerrada (2026-12-31) |
+| **Ola C** — Subprocesos, FFmpeg y Kokoro Python (`audio`, `proc`, `kokoro-batch.py`) | 3 | 3 | Cerrada (2026-12-31) |
+| **Ola D** — Verificación integral (`pnpm test`, `pnpm test:integration` y re-auditoría incremental) | — | — | Cerrada (2026-12-31) |
+| **Total** | **43** | **4** | **43/43 cerrados**; ver [`cierre`](2026-12-31-cierre-remediacion.md) |
 
 ## 2. Controles Ya Implementados (PR #2)
 

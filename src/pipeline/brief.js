@@ -1,6 +1,7 @@
 import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-presets.js";
 
 export const MAX_KEY_POINTS = 5;
+const MAX_SCANNED_KEY_POINTS = 500;
 
 export const FORMATS = {
   portrait: {
@@ -58,6 +59,11 @@ export const FORMATS = {
     titleVoiceMax: 42,
   },
 };
+
+/** Own-property lookup: names such as "constructor" are not formats. */
+export function findFormat(formatId) {
+  return typeof formatId === "string" && Object.hasOwn(FORMATS, formatId) ? FORMATS[formatId] : null;
+}
 
 export const TONES = ["cercano", "energico", "didactico", "profesional"];
 export const STYLES = ["auto", "nocturno", "papel", "menta", "coral"];
@@ -135,14 +141,17 @@ function normalizeKeyPoints(value) {
   if (Array.isArray(value)) list = value;
   else if (typeof value === "string") list = value.split(/\r?\n/);
   const cleaned = [];
-  for (const item of list) {
+  const seen = new Set();
+  for (const item of list.slice(0, MAX_SCANNED_KEY_POINTS)) {
     const point = singleLine(item, 400);
     if (!point) continue;
-    if (!cleaned.some((existing) => existing.toLowerCase() === point.toLowerCase())) {
-      cleaned.push(point);
-    }
+    const key = point.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(point);
+    if (cleaned.length >= MAX_KEY_POINTS) break;
   }
-  return cleaned.slice(0, MAX_KEY_POINTS);
+  return cleaned;
 }
 
 export function normalizeHexColor(value) {
@@ -160,7 +169,7 @@ export function normalizeBrief(input = {}) {
     : "es";
   const es = language === "es";
   const resolvedPreset = resolvePreset(source.preset);
-  const explicitFormat = FORMATS[source.format] ? source.format : null;
+  const explicitFormat = findFormat(source.format) ? source.format : null;
   const format = resolvedPreset
     ? resolvedPreset.baseFormat
     : explicitFormat || "portrait";
@@ -232,7 +241,7 @@ export function formatToSpec(formatId, presetId = null) {
   const preset = resolvePreset(presetId);
   const base = preset
     ? FORMATS[preset.baseFormat] || FORMATS.portrait
-    : FORMATS[formatId] || FORMATS.portrait;
+    : findFormat(formatId) || FORMATS.portrait;
   return preset ? applyPresetToFormat(base, preset) : base;
 }
 

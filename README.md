@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 48 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 116 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -46,6 +46,8 @@ Cada ejecución registra una bitácora de **pasadas** (`iterations`) con hallazg
 
 La última pasada debe quedar sin errores (`accepted`) para renderizar. Los avisos menores no bloqueantes quedan visibles en el historial.
 
+Si el guion sigue teniendo errores tras la revisión, el proceso se detiene antes de sintetizar voz. Si falla la revisión de duración real, no se ejecuta HyperFrames y los clips sintetizados quedan en `composition/assets/audio/` dentro del proyecto.
+
 ---
 
 ## 2. Inicio rápido
@@ -71,6 +73,33 @@ pnpm run doctor                    # comprueba motor, FFmpeg, Chrome, guion y vo
 pnpm demo                      # crea un video vertical de ~20 s en ./data/projects/
 pnpm start                     # abre el estudio local en http://127.0.0.1:4317
 ```
+
+### Modo aislado (Linux)
+
+Si prefieres que ContextReel no pueda ver el resto de tu equipo, usa el modo aislado. Necesita [bubblewrap](https://github.com/containers/bubblewrap) y que el Chrome de HyperFrames ya esté descargado:
+
+```bash
+sudo apt install bubblewrap
+pnpm exec hyperframes browser ensure      # una sola vez, con red
+scripts/sandbox.sh demo                   # sin red ni claves
+scripts/sandbox.sh create mi-brief.json
+scripts/sandbox.sh --red serve            # estudio local, ElevenLabs o LLM
+```
+
+| | Normal | Aislado | Aislado con `--red` |
+| --- | --- | --- | --- |
+| Tu carpeta personal | Accesible | Oculta, salvo los archivos que indiques | Oculta, salvo los archivos que indiques |
+| Escritura | Todo lo que permita tu usuario | Solo la carpeta de datos | Solo la carpeta de datos |
+| Red | Sí | No | Sí, incluidos los servicios de tu red local |
+| Claves de `.env` | Sí | No | Sí |
+
+El modo aislado reduce el alcance de un fallo; no es una máquina virtual. En Windows y macOS no está disponible. Usa una carpeta de datos dedicada: se rechazan tu carpeta personal, el código y las carpetas con otros archivos. No la borres mientras crea un video: el proceso se queda en bucle hasta que pulses Ctrl+C.
+
+### Qué sale de tu equipo
+
+- **Tu contenido:** solo si configuras ElevenLabs (recibe la locución) o un LLM (recibe el brief).
+- **Telemetría de HyperFrames:** desactivada por ContextReel, igual que su búsqueda de actualizaciones y sus instalaciones automáticas. Si ejecutas `hyperframes` por tu cuenta, define `HYPERFRAMES_NO_TELEMETRY=1`.
+- **Descargas:** HyperFrames baja Chrome, tipografías y, si usas Kokoro, su modelo. Puede volver a consultar Google Fonts al crear un video aunque ya las tenga. Se guardan en `~/.cache/hyperframes` y `~/.hyperframes`.
 
 `pnpm demo` usa el brief de ejemplo (4 puntos, 20 s, 720×1280, voz Kokoro en español). En una máquina con 4 núcleos el proceso completo tarda ≈ 80 s: guion, voz, dos pasadas de `hyperframes check`, render y verificación.
 
@@ -166,6 +195,8 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 ### 5.1 Motores de voz
 
 Orden automático (`CONTEXTREEL_TTS=auto`): **ElevenLabs → Kokoro local → Windows SAPI → sin locución**.
+
+El cambio automático de motor solo avanza hacia opciones locales o sin locución. Un motor que haya fallado queda fuera de las siguientes pasadas del trabajo. Si Kokoro en lote agota el tiempo, no se relanza por escena. Si falla la medición del audio, se conservan los clips y no se repite la síntesis con otro proveedor.
 
 | Motor | Requisitos | Notas |
 | --- | --- | --- |
@@ -265,8 +296,9 @@ contextreel/
 │   └── articulo-discord/      # brief.json + guion.json del video académico
 ├── docs/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
+│   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 48 pruebas unitarias/servidor + integración de render
+├── test/                      # 116 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -305,12 +337,29 @@ output/poster.jpg
 
 Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `.gitignore`).
 
+### Límites por trabajo
+
+Los valores son enteros positivos; si se dejan en blanco se usa el valor predeterminado. El plazo comienza al salir de la cola del servidor o al iniciar la creación en la CLI, e incluye guion, voz, controles, render y verificación. Los límites individuales de cada operación pueden vencer antes.
+
+| Variable | Por defecto | Máximo configurable | Qué limita |
+| --- | ---: | ---: | --- |
+| `CONTEXTREEL_JOB_TIMEOUT_MS` | 3600000 | 86400000 | Tiempo total en milisegundos (60 minutos por defecto). |
+| `CONTEXTREEL_ELEVENLABS_MAX_CHARS` | 12000 | 1000000 | Caracteres enviados a ElevenLabs entre todas las escenas, pasadas y reintentos. |
+| `CONTEXTREEL_LOCAL_TTS_MAX_CHARS` | 48000 | 1000000 | Caracteres de síntesis local acumulados, incluidos el lote y el posible respaldo por escena. |
+| `CONTEXTREEL_AUDIO_CLIP_MAX_BYTES` | 10485760 | 52428800 | Audio de ElevenLabs por respuesta (10 MiB por defecto). |
+| `CONTEXTREEL_AUDIO_MAX_BYTES` | 104857600 | 1073741824 | Audio de ElevenLabs entre todas las pasadas (100 MiB por defecto). |
+| `CONTEXTREEL_HTTP_ERROR_MAX_BYTES` | 4096 | 65536 | Cuerpo por error HTTP de ElevenLabs o del LLM. |
+| `CONTEXTREEL_LLM_MAX_BYTES` | 262144 | 1048576 | Respuesta del LLM en bytes (256 KiB por defecto); el texto del guion no puede superar 100 KiB. |
+| `CONTEXTREEL_LLM_MAX_TOKENS` | 2048 | 8192 | Tokens de salida por intento. Como máximo dos intentos (4096 tokens por defecto en total), con un único plazo de 60 segundos. |
+
+El presupuesto de caracteres no equivale al saldo de créditos del proveedor. Antes de cada pasada se comprueba si cabe el guion y cada petición descuenta caracteres antes de enviarse. Ante un error transitorio HTTP 429 o 5xx se admite un reintento si hay presupuesto; no se reenvían solicitudes tras agotar el tiempo, perder la conexión o recibir un error de cuota o autenticación. Ambos clientes rechazan redirecciones: configura la URL final del LLM.
+
 ---
 
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 48 pruebas unitarias y de servidor (sin render)
+pnpm test               # 116 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -321,6 +370,9 @@ Cobertura de las pruebas:
 - **`test/quality.test.js`**: contraste WCAG de todos los estilos y colores propios, evaluación y revisión de planes (incluido longform), tiempos reales, normalización de `check`, reparaciones de lectura/contraste/densidad y retiming.
 - **`test/scriptwriter.test.js`**: compositor local (español/inglés, contexto, compresión), guion estructurado, saneo de visuales, subtítulos por fragmentos, generación HTML/GSAP sin CDN, escapado de HTML, audio silencioso y densidades.
 - **`test/llm.test.js`**: extracción de JSON, prompt, reintento de corrección y errores HTTP.
+- **`test/security-ola-b.test.js`**: límites HTTP y de gasto, protección de claves, validación de MP3, cambio de motor, cancelación y rechazo de etapas sin invocar servicios de pago.
+- **`test/security-ola-a.test.js`** y **`test/security-ola-c.test.js`**: cola, textos y guiones hostiles, límites de duración, opciones de la CLI, cierre de procesos y topes de Kokoro.
+- **`test/sandbox.test.js`**: red, claves y archivos inaccesibles desde el modo aislado (se omite sin bubblewrap).
 - **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
 - **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
 - **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.

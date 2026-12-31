@@ -94,6 +94,9 @@ function typography(formatId, scene, density = 0, withVisual = false) {
   return { headlineSize, bodySize, capSize };
 }
 
+// Balanced partitioning is reserved for normal lines; longer ones use the linear splitter.
+const MAX_BALANCED_WORDS = 120;
+
 /**
  * Split a long narration line into balanced caption chunks that fit the caption band.
  * Single-caption scenes (short voice lines) return a one-element array.
@@ -114,7 +117,7 @@ export function splitCaptionChunks(text, format) {
   const chunkLength = (from, to) => prefixChars[to] - prefixChars[from] + (to - from - 1);
   const minChunksByWords = Math.ceil(n / maxWords);
   let best = null;
-  for (let k = minChunksByWords; k <= minChunksByWords + 5 && k <= n; k += 1) {
+  for (let k = minChunksByWords; n <= MAX_BALANCED_WORDS && k <= minChunksByWords + 5 && k <= n; k += 1) {
     const targetWords = n / k;
     const targetChars = (clean.length + (k - 1)) / k;
     const dp = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(Infinity));
@@ -122,10 +125,9 @@ export function splitCaptionChunks(text, format) {
     dp[0][0] = 0;
     for (let chunk = 1; chunk <= k; chunk += 1) {
       for (let end = chunk; end <= n; end += 1) {
-        for (let start = chunk - 1; start < end; start += 1) {
+        for (let start = Math.max(chunk - 1, end - maxWords); start < end; start += 1) {
           if (dp[chunk - 1][start] === Infinity) continue;
           const wc = end - start;
-          if (wc > maxWords) continue;
           const len = chunkLength(start, end);
           const singleLongWord = wc === 1 && words[start].length > maxChars;
           if (len > maxChars && !singleLongWord) continue;
@@ -157,7 +159,7 @@ export function splitCaptionChunks(text, format) {
   }
   if (best) return best;
 
-  // Fallback: greedy fill by words/characters (only reached for pathological inputs).
+  // Fallback: greedy fill by words/characters (very long or pathological inputs).
   const chunks = [];
   let current = [];
   const flush = () => {
