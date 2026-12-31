@@ -1,6 +1,7 @@
 import { findFormat, FORMATS } from "./brief.js";
 import { requestLlmPlan } from "./llm.js";
 import {
+  estimatePlanDuration,
   estimateSpeechSeconds,
   isSpeakable,
   lowerFirst,
@@ -259,10 +260,10 @@ function hookVoiceFor(brief, cpy, fmt, titleCandidates) {
       else if (brief.tone === "profesional") candidates.push(`${sentence(base)} Key ideas in ${d} seconds.`);
       else candidates.push(`${sentence(`Got ${d} seconds? ${cap(base)}`)}`);
     } else {
-      if (brief.tone === "energico") candidates.push(sentence(`¡Atención! ${lower(base)}`));
+      if (brief.tone === "energico") candidates.push(sentence(`¡Atención! ${cap(base)}`));
       else if (brief.tone === "didactico") candidates.push(sentence(`En ${d} segundos: ${lower(base)}`));
       else if (brief.tone === "profesional") candidates.push(`${sentence(base)} Claves en ${d} segundos.`);
-      else candidates.push(sentence(`¿Tienes ${d} segundos? ${lower(base)}`));
+      else candidates.push(sentence(`¿Tienes ${d} segundos? ${cap(base)}`));
     }
   }
   return fitVoice(candidates, fmt);
@@ -282,6 +283,20 @@ function pointVoiceFor(title, index, toneCopy, cpy, fmt) {
   }
   const voice = fitVoice(candidates, fmt);
   return { voice, connector };
+}
+
+/**
+ * Narrate the explanation instead of repeating the headline. Only whole sentences or clauses are
+ * used, so the voice never stops mid-idea; returns null when none fits.
+ */
+function detailVoiceFor(detail, cpy, fmt) {
+  const clean = stripTrailingPunctuation(detail);
+  const candidates = [clean, clean.split(/(?<=[.!?…])\s/)[0], clean.split(/[;:]\s/)[0], clean.split(/[,;:]\s/)[0]];
+  for (const candidate of candidates) {
+    const voice = cpy.capitalizeFirst(cpy.toSentence(stripTrailingPunctuation(candidate)));
+    if (wordCount(voice) >= 5 && wordCount(voice) <= fmt.voiceMaxWords && voice.length <= fmt.voiceMaxChars) return voice;
+  }
+  return null;
 }
 
 export function buildOfflinePlan(brief, format = findFormat(brief.format) || FORMATS.portrait, { variant } = {}) {
@@ -319,9 +334,12 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     },
   ];
 
+  const titleVoices = new Map();
   pointList.forEach((point, index) => {
-    const { voice, connector } = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
+    const { voice: titleVoice, connector } = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
     const hasDetail = Boolean(point.detail);
+    const detailVoice = hasDetail ? detailVoiceFor(point.detail, cpy, fmt) : null;
+    if (detailVoice) titleVoices.set(index + 1, { voice: titleVoice, connector });
     const body = hasDetail
       ? shortenText(point.detail, fmt.bodyMax)
       : cpy.syntheticDetail(index, brief, fmt);
@@ -332,9 +350,9 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
       kicker: `${cpy.pointLabel} ${String(index + 1).padStart(2, "0")}`,
       headline: shortenText(point.title, fmt.headlineMax),
       body,
-      voice,
+      voice: detailVoice || titleVoice,
       layout: "point",
-      connector,
+      ...(detailVoice ? {} : { connector }),
       syntheticDetail: !hasDetail,
       fromContext: Boolean(point.fromContext),
     });
@@ -370,6 +388,16 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     },
   };
   reindexPlan(plan, lang);
+  // Explanations take longer than headlines: go back to the short line, longest first, before the
+  // review has to drop whole points to meet the requested duration.
+  const limit = maxPlanDuration(brief, fmt);
+  while (titleVoices.size && estimatePlanDuration(plan, { language: lang }) > limit) {
+    const longest = scenes
+      .filter((scene) => titleVoices.has(scene.pointIndex))
+      .sort((a, b) => wordCount(b.voice) - wordCount(a.voice))[0];
+    Object.assign(longest, titleVoices.get(longest.pointIndex));
+    titleVoices.delete(longest.pointIndex);
+  }
   return plan;
 }
 
@@ -377,6 +405,15 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
 export function sanitizeVisual(rawVisual) {
   if (!rawVisual || typeof rawVisual !== "object") return null;
   const type = String(rawVisual.type || "").toLowerCase();
+  if (type === "terminal") {
+    const lines = Array.isArray(rawVisual.lines) ? rawVisual.lines : [];
+    const items = lines
+      .slice(0, 6)
+      .map((line) => ({ text: shortenText(String(line ?? ""), 40) }))
+      .filter((item) => item.text)
+      .map((item) => ({ ...item, command: /^[$>] /.test(item.text) }));
+    return items.length ? { type, title: shortenText(String(rawVisual.title ?? "terminal"), 28), items } : null;
+  }
   if (type === "metrics") {
     const rawItems = Array.isArray(rawVisual.items) ? rawVisual.items : [];
     const items = rawItems

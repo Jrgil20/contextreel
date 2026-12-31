@@ -259,9 +259,9 @@ export const SOCIAL_PRESETS = {
     notes:
       "Safe zones para Reels: barra superior, columna derecha de acciones y bloque inferior de usuario/descripción/audio. Incluye guía de recorte central 4:5 en la cuadrícula del perfil.",
     safeZone: {
-      top: 0.12,
+      top: 0.145,
       right: 0.17,
-      bottom: 0.27,
+      bottom: 0.355,
       left: 0.08,
     },
     profileCrop4x5: {
@@ -310,10 +310,10 @@ export const SOCIAL_PRESETS = {
     notes:
       "Safe zones más estrictas: margen derecho amplio (avatar, like, comentarios, guardar, compartir y sonido), franja superior (Siguiendo / Para ti) y bloque inferior alto (usuario, caption y pista de audio).",
     safeZone: {
-      top: 0.12,
-      right: 0.19,
-      bottom: 0.30,
-      left: 0.08,
+      top: 0.155,
+      right: 0.278,
+      bottom: 0.36,
+      left: 0.115,
     },
     durationRange: {
       min: 8,
@@ -356,9 +356,9 @@ export const SOCIAL_PRESETS = {
     notes:
       "Header superior más despejado, columna derecha inferior de acciones y bloque inferior con canal, título y botón Suscribirse. Recomendado ≤ 60 s; soporte extendido hasta 180 s.",
     safeZone: {
-      top: 0.09,
-      right: 0.17,
-      bottom: 0.26,
+      top: 0.155,
+      right: 0.18,
+      bottom: 0.355,
       left: 0.08,
     },
     durationRange: {

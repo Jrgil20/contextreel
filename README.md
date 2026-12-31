@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 116 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 123 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -183,7 +183,9 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 ```
 
 - **Modo `longform`**: se activa con `longform: true`, con `duration > 75` s o si alguna locución supera el límite corto. Permite hasta 56 palabras / 340 caracteres por escena (horizontal) y parte cada locución en fragmentos de ~9 palabras que se turnan en la banda de subtítulos con `data-start`/`data-duration` por escena.
-- **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, o `"bars"` con 2–5 barras animadas): se renderizan en el formato horizontal 16:9 como infografías a la derecha del texto. El saneador recorta valores/labels para que no rompan el diseño.
+- **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, `"bars"` con 2–5 barras animadas, o `"terminal"` con `title` y hasta 6 `lines` de 40 caracteres que aparecen una a una; las que empiezan por `$ ` o `> ` se resaltan): en 16:9 van a la derecha del texto y en vertical o cuadrado, debajo. El saneador recorta valores/labels para que no rompan el diseño.
+- **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
+- `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
 - En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
@@ -226,9 +228,9 @@ Cada preset define márgenes seguros proporcionales (escalables a 720p y 1080p),
 | **`x-feed-landscape`** ★ | 16:9 | `2026-Q4` | 8 % / 7 % / 16 % / 7 % | ≤ 120 s / 140 s / 420 s* | Prioritario X. Protege barra inferior, mute y pantalla completa; autoplay sin audio (gancho 0–2 s). |
 | **`x-feed-square`** ★ | 1:1 | `2026-Q4` | 8 % / 9 % / 17 % / 9 % | ≤ 120 s / 140 s / 420 s* | Prioritario X feed cuadrado. Protege controles inferiores y esquina de volumen/FS. |
 | **`x-vertical`** ★ | 9:16 | `2026-Q4` | 11 % / 16 % / 24 % / 8 % | ≤ 120 s / 140 s / 420 s* | Prioritario X reproductor vertical inmersivo; gancho visual claro 0–2 s. |
-| **`instagram-reels`** | 9:16 | `2026-Q4` | 12 % / 17 % / 27 % / 8 % | ≤ 90 s / 90 s / 180 s* | Incluye guía de recorte central 4:5 en la cuadrícula del perfil y columna derecha de acciones. |
-| **`tiktok`** | 9:16 | `2026-Q4` | 12 % / 19 % / 30 % / 8 % | ≤ 60 s / 180 s / 420 s* | Safe zone más estricta (Siguiendo/Para ti, columna derecha amplia y bloque inferior alto). |
-| **`youtube-shorts`** | 9:16 | `2026-Q4` | 9 % / 17 % / 26 % / 8 % | ≤ 60 s / 180 s / 180 s | Header superior más despejado, canal/título/Suscribirse abajo y tope duro de 180 s. |
+| **`instagram-reels`** | 9:16 | `2026-Q4` | 14,5 % / 17 % / 35,5 % / 8 % | ≤ 90 s / 90 s / 180 s* | Incluye guía de recorte central 4:5 en la cuadrícula del perfil y columna derecha de acciones. |
+| **`tiktok`** | 9:16 | `2026-Q4` | 15,5 % / 27,8 % / 36 % / 11,5 % | ≤ 60 s / 180 s / 420 s* | Safe zone más estricta (Siguiendo/Para ti, columna derecha amplia y bloque inferior alto). |
+| **`youtube-shorts`** | 9:16 | `2026-Q4` | 15,5 % / 18 % / 35,5 % / 8 % | ≤ 60 s / 180 s / 180 s | Header superior más despejado, canal/título/Suscribirse abajo y tope duro de 180 s. |
 
 *\*Superar el límite estándar emite un aviso; se puede habilitar explícitamente con `--extended-duration` (o la casilla de modo extendido en el estudio web).*
 
@@ -298,7 +300,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 116 pruebas unitarias/servidor + integración de render
+├── test/                      # 123 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -359,7 +361,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 116 pruebas unitarias y de servidor (sin render)
+pnpm test               # 123 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -373,6 +375,7 @@ Cobertura de las pruebas:
 - **`test/security-ola-b.test.js`**: límites HTTP y de gasto, protección de claves, validación de MP3, cambio de motor, cancelación y rechazo de etapas sin invocar servicios de pago.
 - **`test/security-ola-a.test.js`** y **`test/security-ola-c.test.js`**: cola, textos y guiones hostiles, límites de duración, opciones de la CLI, cierre de procesos y topes de Kokoro.
 - **`test/sandbox.test.js`**: red, claves y archivos inaccesibles desde el modo aislado (se omite sin bubblewrap).
+- **`test/social-quality.test.js`**: voz que explica, cortes de subtítulos, márgenes por red, panel de terminal, pronunciación y videos abandonados.
 - **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
 - **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
 - **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.

@@ -3,6 +3,7 @@ import path from "node:path";
 import { FORMATS } from "./brief.js";
 import { resolvePreset, scaleSafeZone } from "./social-presets.js";
 import {
+  isDanglingWord,
   hexToRgb,
   mixHex,
   relativeLuminance,
@@ -45,11 +46,11 @@ function headlineBaseSize(formatId, text) {
     return 38;
   }
   // portrait
-  if (len <= 14) return 72;
-  if (len <= 26) return 60;
-  if (len <= 38) return 52;
-  if (len <= 48) return 46;
-  return 40;
+  if (len <= 14) return 78;
+  if (len <= 26) return 66;
+  if (len <= 38) return 58;
+  if (len <= 48) return 52;
+  return 46;
 }
 
 function headlineVisualBaseSize(text) {
@@ -65,14 +66,14 @@ function bodyBaseSize(formatId, text) {
   const len = String(text || "").length;
   if (formatId === "landscape") return len > 110 ? 27 : 30;
   if (formatId === "square") return len > 64 ? 21 : 23;
-  return len > 72 ? 23 : 25;
+  return len > 72 ? 27 : 30;
 }
 
 function typography(formatId, scene, density = 0, withVisual = false) {
   const d = Math.max(0, Math.min(2, Number(density) || 0));
   const hlFactor = [1, 0.88, 0.8][d];
   const bodyFactor = [1, 0.92, 0.92][d];
-  const capBase = formatId === "landscape" ? 27 : formatId === "square" ? 24 : 26;
+  const capBase = formatId === "landscape" ? 27 : formatId === "square" ? 24 : 29;
   const capSize = Math.round(capBase * [1, 0.94, 0.9][d]);
   let hlBase;
   let bodyBase;
@@ -81,7 +82,7 @@ function typography(formatId, scene, density = 0, withVisual = false) {
     bodyBase = String(scene.body || "").length > 110 ? 24 : 26;
   } else if (withVisual && formatId === "portrait") {
     hlBase = Math.round(headlineBaseSize("portrait", scene.headline) * 0.84);
-    bodyBase = String(scene.body || "").length > 72 ? 20 : 22;
+    bodyBase = String(scene.body || "").length > 72 ? 24 : 26;
   } else if (withVisual && formatId === "square") {
     hlBase = Math.round(headlineBaseSize("square", scene.headline) * 0.78);
     bodyBase = 20;
@@ -117,6 +118,7 @@ export function splitCaptionChunks(text, format) {
   const chunkLength = (from, to) => prefixChars[to] - prefixChars[from] + (to - from - 1);
   const minChunksByWords = Math.ceil(n / maxWords);
   let best = null;
+  let bestCost = Infinity;
   for (let k = minChunksByWords; n <= MAX_BALANCED_WORDS && k <= minChunksByWords + 5 && k <= n; k += 1) {
     const targetWords = n / k;
     const targetChars = (clean.length + (k - 1)) / k;
@@ -136,7 +138,10 @@ export function splitCaptionChunks(text, format) {
             4 * (wc - targetWords) ** 2 +
             ((len - targetChars) / 9) ** 2 +
             (wc < Math.max(3, Math.floor(targetWords * 0.6)) ? 30 : 0) +
-            (singleLongWord ? 15 : 0);
+            (singleLongWord ? 15 : 0) +
+            // Do not leave "con", "la" or "the" hanging, and prefer to break after punctuation.
+            (end < n && isDanglingWord(words[end - 1]) ? 60 : 0) +
+            (end < n && !/[.,;:!?…]$/.test(words[end - 1]) ? 8 : 0);
           const total = dp[chunk - 1][start] + cost;
           if (total < dp[chunk][end]) {
             dp[chunk][end] = total;
@@ -145,7 +150,10 @@ export function splitCaptionChunks(text, format) {
         }
       }
     }
-    if (dp[k][n] < Infinity) {
+    // One more caption is only worth it when it avoids an awkward break.
+    if (dp[k][n] + (best ? 30 : 0) < bestCost) {
+      const isFirst = !best;
+      bestCost = dp[k][n];
       const parts = [];
       let end = n;
       for (let chunk = k; chunk >= 1; chunk -= 1) {
@@ -154,6 +162,8 @@ export function splitCaptionChunks(text, format) {
         end = start;
       }
       best = parts;
+      if (!isFirst) break;
+    } else if (best) {
       break;
     }
   }
@@ -427,18 +437,18 @@ export function buildCss(palette, format, preset = null) {
       .main.has-visual.visual-portrait .metric-value { font-size: 34px; }
       .main.has-visual.visual-portrait .metric-value.size-md { font-size: 28px; }
       .main.has-visual.visual-portrait .metric-value.size-sm { font-size: 24px; }
-      .main.has-visual.visual-portrait .metric-label { font-size: 16px; line-height: 1.2; }
+      .main.has-visual.visual-portrait .metric-label { font-size: 19px; line-height: 1.2; }
       .main.has-visual.visual-square .metric-value { font-size: 28px; }
       .main.has-visual.visual-square .metric-value.size-md { font-size: 24px; }
       .main.has-visual.visual-square .metric-value.size-sm { font-size: 20px; }
-      .main.has-visual.visual-square .metric-label { font-size: 14px; line-height: 1.2; }
+      .main.has-visual.visual-square .metric-label { font-size: 19px; line-height: 1.2; }
       .main.has-visual.visual-portrait .bars-card { padding: 12px 14px; gap: 8px; border-radius: 14px; }
       .main.has-visual.visual-portrait .bar-label,
-      .main.has-visual.visual-portrait .bar-value { font-size: 16px; }
+      .main.has-visual.visual-portrait .bar-value { font-size: 19px; }
       .main.has-visual.visual-portrait .bar-track { height: 8px; }
       .main.has-visual.visual-square .bars-card { padding: 10px 12px; gap: 6px; border-radius: 13px; }
       .main.has-visual.visual-square .bar-label,
-      .main.has-visual.visual-square .bar-value { font-size: 14px; }
+      .main.has-visual.visual-square .bar-value { font-size: 19px; }
       .main.has-visual.visual-square .bar-track { height: 7px; }
       .main.has-visual .copy {
         display: flex;
@@ -473,6 +483,13 @@ export function buildCss(palette, format, preset = null) {
         flex-direction: column;
         gap: 9px;
       }
+      .terminal-card { background: #0b0f17; border: 1px solid var(--accent-soft); border-radius: 16px; overflow: hidden; }
+      .terminal-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #171d2a; color: #cbd5e1; font-size: 19px; line-height: 1; font-weight: 600; }
+      .terminal-dot { width: 10px; height: 10px; border-radius: 50%; background: #475569; flex: 0 0 auto; }
+      .terminal-body { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+      .terminal-line { color: #cbd5e1; font-family: "JetBrains Mono", monospace; font-size: 20px; line-height: 1.35; font-weight: 400; overflow-wrap: anywhere; }
+      .terminal-line.is-command { color: #ffffff; font-weight: 700; }
+      .main.has-visual.visual-square .terminal-line { font-size: 19px; line-height: 1.25; }
       .bar-row { display: flex; flex-direction: column; gap: 4px; }
       .bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
       .bar-label { color: var(--muted); font-size: 20px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
@@ -515,10 +532,10 @@ export function buildCss(palette, format, preset = null) {
       html[data-density="1"] .main.has-visual.visual-square .metric-value { font-size: 24px; }
       html[data-density="1"] .main.has-visual.visual-portrait .metric-label,
       html[data-density="1"] .main.has-visual.visual-portrait .bar-label,
-      html[data-density="1"] .main.has-visual.visual-portrait .bar-value { font-size: 14px; }
+      html[data-density="1"] .main.has-visual.visual-portrait .bar-value { font-size: 19px; }
       html[data-density="1"] .main.has-visual.visual-square .metric-label,
       html[data-density="1"] .main.has-visual.visual-square .bar-label,
-      html[data-density="1"] .main.has-visual.visual-square .bar-value { font-size: 13px; }
+      html[data-density="1"] .main.has-visual.visual-square .bar-value { font-size: 19px; }
       html[data-density="1"] .kicker { font-size: 20px; padding: 7px 11px; }
       html[data-density="2"] .main { gap: 8px; padding: 6px 0; }
       html[data-density="2"] .kicker { font-size: 20px; padding: 6px 10px; }
@@ -557,6 +574,16 @@ function renderVisualHtml(visual, id) {
       )
       .join("");
     return `<div class="visual visual-metrics${countClass} anim-visual">${cards}</div>`;
+  }
+  if (visual.type === "terminal") {
+    const lines = visual.items
+      .map(
+        (item, index) =>
+          `<div class="terminal-line${item.command ? " is-command" : ""}" id="${id}-line-${index + 1}">${escapeHtml(item.text)}</div>`,
+      )
+      .join("");
+    const dots = '<span class="terminal-dot"></span>'.repeat(3);
+    return `<div class="visual visual-terminal anim-visual"><div class="terminal-card"><div class="terminal-head">${dots}<span>${escapeHtml(visual.title)}</span></div><div class="terminal-body">${lines}</div></div></div>`;
   }
   if (visual.type === "bars") {
     const rows = visual.items
@@ -683,6 +710,13 @@ function renderSceneTemplate(timelineScene, { brief, format, density, compositio
     animLines.push(
       `tl.fromTo("#scene-${id} .anim-visual", { y: 22 }, { y: 0, duration: 0.5, ease: "power3.out" }, 0.2);`,
     );
+    if (visual.type === "terminal") {
+      visual.items.forEach((_, index) => {
+        animLines.push(
+          `tl.fromTo("#${id}-line-${index + 1}", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.24, ease: "power2.out" }, ${num(0.35 + index * 0.28)});`,
+        );
+      });
+    }
     if (visual.type === "bars") {
       visual.items.forEach((_, index) => {
         animLines.push(

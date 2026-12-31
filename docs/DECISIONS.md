@@ -24,6 +24,14 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Modo aislado opcional en Linux:** `scripts/sandbox.sh`, con bubblewrap. Se eligió frente a Docker porque no necesita un servicio con permisos de administrador y se pudo probar de verdad.
 - **`ws` forzado a 8.23.4 o posterior (rama 8):** HyperFrames 0.10.46 arrastra la 8.23.2, con dos avisos altos. Se quita cuando HyperFrames lo resuelva.
 
+## Calidad para redes (2026-12-31)
+
+- **La voz explica en vez de repetir el titular.** El compositor local lee la explicación completa o una frase entera de ella; si el video no cabe en la duración pedida, vuelve al titular antes de quitar puntos.
+- **Un aviso de margen no recorta texto.** Antes, los avisos `outside_safe_zone` se trataban como falta de espacio y dejaban titulares sin sentido. Acortar no mueve el texto, así que ahora se informa y no se toca.
+- **Márgenes de TikTok, Reels y Shorts** alineados con las zonas de HyperFrames 0.10.46. La franja inferior vacía es deliberada: ahí van los botones y la descripción. El preset `tiktok` cumple las tres.
+- **Pronunciación solo en Kokoro en español**, comprobada con sus fonemas, no de oído. ElevenLabs y SAPI reciben el texto original.
+- **Trabajos en curso con PID:** permite distinguir un video que crea la terminal de uno abandonado.
+
 ## Límites conocidos
 
 - **Borrar la carpeta de datos durante un trabajo aislado:** la creación recursiva de carpetas de Node entra en bucle porque el punto de montaje ya no existe. No afecta al modo normal; al detener el comando se cierra todo.

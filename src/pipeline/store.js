@@ -49,6 +49,37 @@ export function readStoredProject(runtime, id) {
   }
 }
 
+/**
+ * True when a stored project says it is in progress but nobody is working on it. A PID that belongs
+ * to another user, or to this same process, cannot be the job that wrote the record.
+ */
+export function isAbandoned(project) {
+  if (project?.status !== "queued" && project?.status !== "running") return false;
+  const pid = project.pid;
+  if (!Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid) return true;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** Record as failed a job whose process ended before it could do so. */
+export function failAbandoned(runtime, project) {
+  Object.assign(project, {
+    status: "failed",
+    error: "La generación se interrumpió antes de terminar. Vuelve a lanzar el video.",
+    completedAt: new Date().toISOString(),
+  });
+  try {
+    writeJsonFile(projectPaths(runtime, project.id).projectFile, project);
+  } catch {
+    // the caller still shows it as failed
+  }
+  return project;
+}
+
 export function listStoredProjects(runtime) {
   const dir = projectsDir(runtime);
   if (!fs.existsSync(dir)) return [];

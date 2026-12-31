@@ -1,0 +1,14 @@
+{
+  "title": "Tu agente programa rápido, pero olvida tus reglas",
+  "bigIdea": "Un solo repositorio con tus skills y subagentes para Claude Code y otras herramientas.",
+  "audience": "desarrolladores que usan agentes de IA",
+  "goal": "dar a conocer dev-ai-toolkit",
+  "tone": "cercano",
+  "language": "es",
+  "preset": "tiktok",
+  "duration": 30,
+  "style": "nocturno",
+  "resolution": "1080p",
+  "cta": "Pruébalo: es código abierto",
+  "brand": { "name": "dev-ai-toolkit", "handle": "@Jrgil20" }
+}

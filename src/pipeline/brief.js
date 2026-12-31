@@ -162,6 +162,18 @@ export function normalizeHexColor(value) {
   return `#${match[1].toLowerCase()}`;
 }
 
+/** Extra respellings for the local voice: { "Vaka": "Baca" }. */
+function normalizePronunciation(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = [];
+  for (const [term, spoken] of Object.entries(value).slice(0, 40)) {
+    const key = singleLine(term, 40);
+    const text = singleLine(spoken, 80);
+    if (key && text) entries.push([key, text]);
+  }
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
 export function normalizeBrief(input = {}) {
   const source = input && typeof input === "object" ? input : {};
   const language = LANGUAGES.includes(String(source.language || "").toLowerCase().slice(0, 2))
@@ -213,6 +225,7 @@ export function normalizeBrief(input = {}) {
   let voice = singleLine(source.voice, 64) || "auto";
   if (!/^[A-Za-z0-9_-]+$/.test(voice)) voice = "auto";
   const adjustment = singleLine(source.adjustment, 400);
+  const pronunciation = normalizePronunciation(source.pronunciation);
 
   return {
     title,
@@ -234,6 +247,7 @@ export function normalizeBrief(input = {}) {
     resolution,
     adjustment,
     brand,
+    ...(pronunciation ? { pronunciation } : {}),
   };
 }
 
