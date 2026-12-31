@@ -7,6 +7,7 @@ import { createRuntime, detectCapabilities, safePublicCapabilities } from "./con
 import { DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, normalizeBrief, STYLES, TONES } from "./pipeline/brief.js";
 import { listPresetsWithFreshness, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
+import { createJobBudget } from "./pipeline/job.js";
 import {
   listStoredProjects,
   newProjectId,
@@ -189,6 +190,7 @@ export async function startServer(options = {}) {
       ? Number(options.port)
       : Number(runtime.env.CONTEXTREEL_PORT || 4317);
   const quiet = Boolean(options.quiet);
+  const createVideoImpl = options.createVideoImpl || createVideo;
 
   const capabilities = await detectCapabilities(runtime, { refresh: true });
 
@@ -264,12 +266,18 @@ export async function startServer(options = {}) {
 
   async function runJob(job) {
     try {
-      const project = await createVideo(runtime, job.brief, {
+      // Queue wait does not consume the execution budget. The worker stays occupied
+      // until cancellation has actually stopped the pipeline and its subprocesses.
+      const budget = createJobBudget(runtime);
+      const project = await createVideoImpl(runtime, job.brief, {
+        budget,
+        signal: budget.signal,
         projectId: job.id,
         script: job.script || undefined,
         scriptSource: job.script ? "api" : undefined,
         onEvent: (event) => handleJobEvent(job, event),
       });
+      if (job.status !== "completed") budget.check();
       job.project = project;
       if (job.status !== "completed") {
         job.status = "completed";
@@ -455,10 +463,12 @@ export async function startServer(options = {}) {
             return;
           }
         }
-        if (queue.length >= MAX_QUEUED_JOBS) {
+        const rejectIfFull = () => {
+          if (queue.length < MAX_QUEUED_JOBS) return false;
           sendJson(res, 429, { error: "Cola de generación llena. Espera a que terminen los trabajos en curso." });
-          return;
-        }
+          return true;
+        };
+        if (rejectIfFull()) return;
         const body = await readJsonBody(req);
         const briefInput = body && typeof body.brief === "object" && body.brief !== null ? body.brief : body;
         if (!briefInput || typeof briefInput !== "object" || Array.isArray(briefInput)) {
@@ -467,6 +477,8 @@ export async function startServer(options = {}) {
         }
         const scriptInput =
           body && body.script && typeof body.script === "object" ? body.script : null;
+        // Other requests may have filled the queue while this body was being read.
+        if (rejectIfFull()) return;
         const job = createJob(briefInput, scriptInput);
         sendJson(res, 202, { projectId: job.id, project: publicJob(job) });
         return;

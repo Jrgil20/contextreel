@@ -1,0 +1,195 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRuntime } from "../src/config.js";
+import { FORMATS, normalizeBrief } from "../src/pipeline/brief.js";
+import { readCappedBody, readErrorDetail, readLimit, redactSecrets } from "../src/pipeline/http.js";
+import { createVideo } from "../src/pipeline/index.js";
+import { BudgetError, createJobBudget } from "../src/pipeline/job.js";
+import { extractJsonObject, requestLlmPlan } from "../src/pipeline/llm.js";
+import { writePlan } from "../src/pipeline/scriptwriter.js";
+import { projectPaths, readStoredProject } from "../src/pipeline/store.js";
+import { synthesizePlan, synthesizeWithElevenLabs } from "../src/pipeline/tts.js";
+
+const brief = normalizeBrief({ title: "Tema", duration: 20, keyPoints: ["Uno", "Dos"] });
+const plan = { scenes: [{ id: "s1", voice: "Hola" }] };
+const signal = new AbortController().signal;
+const secretText = "llm-secret eleven-secret sk_1234abcd sk-5678abcd";
+const leaks = /llm-secret|eleven-secret|sk_1234|sk-5678/;
+
+function fixture(t, env = {}) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "contextreel-ola-b-"));
+  t.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
+  return {
+    dataDir, rootDir: dataDir,
+    tools: { hyperframesCli: "no-cli", ffmpegPath: "no-ffmpeg", ffprobePath: "no-ffprobe" },
+    env: { ELEVENLABS_API_KEY: "eleven-secret", ...env },
+    llm: { configured: true, apiKey: "llm-secret", model: "fake", label: "fake", baseUrl: "https://example.invalid" },
+  };
+}
+const mp3 = (size = 900) => { const b = Buffer.alloc(size); b.write("ID3"); return b; };
+const audio = (body = mp3(), type = "audio/mpeg") => new Response(body, { headers: { "Content-Type": type } });
+const caps = (selected, ...available) => ({
+  tts: { selected, available: Object.fromEntries(["elevenlabs", "kokoro", "sapi"].map((n) => [n, { available: available.includes(n) }])) },
+});
+const eleven = (runtime, fetchImpl, options = {}) =>
+  synthesizeWithElevenLabs(runtime, options.plan || plan, brief, runtime.dataDir, { fetchImpl, retryDelayMs: 0, ...options });
+function endless(status = 200, headers = {}) {
+  const state = { cancelled: false };
+  state.response = new Response(new ReadableStream({
+    pull: (c) => c.enqueue(new Uint8Array(1024).fill(97)),
+    cancel: () => { state.cancelled = true; },
+  }), { status, headers });
+  return state;
+}
+
+test("límites: rechazan valores inválidos o por encima del máximo", () => {
+  assert.equal(readLimit({ env: {} }, "X", 5, 10), 5);
+  for (const bad of ["0", "-1", "1.5", "11", "abc", "1e1"]) assert.throws(() => readLimit({ env: { X: bad } }, "X", 5, 10), /entre 1 y 10/);
+});
+
+test("HTTP: una respuesta sin fin se corta y se cancela", async () => {
+  const stream = endless();
+  await assert.rejects(readCappedBody(stream.response, 4096, signal), /supera el límite/);
+  assert.ok(stream.cancelled);
+  await assert.rejects(readCappedBody(new Response("x", { headers: { "content-length": "9999" } }), 100, signal), /supera el límite/);
+});
+
+test("HTTP: los errores no filtran claves", async (t) => {
+  const runtime = fixture(t);
+  assert.doesNotMatch(await readErrorDetail(runtime, new Response(secretText), signal), leaks);
+  assert.equal(redactSecrets({}, "disk-full, task_list y sk-5678abcd"), "disk-full, task_list y [oculto]");
+});
+
+test("LLM: límites, redirecciones y claves", async (t) => {
+  const runtime = fixture(t);
+  const calls = [];
+  const bad = async (_url, init) => { calls.push(init); return Response.json({ choices: [{ message: { content: "no-json-secreto" } }] }); };
+  await assert.rejects(requestLlmPlan(runtime, brief, FORMATS.portrait, { fetchImpl: bad }));
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((c) => c.redirect === "error" && JSON.parse(c.body).max_tokens === 2048));
+  assert.equal(calls[0].signal, calls[1].signal);
+  assert.doesNotMatch(calls[1].body, /no-json-secreto/);
+  const huge = endless();
+  await assert.rejects(requestLlmPlan(runtime, brief, FORMATS.portrait, { fetchImpl: async () => huge.response }), /supera el límite/);
+  await assert.rejects(
+    requestLlmPlan(runtime, brief, FORMATS.portrait, { fetchImpl: async () => new Response(secretText, { status: 401 }) }),
+    (e) => e.status === 401 && !leaks.test(e.message),
+  );
+});
+
+test("LLM: extracción lineal y acotada", () => {
+  assert.deepEqual(extractJsonObject('x ```json\n{"a":1}\n``` y'), { a: 1 });
+  assert.throws(() => extractJsonObject("a".repeat(100 * 1024 + 1)), /100 KiB/);
+  const start = performance.now();
+  assert.throws(() => extractJsonObject("```".repeat(30000)));
+  assert.ok(performance.now() - start < 300);
+});
+
+test("LLM: cancelar el trabajo no cae al compositor, un timeout propio sí", async (t) => {
+  const runtime = fixture(t);
+  const controller = new AbortController();
+  controller.abort(new Error("cancelado"));
+  await assert.rejects(writePlan(brief, runtime, { signal: controller.signal, fetchImpl: async () => { throw new Error("no"); } }), /cancelado/);
+  const offline = await writePlan(brief, runtime, { signal, fetchImpl: async () => { throw new DOMException("t", "TimeoutError"); } });
+  assert.equal(offline.meta.writer, "offline");
+});
+
+test("ElevenLabs: no repite el pago tras timeout o caída, y sí una vez tras 500", async (t) => {
+  for (const [failure, expected] of [
+    [() => { throw new DOMException("t", "TimeoutError"); }, 1],
+    [() => { throw new TypeError("fetch failed"); }, 1],
+    [() => new Response("x", { status: 504 }), 1],
+    [() => new Response("quota_exceeded", { status: 401 }), 1],
+    [() => new Response("x", { status: 500 }), 2],
+  ]) {
+    let calls = 0;
+    await assert.rejects(eleven(fixture(t), async (_u, init) => { calls += 1; assert.equal(init.redirect, "error"); return failure(); }));
+    assert.equal(calls, expected);
+  }
+});
+
+test("ElevenLabs: el presupuesto de caracteres incluye los reintentos", async (t) => {
+  let calls = 0;
+  const run = (max, response) => eleven(fixture(t, { CONTEXTREEL_ELEVENLABS_MAX_CHARS: max }), async () => { calls += 1; return response(); });
+  await assert.rejects(run("3", audio), BudgetError);
+  assert.equal(calls, 0);
+  await assert.rejects(run("7", () => new Response("x", { status: 500 })), BudgetError);
+  assert.equal(calls, 1);
+});
+
+test("ElevenLabs: rechaza audio enorme, de otro tipo o sin cabecera MP3", async (t) => {
+  const small = { CONTEXTREEL_AUDIO_CLIP_MAX_BYTES: "2000" };
+  const stream = endless(200, { "Content-Type": "audio/mpeg" });
+  await assert.rejects(eleven(fixture(t, small), async () => stream.response), /supera el límite/);
+  assert.ok(stream.cancelled);
+  await assert.rejects(eleven(fixture(t), async () => audio(mp3(), "text/html")), /tipo de contenido/);
+  await assert.rejects(eleven(fixture(t), async () => audio(Buffer.alloc(900))), /cabecera MP3/);
+  const two = { scenes: [{ id: "s1", voice: "Hola" }, { id: "s2", voice: "Hola" }] };
+  await assert.rejects(eleven(fixture(t, { CONTEXTREEL_AUDIO_MAX_BYTES: "1800" }), async () => audio(mp3(1000)), { plan: two }), BudgetError);
+});
+
+test("voz: el fallback conserva los MP3 pagados y no repite motores fallidos", async (t) => {
+  const runtime = fixture(t);
+  const budget = createJobBudget(runtime);
+  const tried = [];
+  const providers = {
+    elevenlabs: (_r, _p, _b, dir) => { tried.push("elevenlabs"); fs.writeFileSync(path.join(dir, "s1.mp3"), mp3()); throw new Error(secretText); },
+    kokoro: () => { tried.push("kokoro"); return { provider: "kokoro", perScene: [] }; },
+  };
+  const options = { budget, providers, caps: caps("elevenlabs", "elevenlabs", "kokoro") };
+  const first = await synthesizePlan(runtime, plan, brief, runtime.dataDir, options);
+  assert.equal(first.fallback.to, "kokoro");
+  assert.doesNotMatch(JSON.stringify(first), leaks);
+  assert.ok(fs.existsSync(path.join(runtime.dataDir, "assets/audio/s1.mp3")));
+  await synthesizePlan(runtime, plan, brief, runtime.dataDir, options);
+  assert.deepEqual(tried, ["elevenlabs", "kokoro", "kokoro"]);
+});
+
+test("voz: un fallo local nunca sube a un motor de pago y el presupuesto detiene todo", async (t) => {
+  const runtime = fixture(t);
+  const tried = [];
+  const base = { caps: caps("kokoro", "elevenlabs", "kokoro") };
+  const result = await synthesizePlan(runtime, plan, brief, runtime.dataDir, {
+    ...base, providers: { elevenlabs: () => tried.push("pago"), kokoro: () => { throw new Error("x"); } },
+  });
+  assert.equal(result.provider, "silent");
+  await assert.rejects(synthesizePlan(runtime, plan, brief, runtime.dataDir, {
+    ...base, providers: { kokoro: () => { throw new BudgetError("tope"); } },
+  }), /tope/);
+  assert.deepEqual(tried, []);
+});
+
+test("trabajo: el plazo común se distingue de la cancelación", async (t) => {
+  const budget = createJobBudget(fixture(t, { CONTEXTREEL_JOB_TIMEOUT_MS: "20" }));
+  budget.check();
+  // AbortSignal timers do not keep the process alive on their own.
+  await new Promise((resolve) => { setTimeout(resolve, 60); });
+  assert.throws(() => budget.check(), /tiempo máximo del trabajo/);
+  const controller = new AbortController();
+  const cancelled = createJobBudget(fixture(t), controller.signal);
+  controller.abort();
+  assert.throws(() => cancelled.check(), /se canceló/);
+});
+
+const video = (t, env, options) => {
+  const { dataDir } = fixture(t);
+  const runtime = createRuntime({ dataDir, useDotEnv: false, env: { PATH: process.env.PATH, ...env } });
+  return { runtime, run: () => createVideo(runtime, brief, { projectId: "prueba-b", ...options }) };
+};
+
+test("pipeline: un motor forzado no disponible da un error claro antes de escribir el guion", async (t) => {
+  const { runtime, run } = video(t, { CONTEXTREEL_TTS: "elevenlabs" });
+  await assert.rejects(run(), /motor de voz forzado \(elevenlabs\) no está disponible/);
+  assert.equal(readStoredProject(runtime, "prueba-b").status, "failed");
+});
+
+test("pipeline: un guion no aprobado se detiene antes de la voz", async (t) => {
+  const { runtime, run } = video(t, { CONTEXTREEL_TTS: "silent" }, {
+    maxPlanPasses: 1, script: { scenes: [{ headline: "T".repeat(80), voice: "Uno" }, { headline: "B", voice: "Dos" }] },
+  });
+  await assert.rejects(run(), /calidad de guion no aprobado/);
+  assert.ok(!fs.existsSync(path.join(projectPaths(runtime, "prueba-b").compositionDir, "assets", "audio")));
+});

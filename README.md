@@ -46,6 +46,8 @@ Cada ejecución registra una bitácora de **pasadas** (`iterations`) con hallazg
 
 La última pasada debe quedar sin errores (`accepted`) para renderizar. Los avisos menores no bloqueantes quedan visibles en el historial.
 
+Si el guion sigue teniendo errores tras la revisión, el proceso se detiene antes de sintetizar voz. Si falla la revisión de duración real, no se ejecuta HyperFrames y los clips sintetizados quedan en `composition/assets/audio/` dentro del proyecto.
+
 ---
 
 ## 2. Inicio rápido
@@ -166,6 +168,8 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 ### 5.1 Motores de voz
 
 Orden automático (`CONTEXTREEL_TTS=auto`): **ElevenLabs → Kokoro local → Windows SAPI → sin locución**.
+
+El cambio automático de motor solo avanza hacia opciones locales o sin locución. Un motor que haya fallado queda fuera de las siguientes pasadas del trabajo. Si Kokoro en lote agota el tiempo, no se relanza por escena. Si falla la medición del audio, se conservan los clips y no se repite la síntesis con otro proveedor.
 
 | Motor | Requisitos | Notas |
 | --- | --- | --- |
@@ -305,6 +309,23 @@ output/poster.jpg
 
 Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `.gitignore`).
 
+### Límites por trabajo
+
+Los valores son enteros positivos; si se dejan en blanco se usa el valor predeterminado. El plazo comienza al salir de la cola del servidor o al iniciar la creación en la CLI, e incluye guion, voz, controles, render y verificación. Los límites individuales de cada operación pueden vencer antes.
+
+| Variable | Por defecto | Máximo configurable | Qué limita |
+| --- | ---: | ---: | --- |
+| `CONTEXTREEL_JOB_TIMEOUT_MS` | 3600000 | 86400000 | Tiempo total en milisegundos (60 minutos por defecto). |
+| `CONTEXTREEL_ELEVENLABS_MAX_CHARS` | 12000 | 1000000 | Caracteres enviados a ElevenLabs entre todas las escenas, pasadas y reintentos. |
+| `CONTEXTREEL_LOCAL_TTS_MAX_CHARS` | 48000 | 1000000 | Caracteres de síntesis local acumulados, incluidos el lote y el posible respaldo por escena. |
+| `CONTEXTREEL_AUDIO_CLIP_MAX_BYTES` | 10485760 | 52428800 | Audio de ElevenLabs por respuesta (10 MiB por defecto). |
+| `CONTEXTREEL_AUDIO_MAX_BYTES` | 104857600 | 1073741824 | Audio de ElevenLabs entre todas las pasadas (100 MiB por defecto). |
+| `CONTEXTREEL_HTTP_ERROR_MAX_BYTES` | 4096 | 65536 | Cuerpo por error HTTP de ElevenLabs o del LLM. |
+| `CONTEXTREEL_LLM_MAX_BYTES` | 262144 | 1048576 | Respuesta del LLM en bytes (256 KiB por defecto); el texto del guion no puede superar 100 KiB. |
+| `CONTEXTREEL_LLM_MAX_TOKENS` | 2048 | 8192 | Tokens de salida por intento. Como máximo dos intentos (4096 tokens por defecto en total), con un único plazo de 60 segundos. |
+
+El presupuesto de caracteres no equivale al saldo de créditos del proveedor. Antes de cada pasada se comprueba si cabe el guion y cada petición descuenta caracteres antes de enviarse. Ante un error transitorio HTTP 429 o 5xx se admite un reintento si hay presupuesto; no se reenvían solicitudes tras agotar el tiempo, perder la conexión o recibir un error de cuota o autenticación. Ambos clientes rechazan redirecciones: configura la URL final del LLM.
+
 ---
 
 ## 10. Pruebas y verificación
@@ -321,6 +342,7 @@ Cobertura de las pruebas:
 - **`test/quality.test.js`**: contraste WCAG de todos los estilos y colores propios, evaluación y revisión de planes (incluido longform), tiempos reales, normalización de `check`, reparaciones de lectura/contraste/densidad y retiming.
 - **`test/scriptwriter.test.js`**: compositor local (español/inglés, contexto, compresión), guion estructurado, saneo de visuales, subtítulos por fragmentos, generación HTML/GSAP sin CDN, escapado de HTML, audio silencioso y densidades.
 - **`test/llm.test.js`**: extracción de JSON, prompt, reintento de corrección y errores HTTP.
+- **`test/security-ola-b.test.js`**: límites HTTP y de gasto, protección de claves, validación de MP3, cambio de motor, cancelación y rechazo de etapas sin invocar servicios de pago.
 - **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
 - **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
 - **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.

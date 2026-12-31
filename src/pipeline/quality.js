@@ -1,4 +1,4 @@
-import { FORMATS } from "./brief.js";
+import { findFormat, FORMATS } from "./brief.js";
 import { resolvePreset, scaleSafeZone } from "./social-presets.js";
 
 // ---------------------------------------------------------------------------
@@ -13,13 +13,33 @@ export function wordCount(text) {
   return wordsOf(text).length;
 }
 
+const TRAILING_PUNCTUATION = /[\s,;:.\-–—]/u;
+
+/** Linear on purpose: a `[...]+$` regex backtracks quadratically on long punctuation runs. */
+export function trimTrailingPunctuation(text) {
+  const source = String(text || "");
+  let end = source.length;
+  while (end > 0 && TRAILING_PUNCTUATION.test(source[end - 1])) end -= 1;
+  return source.slice(0, end).trim();
+}
+
+/** True when a voice engine has something to say: at least one letter or digit. */
+export function isSpeakable(text) {
+  return /[\p{L}\p{N}]/u.test(String(text || ""));
+}
+
+/** First word with letters or digits, used when loose punctuation would leave the text empty. */
+function firstSpokenWord(text) {
+  return trimTrailingPunctuation(wordsOf(text).find(isSpeakable));
+}
+
 export function shortenText(text, max) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= max) return clean;
   let cut = clean.slice(0, Math.max(0, max - 1));
   const lastSpace = cut.lastIndexOf(" ");
   if (lastSpace > Math.max(6, Math.floor(max * 0.45))) cut = cut.slice(0, lastSpace);
-  cut = cut.replace(/[\s,;:.\-–—]+$/u, "").trim();
+  cut = trimTrailingPunctuation(cut);
   if (!cut) cut = clean.slice(0, max);
   return cut;
 }
@@ -28,9 +48,9 @@ export function trimToCharLimit(text, maxChars) {
   const clean = String(text || "").replace(/\s+/g, " ").trim();
   if (clean.length <= maxChars) return clean;
   let cut = shortenText(clean, maxChars);
-  cut = cut.replace(/[\s,;:.\-–—]+$/u, "").trim();
-  if (!cut) return cut;
-  return /[.!?…]$/.test(cut) ? cut : `${cut}.`;
+  cut = trimTrailingPunctuation(cut);
+  if (!isSpeakable(cut)) cut = firstSpokenWord(clean).slice(0, maxChars);
+  return !cut || /[.!?…]$/.test(cut) || cut.length >= maxChars ? cut : `${cut}.`;
 }
 
 const DANGLING_WORDS = new Set([
@@ -47,7 +67,8 @@ export function truncateWords(text, maxWords) {
   while (kept.length > 1 && DANGLING_WORDS.has(kept[kept.length - 1].toLowerCase().replace(/[^\p{L}]/gu, ""))) {
     kept.pop();
   }
-  let out = kept.join(" ").replace(/[\s,;:.\-–—]+$/u, "").trim();
+  let out = trimTrailingPunctuation(kept.join(" "));
+  if (!isSpeakable(out)) out = firstSpokenWord(clean);
   if (out && !/[.!?…]$/.test(out)) out += ".";
   return out;
 }
@@ -197,7 +218,7 @@ export const STYLE_PRESETS = {
 };
 
 export function styleForBrief(brief) {
-  if (brief.style && brief.style !== "auto" && STYLE_PRESETS[brief.style]) return brief.style;
+  if (brief.style && brief.style !== "auto" && Object.hasOwn(STYLE_PRESETS, brief.style)) return brief.style;
   if (brief.tone === "energico") return "coral";
   if (brief.tone === "didactico") return "menta";
   if (brief.tone === "profesional") return "papel";
@@ -325,9 +346,32 @@ export function allowedDuration(targetDuration) {
   return Number(targetDuration) * 1.2 + 0.8;
 }
 
-export function estimatePlanDuration(plan, { language = plan.language || "es" } = {}) {
+/** Shortest time a scene stays on screen, whatever its voice line lasts. */
+export const MIN_SCENE_DURATION = 2.7;
+
+function presetHardMax(brief, format) {
+  return resolvePreset(brief.preset || format?.presetId)?.durationRange?.hardMax ?? Infinity;
+}
+
+/** Longest plan allowed: the brief's own margin, never beyond what the social network accepts. */
+export function maxPlanDuration(brief, format) {
+  return Math.min(allowedDuration(brief.duration), presetHardMax(brief, format));
+}
+
+/** Same limit once the real voice is measured, with a small rounding margin. */
+function maxTimelineDuration(brief, format) {
+  return round2(Math.min(allowedDuration(brief.duration) + 0.25, presetHardMax(brief, format)));
+}
+
+/** `speechScale` corrects the estimate with the pace measured on real audio. */
+export function estimatePlanDuration(plan, { language = plan.language || "es", speechScale = 1 } = {}) {
   return (plan.scenes || []).reduce(
-    (sum, scene) => sum + estimateSpeechSeconds(scene.voice, language, 1) + scenePad(scene),
+    (sum, scene) =>
+      sum +
+      Math.max(
+        MIN_SCENE_DURATION,
+        estimateSpeechSeconds(scene.voice, language, 1) * speechScale + scenePad(scene),
+      ),
     0,
   );
 }
@@ -403,7 +447,7 @@ export function checkSafeZoneFit(scene, format, preset, density = 0) {
   };
 }
 
-export function evaluatePlan(plan, brief, format = FORMATS[brief.format] || FORMATS.portrait, options = {}) {
+export function evaluatePlan(plan, brief, format = findFormat(brief.format) || FORMATS.portrait, options = {}) {
   const preset = options.preset || resolvePreset(brief.preset || format.presetId);
   const fmt = format;
   const density = Math.max(0, Math.min(2, Number(options.density) || 0));
@@ -563,7 +607,7 @@ function compressLongestVoice(plan, language, changeSink) {
  * Apply deterministic fixes for the issues found in a plan pass.
  * `options.durationLimit` overrides the estimated-duration ceiling (used after actual TTS timing).
  */
-export function revisePlan(planInput, brief, issues, format = FORMATS[brief.format] || FORMATS.portrait, options = {}) {
+export function revisePlan(planInput, brief, issues, format = findFormat(brief.format) || FORMATS.portrait, options = {}) {
   const fmt = format;
   const plan = structuredClone(planInput);
   const changes = [];
@@ -627,16 +671,16 @@ export function revisePlan(planInput, brief, issues, format = FORMATS[brief.form
 
   // 2. Duration compression (only when the plan exceeds the ceiling).
   const limit =
-    Number.isFinite(options.durationLimit) ? options.durationLimit : allowedDuration(brief.duration);
-  const estimate = () => estimatePlanDuration(plan, { language });
+    Number.isFinite(options.durationLimit) ? options.durationLimit : maxPlanDuration(brief, fmt);
+  const estimate = () => estimatePlanDuration(plan, { language, speechScale: options.speechScale });
   const hasDurationIssue = issues.some((issue) => issue.code === "DURATION_OVER_TARGET");
-  const wantsCompression = options.forceDuration || hasDurationIssue || estimate() > limit + 0.005;
+  const wantsCompression = options.forceDuration || hasDurationIssue || estimate() > limit;
 
   if (wantsCompression) {
     // 2a. Remove spoken connectors ("Primero,", "Segundo,"...).
-    if (estimate() > limit + 0.005) {
+    if (estimate() > limit) {
       for (const scene of plan.scenes) {
-        if (estimate() <= limit + 0.005) break;
+        if (estimate() <= limit) break;
         if (scene.role !== "point" || !scene.connector) continue;
         const connector = scene.connector;
         const prefix = new RegExp(`^${connector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i");
@@ -655,7 +699,7 @@ export function revisePlan(planInput, brief, issues, format = FORMATS[brief.form
     }
 
     // 2b. Drop point scenes from the end (keeping at least one point + hook + CTA).
-    while (estimate() > limit + 0.005) {
+    while (estimate() > limit) {
       const pointScenes = plan.scenes.filter((scene) => scene.role === "point");
       if (pointScenes.length <= 1) break;
       const dropped = pointScenes[pointScenes.length - 1];
@@ -671,9 +715,8 @@ export function revisePlan(planInput, brief, issues, format = FORMATS[brief.form
     }
 
     // 2c. Last resort: compress the longest remaining voice line.
-    let guard = 0;
-    while (estimate() > limit + 0.005 && guard < 12) {
-      guard += 1;
+    // Every step removes words, so this ends when the plan fits or nothing is left to shorten.
+    while (estimate() > limit) {
       if (!compressLongestVoice(plan, language, changes)) break;
     }
   }
@@ -685,9 +728,9 @@ export function revisePlan(planInput, brief, issues, format = FORMATS[brief.form
 // Actual timing evaluation (after TTS)
 // ---------------------------------------------------------------------------
 
-export function evaluateTiming(timeline, brief, format = FORMATS[brief.format] || FORMATS.portrait) {
+export function evaluateTiming(timeline, brief, format = findFormat(brief.format) || FORMATS.portrait) {
   const issues = [];
-  const allowed = allowedDuration(brief.duration) + 0.25;
+  const allowed = maxTimelineDuration(brief, format);
   const metrics = {
     totalDuration: round2(timeline.totalDuration),
     targetDuration: brief.duration,
@@ -769,7 +812,7 @@ export function extractSceneId(selector) {
 }
 
 function readingTimeNeeded(finding, scene) {
-  const message = String(finding.message || "");
+  const message = String(finding.message || "").slice(0, 2000);
   const match = message.match(/on screen\s+([\d.]+)\s*s[\s\S]*?under (?:its|the)\s+([\d.]+)\s*s/i);
   if (match) {
     const onScreen = Number(match[1]);
@@ -789,13 +832,19 @@ function readingTimeNeeded(finding, scene) {
 /**
  * Add silent breathing room at the end of scenes flagged as `line_unread`, shifting later scenes
  * and retiming the whole timeline. Voice/audio clips stay untouched (their start times are
- * recomputed from the timeline by the composition builder).
+ * recomputed from the timeline by the composition builder). When the boosts do not fit in
+ * `maxTotal`, all of them shrink in the same proportion.
  */
-export function retimeWithReadingBoosts(timelineInput, boosts) {
+export function retimeWithReadingBoosts(timelineInput, boosts, maxTotal = Infinity) {
   const timeline = structuredClone(timelineInput);
   const applied = [];
+  const requested = timeline.scenes.reduce((sum, scene) => sum + (boosts[scene.id] || 0), 0);
+  const available = Math.max(0, maxTotal - timeline.totalDuration);
+  const scale = requested > available ? available / requested : 1;
   for (const scene of timeline.scenes) {
-    const extra = boosts[scene.id];
+    const wanted = boosts[scene.id] || 0;
+    // Round down when shrinking so the total never goes over the limit by a few hundredths.
+    const extra = scale < 1 ? Math.floor(wanted * scale * 100) / 100 : wanted;
     if (!extra) continue;
     scene.duration = round2(scene.duration + extra);
     applied.push({ sceneId: scene.id, extraSeconds: round2(extra) });
@@ -818,7 +867,7 @@ export function retimeWithReadingBoosts(timelineInput, boosts) {
 export function planVisualRepairs(
   visualEval,
   state,
-  { plan, timeline, brief, format = FORMATS[brief.format] || FORMATS.portrait },
+  { plan, timeline, brief, format = findFormat(brief.format) || FORMATS.portrait },
 ) {
   const nextState = { density: 0, forceHighContrast: false, trimPass: 0, ...state };
   const workingPlan = structuredClone(plan);
@@ -856,11 +905,15 @@ export function planVisualRepairs(
       boosts[sceneId] = Math.max(boosts[sceneId] || 0, needed);
     }
     if (Object.keys(boosts).length) {
-      const { timeline: retimed, applied } = retimeWithReadingBoosts(workingTimeline, boosts);
+      const { timeline: retimed, applied } = retimeWithReadingBoosts(
+        workingTimeline,
+        boosts,
+        maxTimelineDuration(brief, format),
+      );
       workingTimeline = retimed;
       const totalExtra = applied.reduce((sum, item) => sum + item.extraSeconds, 0);
       const detailParts = applied.map((item) => `${item.sceneId} +${item.extraSeconds.toFixed(2)} s`);
-      changes.push({
+      if (applied.length) changes.push({
         code: "READING_TIME_ADDED",
         action: "extend_scene_reading_time",
         detail: `Se amplió la permanencia de ${applied.length} escena(s) (${detailParts.join(", ")}) para que el texto se pueda leer con calma; duración total +${totalExtra.toFixed(2)} s.`,

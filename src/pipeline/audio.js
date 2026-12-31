@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import { childEnv } from "../config.js";
 import { runCommand } from "./proc.js";
-import { estimateSpeechSeconds, round2, scenePad } from "./quality.js";
+import { estimateSpeechSeconds, MIN_SCENE_DURATION, round2, scenePad } from "./quality.js";
+
+// Capture caps: probe JSON and `-loglevel error` output are tiny unless the input is hostile.
+const PROBE_MAX_BYTES = 4 * 1024 * 1024;
+const POSTER_MAX_BYTES = 1024 * 1024;
 
 export function requireFfmpeg(runtime) {
   const { ffmpegPath, ffprobePath } = runtime.tools;
@@ -12,14 +17,26 @@ export function requireFfmpeg(runtime) {
   );
 }
 
-export async function probeMedia(runtime, file) {
+export async function probeMedia(runtime, file, { signal, timeoutMs = 30000 } = {}) {
   requireFfmpeg(runtime);
   if (!fs.existsSync(file)) throw new Error(`No existe el archivo multimedia: ${file}`);
   const res = await runCommand(
     runtime.tools.ffprobePath,
-    ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", file],
-    { env: runtime.env, timeoutMs: 30000 },
+    ["-v", "error", "-protocol_whitelist", "file", "-print_format", "json", "-show_format", "-show_streams", file],
+    { env: childEnv(runtime), timeoutMs, signal, maxBytes: PROBE_MAX_BYTES },
   );
+  const interrupted =
+    (res.aborted && "se canceló") ||
+    (res.timedOut && "agotó el tiempo") ||
+    (res.outputExceeded && "produjo una salida demasiado grande");
+  if (interrupted) {
+    const error = new Error(`El análisis con ffprobe de ${path.basename(file)} ${interrupted}.`);
+    throw Object.assign(error, {
+      aborted: res.aborted,
+      timedOut: res.timedOut,
+      outputExceeded: res.outputExceeded,
+    });
+  }
   if (res.code !== 0) {
     throw new Error(`ffprobe falló para ${path.basename(file)}: ${(res.stderr || "error desconocido").trim().slice(0, 300)}`);
   }
@@ -54,8 +71,8 @@ export async function probeMedia(runtime, file) {
   };
 }
 
-export async function probeAudioDuration(runtime, file) {
-  const info = await probeMedia(runtime, file);
+export async function probeAudioDuration(runtime, file, { signal, timeoutMs } = {}) {
+  const info = await probeMedia(runtime, file, { signal, timeoutMs });
   if (!info.hasAudio) throw new Error(`El archivo ${path.basename(file)} no contiene audio.`);
   if (!Number.isFinite(info.duration) || info.duration <= 0.05) {
     throw new Error(`El audio ${path.basename(file)} tiene una duración inválida (${info.duration}).`);
@@ -63,7 +80,6 @@ export async function probeAudioDuration(runtime, file) {
   return info.duration;
 }
 
-const MIN_SCENE_DURATION = 2.7;
 
 /**
  * Turn a plan + audio result into an absolute timeline. Scene durations come from the
@@ -110,14 +126,14 @@ export function buildTimeline(plan, audioResult, brief, format) {
   };
 }
 
-export async function extractPoster(runtime, videoFile, outFile, atSeconds = 1.0) {
+export async function extractPoster(runtime, videoFile, outFile, atSeconds = 1.0, { signal, timeoutMs = 60000 } = {}) {
   requireFfmpeg(runtime);
   try {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
     const res = await runCommand(
       runtime.tools.ffmpegPath,
-      ["-y", "-hide_banner", "-loglevel", "error", "-ss", String(Math.max(0, atSeconds)), "-i", videoFile, "-frames:v", "1", "-q:v", "3", outFile],
-      { env: runtime.env, timeoutMs: 60000 },
+      ["-y", "-hide_banner", "-loglevel", "error", "-ss", String(Math.max(0, atSeconds)), "-protocol_whitelist", "file", "-i", videoFile, "-frames:v", "1", "-q:v", "3", outFile],
+      { env: childEnv(runtime), timeoutMs, signal, maxBytes: POSTER_MAX_BYTES },
     );
     return res.code === 0 && fs.existsSync(outFile) && fs.statSync(outFile).size > 0;
   } catch {
@@ -132,7 +148,11 @@ export function outputDimensions(format, resolution = "720p") {
   return hd ? { width: 1080, height: 1080 } : { width: 720, height: 720 };
 }
 
-export async function verifyRenderedVideo(runtime, file, { format, resolution = "720p", expectedDuration, hasAudio }) {
+export async function verifyRenderedVideo(
+  runtime,
+  file,
+  { format, resolution = "720p", expectedDuration, hasAudio, signal, timeoutMs },
+) {
   const expected = outputDimensions(format, resolution);
   const checks = [];
   if (!fs.existsSync(file)) {
@@ -142,7 +162,7 @@ export async function verifyRenderedVideo(runtime, file, { format, resolution = 
       problems: ["El MP4 no existe."],
     };
   }
-  const info = await probeMedia(runtime, file);
+  const info = await probeMedia(runtime, file, { signal, timeoutMs });
   const sizeOk = info.sizeBytes > 5000;
   checks.push({ id: "size", ok: sizeOk, detail: `${Math.round(info.sizeBytes / 1024)} KB` });
   const videoOk = info.hasVideo && info.videoCodec === "h264";

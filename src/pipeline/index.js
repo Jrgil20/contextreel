@@ -5,11 +5,12 @@ import { FORMATS, formatToSpec, normalizeBrief } from "./brief.js";
 import { checkPresetFreshness, resolvePreset } from "./social-presets.js";
 import { buildOfflinePlan, writePlan } from "./scriptwriter.js";
 import {
-  allowedDuration,
   computePalette,
   estimatePlanDuration,
+  estimateSpeechSeconds,
   evaluatePlan,
   evaluateTiming,
+  maxPlanDuration,
   normalizeCheckReport,
   planVisualRepairs,
   revisePlan,
@@ -19,6 +20,7 @@ import { synthesizePlan, requireEngine } from "./tts.js";
 import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
 import { writeComposition } from "./composition.js";
 import { runCheck, renderComposition } from "./hyperframes.js";
+import { createJobBudget } from "./job.js";
 import {
   newProjectId,
   projectPaths,
@@ -27,6 +29,16 @@ import {
 
 function cleanError(error) {
   return String(error?.message || error || "Error desconocido");
+}
+
+function requireAccepted(evaluation, stage) {
+  const issue = evaluation?.issues.find((item) => item.severity === "error");
+  if (!evaluation || issue) {
+    const detail = issue?.code === "DURATION_OVER_TARGET"
+      ? `duración de ${issue.data.estimated} s, límite de ${issue.data.allowed} s. Acorta el guion o aumenta la duración objetivo.`
+      : issue?.message || "no se ejecutó la revisión.";
+    throw new Error(`Control de calidad de ${stage} no aprobado: ${detail}`);
+  }
 }
 
 function syncTimelineVisuals(timeline, plan) {
@@ -73,6 +85,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
     maxVoicePasses = 2,
     maxVisualPasses = 3,
     overwrite = true,
+    budget = createJobBudget(runtime, options.signal),
   } = options;
   const createdAt = new Date().toISOString();
   const startedAt = Date.now();
@@ -122,8 +135,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
     emit("iteration", { iteration: entry });
   };
 
-  let failedError = null;
   try {
+    budget.check();
     progress("contexto", 4, "Contexto recibido. Preparando guion, voz y composición…", {
       format: format.id,
       durationTarget: brief.duration,
@@ -132,6 +145,11 @@ export async function createVideo(runtime, briefInput, options = {}) {
     requireEngine(runtime);
     requireFfmpeg(runtime);
     const caps = await detectCapabilities(runtime);
+    budget.check();
+    const preference = runtime.ttsPreference || "auto";
+    if (caps.tts.forcedUnavailable || (preference !== "auto" && caps.tts.selected !== preference)) {
+      throw new Error(`El motor de voz forzado (${preference}) no está disponible. Revisa CONTEXTREEL_TTS y sus requisitos.`);
+    }
     emit("info", {
       message: `Motor: HyperFrames ${runtime.tools.hyperframesVersion || ""} + FFmpeg. Guion: ${runtime.llm.label}. Voz: ${caps.tts.selectionReason}`,
     });
@@ -142,6 +160,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
     progress("guion", 10, `Redactando guion con contexto (${runtime.llm.label})…`);
     let plan = await writePlan(brief, runtime, {
       fetchImpl,
+      signal: budget.signal,
       useLlm: options.useLlm !== false,
       script,
       scriptSource,
@@ -159,7 +178,9 @@ export async function createVideo(runtime, briefInput, options = {}) {
     // ------------------------------------------------------------------
     // 2. Stage A: plan pass + deterministic auto-revision loop
     // ------------------------------------------------------------------
+    let evaluation = null;
     for (let attempt = 0; attempt < maxPlanPasses; attempt += 1) {
+      budget.check();
       progress(
         "guion",
         13 + attempt * 2,
@@ -167,7 +188,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
           ? "Revisando longitudes, legibilidad y duración estimada del guion…"
           : `Verificando correcciones de guion (pasada ${attempt + 1}/${maxPlanPasses})…`,
       );
-      const evaluation = evaluatePlan(plan, brief, format, { preset });
+      evaluation = evaluatePlan(plan, brief, format, { preset });
       const canRetry = attempt < maxPlanPasses - 1;
       let nextPlan = plan;
       let repairChanges = [];
@@ -198,13 +219,17 @@ export async function createVideo(runtime, briefInput, options = {}) {
       plan = nextPlan;
     }
 
+    requireAccepted(evaluation, "guion");
+
     // ------------------------------------------------------------------
     // 3. Stage B: audio-first voice synthesis + actual timing pass
     // ------------------------------------------------------------------
     let audioResult = null;
     let timeline = null;
     let timingEval = null;
+    let voiceCaps = caps;
     for (let attempt = 0; attempt < maxVoicePasses; attempt += 1) {
+      budget.check();
       progress(
         "voz",
         28,
@@ -218,8 +243,12 @@ export async function createVideo(runtime, briefInput, options = {}) {
           else if (ev.type === "warning") emit("warning", { message: ev.message });
         },
         fetchImpl,
-        caps,
+        caps: voiceCaps,
+        budget,
       });
+      if (audioResult.fallback) {
+        voiceCaps = { ...caps, tts: { ...caps.tts, selected: audioResult.provider } };
+      }
       timeline = buildTimeline(plan, audioResult, brief, format);
       timingEval = evaluateTiming(timeline, brief, format);
       const canRetry = attempt < maxVoicePasses - 1;
@@ -227,13 +256,18 @@ export async function createVideo(runtime, briefInput, options = {}) {
       let repairChanges = [];
       let didRepair = false;
       if (!timingEval.passed && canRetry) {
-        const currentEstimate = estimatePlanDuration(plan, { language: brief.language });
-        const durationLimit = Math.min(
-          allowedDuration(brief.duration) - 0.5,
-          Math.max(6, currentEstimate - 0.6),
+        // Shorten for the measured pace: a second pass that is still too long only wastes quota.
+        const spoken = timeline.scenes.reduce((sum, scene) => sum + scene.audioDuration, 0);
+        const estimated = plan.scenes.reduce(
+          (sum, scene) => sum + estimateSpeechSeconds(scene.voice, brief.language),
+          0,
         );
+        const speechScale = spoken > 0 && estimated > 0 ? spoken / estimated : 1;
+        const currentEstimate = estimatePlanDuration(plan, { language: brief.language, speechScale });
+        const durationLimit = Math.min(maxPlanDuration(brief, format) - 0.5, currentEstimate - 0.6);
         const revision = revisePlan(plan, brief, timingEval.issues, format, {
           durationLimit,
+          speechScale,
           forceDuration: true,
         });
         if (revision.changed) {
@@ -267,6 +301,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
       plan = nextPlan;
     }
 
+    requireAccepted(timingEval, "voz y duración real");
+
     // ------------------------------------------------------------------
     // 4. Stage C: composition + HyperFrames check + visual auto-repair loop
     // ------------------------------------------------------------------
@@ -275,6 +311,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
     let latestCheck = null;
     let palette = initialPalette;
     for (let attempt = 0; attempt < maxVisualPasses; attempt += 1) {
+      budget.check();
       progress(
         "composicion",
         45 + attempt * 5,
@@ -299,7 +336,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
         48 + attempt * 5,
         `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft) · pasada ${attempt + 1}…`,
       );
-      latestCheck = await runCheck(runtime, paths.compositionDir);
+      latestCheck = await runCheck(runtime, paths.compositionDir, budget.limit(240000));
+      budget.check();
       writeJsonFile(path.join(paths.reportsDir, `check-${attempt + 1}.json`), latestCheck.report);
       visualEval = normalizeCheckReport(latestCheck.report);
       const canRetry = attempt < maxVisualPasses - 1;
@@ -370,6 +408,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
       `Renderizando MP4 ${brief.resolution === "1080p" ? "Full HD 1080p" : "ligero 720p"} con HyperFrames + FFmpeg (${timeline.totalDuration.toFixed(1)} s, ${timeline.scenes.length} escenas)…`,
     );
     const renderResult = await renderComposition(runtime, paths.compositionDir, paths.videoFile, {
+      ...budget.limit(900000),
       format,
       resolution: brief.resolution,
       fps: timeline.fps,
@@ -380,6 +419,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
     });
     progress("verificacion", 90, "Verificando códecs, resolución, duración y audio del MP4…");
     const verification = await verifyRenderedVideo(runtime, paths.videoFile, {
+      ...budget.limit(30000),
       format,
       resolution: brief.resolution,
       expectedDuration: timeline.totalDuration,
@@ -389,7 +429,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
       throw new Error(`El MP4 renderizado no superó la verificación: ${verification.problems.join("; ")}`);
     }
     const posterAt = Math.min(1.1, Math.max(0.25, timeline.totalDuration * 0.25));
-    const posterOk = await extractPoster(runtime, paths.videoFile, paths.posterFile, posterAt);
+    const posterOk = await extractPoster(runtime, paths.videoFile, paths.posterFile, posterAt, budget.limit(60000));
+    budget.check();
     emit("info", {
       message: `MP4 verificado: ${verification.width}x${verification.height}, ${verification.duration.toFixed(2)} s, ${Math.round(verification.sizeBytes / 1024)} KB${posterOk ? ", portada extraída" : ""}.`,
     });
@@ -469,7 +510,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
         sceneCount: timeline.scenes.length,
         fps: timeline.fps,
         targetDuration: brief.duration,
-        allowedDuration: round2(allowedDuration(brief.duration)),
+        allowedDuration: round2(maxPlanDuration(brief, format)),
       },
       scenes: sceneSummary(timeline),
       iterations: finalIterations,
@@ -507,6 +548,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
       },
       estimatedDraftDuration: round2(estimatePlanDuration(draftPlan, { language: brief.language })),
     };
+    budget.check();
     writeJsonFile(paths.projectFile, project);
     progress("listo", 100, "Video listo para previsualizar y descargar.", {
       iterations: finalIterations.length,
@@ -514,8 +556,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
     });
     emit("done", { project });
     return project;
-  } catch (error) {
-    failedError = error;
+  } catch (cause) {
+    const error = budget.failure() || cause;
     const failed = {
       id: projectId,
       status: "failed",

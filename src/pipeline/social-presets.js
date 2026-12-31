@@ -391,7 +391,7 @@ export function resolvePreset(presetId) {
   if (!presetId || typeof presetId !== "string") return null;
   const key = presetId.trim().toLowerCase();
   if (!key || key === "auto" || key === "none") return null;
-  return SOCIAL_PRESETS[key] || null;
+  return Object.hasOwn(SOCIAL_PRESETS, key) ? SOCIAL_PRESETS[key] : null;
 }
 
 /** Return a list of all presets enriched with live freshness metadata. */

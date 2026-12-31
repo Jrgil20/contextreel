@@ -73,16 +73,17 @@ export function parseArgv(argv) {
       continue;
     }
     const eq = token.indexOf("=");
-    if (eq > 2) {
-      out.options[token.slice(2, eq)] = token.slice(eq + 1);
-      continue;
-    }
-    const key = token.slice(2);
+    const key = eq > 2 ? token.slice(2, eq) : token.slice(2);
     if (FLAGS.has(key)) {
+      if (eq > 2) throw new Error(`La opción --${key} no acepta un valor.`);
       out.flags[key] = true;
       continue;
     }
     if (VALUE_OPTIONS.has(key)) {
+      if (eq > 2) {
+        out.options[key] = token.slice(eq + 1);
+        continue;
+      }
       const next = argv[i + 1];
       if (next === undefined) {
         throw new Error(`La opción --${key} requiere un valor.`);
@@ -91,13 +92,7 @@ export function parseArgv(argv) {
       i += 1;
       continue;
     }
-    const next = argv[i + 1];
-    if (next !== undefined && !next.startsWith("--")) {
-      out.options[key] = next;
-      i += 1;
-    } else {
-      out.flags[key] = true;
-    }
+    throw new Error(`Opción desconocida: --${key}. Usa --help para ver las disponibles.`);
   }
   return out;
 }

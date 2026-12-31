@@ -1,13 +1,24 @@
-import { FORMATS } from "./brief.js";
+import { findFormat, FORMATS } from "./brief.js";
 import { requestLlmPlan } from "./llm.js";
 import {
+  estimateSpeechSeconds,
+  isSpeakable,
   lowerFirst,
+  maxPlanDuration,
+  MIN_SCENE_DURATION,
   reindexPlan,
   shortenText,
   trimToCharLimit,
+  trimTrailingPunctuation,
   truncateWords,
   wordCount,
 } from "./quality.js";
+
+// Structural caps on ingest; the plan review still applies the tighter limits of each format.
+const MAX_SCENE_VOICE_CHARS = 4000;
+const MAX_KICKER_CHARS = 160;
+const MAX_HEADLINE_CHARS = 240;
+const MAX_BODY_CHARS = 400;
 
 const COPY = {
   es: {
@@ -65,7 +76,7 @@ const COPY = {
     toSentence: (text) => {
       const clean = String(text || "").replace(/\s+/g, " ").trim();
       if (!clean) return "";
-      return /[.!?…]$/.test(clean) ? clean : `${clean.replace(/[\s,;:.\-–—]+$/u, "")}.`;
+      return /[.!?…]$/.test(clean) ? clean : `${trimTrailingPunctuation(clean)}.`;
     },
     capitalizeFirst: (text) => (text ? text[0].toLocaleUpperCase("es") + text.slice(1) : text),
   },
@@ -124,14 +135,14 @@ const COPY = {
     toSentence: (text) => {
       const clean = String(text || "").replace(/\s+/g, " ").trim();
       if (!clean) return "";
-      return /[.!?…]$/.test(clean) ? clean : `${clean.replace(/[\s,;:.\-–—]+$/u, "")}.`;
+      return /[.!?…]$/.test(clean) ? clean : `${trimTrailingPunctuation(clean)}.`;
     },
     capitalizeFirst: (text) => (text ? text[0].toLocaleUpperCase("en") + text.slice(1) : text),
   },
 };
 
 function stripTrailingPunctuation(text) {
-  return String(text || "").replace(/\s+/g, " ").replace(/[\s,;:.\-–—]+$/u, "").trim();
+  return trimTrailingPunctuation(String(text || "").replace(/\s+/g, " "));
 }
 
 /** Split "Título | explicación", "Título: explicación" or "Título — explicación". */
@@ -273,7 +284,7 @@ function pointVoiceFor(title, index, toneCopy, cpy, fmt) {
   return { voice, connector };
 }
 
-export function buildOfflinePlan(brief, format = FORMATS[brief.format] || FORMATS.portrait, { variant } = {}) {
+export function buildOfflinePlan(brief, format = findFormat(brief.format) || FORMATS.portrait, { variant } = {}) {
   const fmt = format;
   const lang = brief.language === "en" ? "en" : "es";
   const cpy = COPY[lang];
@@ -404,12 +415,36 @@ export function sanitizeVisual(rawVisual) {
   return null;
 }
 
+function requireVoice(voice, sceneName) {
+  if (!isSpeakable(voice)) throw new Error(`${sceneName} no tiene locución (voice).`);
+  if (voice.length > MAX_SCENE_VOICE_CHARS) {
+    throw new Error(`La locución de ${sceneName} supera el máximo de ${MAX_SCENE_VOICE_CHARS} caracteres.`);
+  }
+}
+
+/** Reject scripts that shortening could never fit, before any voice is synthesized. */
+function assertScriptFitsDuration(scenes, brief, format, language) {
+  const allowed = maxPlanDuration(brief, format);
+  const minimum = scenes.length * MIN_SCENE_DURATION;
+  if (minimum > allowed) {
+    throw new Error(
+      `El guion tiene ${scenes.length} escenas y necesita al menos ${minimum.toFixed(1)} s, pero el brief permite ${allowed.toFixed(1)} s. Quita escenas o aumenta la duración.`,
+    );
+  }
+  const speech = scenes.reduce((sum, scene) => sum + estimateSpeechSeconds(scene.voice, language), 0);
+  if (speech > allowed * 2) {
+    throw new Error(
+      `La locución del guion dura unos ${speech.toFixed(1)} s, más del doble de los ${allowed.toFixed(1)} s que permite el brief. Acorta el guion o aumenta la duración.`,
+    );
+  }
+}
+
 /**
  * Normalize an explicitly authored script (long-form explainers, academic videos, etc.).
  * The rest of the pipeline still applies its plan checks, auto-revisions, voice-first timing,
  * visual QA, repair loop and rendering.
  */
-export function normalizeScriptPlan(scriptInput, brief, format = FORMATS[brief.format] || FORMATS.portrait, options = {}) {
+export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brief.format) || FORMATS.portrait, options = {}) {
   const raw = Array.isArray(scriptInput) ? { scenes: scriptInput } : scriptInput;
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.scenes)) {
     throw new Error('El guion debe ser un objeto con "scenes" (o un arreglo de escenas).');
@@ -419,22 +454,23 @@ export function normalizeScriptPlan(scriptInput, brief, format = FORMATS[brief.f
   if (rawScenes.length > 200) throw new Error("El guion supera el máximo de 200 escenas.");
   const lang = brief.language === "en" ? "en" : "es";
   const scenes = rawScenes.map((scene, index) => {
-    const headline = String(scene.headline ?? scene.titular ?? "").replace(/\s+/g, " ").trim();
+    const headline = shortenText(String(scene.headline ?? scene.titular ?? ""), MAX_HEADLINE_CHARS);
     const voice = String(scene.voice ?? scene.locucion ?? scene.narration ?? "").replace(/\s+/g, " ").trim();
     if (!headline) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
-    if (!voice) throw new Error(`La escena ${index + 1} del guion no tiene locución (voice).`);
+    requireVoice(voice, `La escena ${index + 1} del guion`);
     const visual = sanitizeVisual(scene.visual);
     return {
       id: `s${index + 1}`,
       role: "section",
-      kicker: String(scene.kicker ?? scene.etiqueta ?? "").replace(/\s+/g, " ").trim(),
+      kicker: shortenText(String(scene.kicker ?? scene.etiqueta ?? ""), MAX_KICKER_CHARS),
       headline,
-      body: String(scene.body ?? scene.cuerpo ?? "").replace(/\s+/g, " ").trim(),
+      body: shortenText(String(scene.body ?? scene.cuerpo ?? ""), MAX_BODY_CHARS),
       voice,
       layout: "section",
       ...(visual ? { visual } : {}),
     };
   });
+  assertScriptFitsDuration(scenes, brief, format, lang);
   scenes[0].role = "hook";
   scenes[0].layout = scenes[0].visual ? "data" : "hero";
   const lastScene = scenes[scenes.length - 1];
@@ -477,7 +513,7 @@ export function normalizeScriptPlan(scriptInput, brief, format = FORMATS[brief.f
 }
 
 /** Validate and normalize a structured plan returned by an LLM. Throws on structurally invalid output. */
-export function normalizeLlmPlan(raw, brief, format = FORMATS[brief.format] || FORMATS.portrait) {
+export function normalizeLlmPlan(raw, brief, format = findFormat(brief.format) || FORMATS.portrait) {
   const fmt = format;
   const lang = brief.language === "en" ? "en" : "es";
   const cpy = COPY[lang];
@@ -493,10 +529,10 @@ export function normalizeLlmPlan(raw, brief, format = FORMATS[brief.format] || F
     throw new Error("El guion del LLM tiene demasiadas escenas (máximo 9).");
   }
   const scenes = rawScenes.map((scene, index) => {
-    const headline = shortenText(String(scene.headline || "").trim(), 240);
+    const headline = shortenText(String(scene.headline || "").trim(), MAX_HEADLINE_CHARS);
     const voice = String(scene.voice || "").replace(/\s+/g, " ").trim();
     if (!headline) throw new Error(`La escena ${index + 1} del LLM no tiene titular.`);
-    if (!voice) throw new Error(`La escena ${index + 1} del LLM no tiene locución.`);
+    requireVoice(voice, `La escena ${index + 1} del LLM`);
     let role = scene.role;
     if (!["hook", "point", "cta"].includes(role)) {
       role = index === 0 ? "hook" : index === rawScenes.length - 1 ? "cta" : "point";
@@ -504,9 +540,9 @@ export function normalizeLlmPlan(raw, brief, format = FORMATS[brief.format] || F
     return {
       id: `s${index + 1}`,
       role,
-      kicker: shortenText(String(scene.kicker || "").trim(), 160),
+      kicker: shortenText(String(scene.kicker || "").trim(), MAX_KICKER_CHARS),
       headline,
-      body: shortenText(String(scene.body || "").trim(), 400),
+      body: shortenText(String(scene.body || "").trim(), MAX_BODY_CHARS),
       voice,
       layout: role === "hook" ? "hero" : role === "cta" ? "cta" : "point",
     };
@@ -560,7 +596,7 @@ export function normalizeLlmPlan(raw, brief, format = FORMATS[brief.format] || F
 }
 
 export async function writePlan(brief, runtime, options = {}) {
-  const fmt = FORMATS[brief.format] || FORMATS.portrait;
+  const fmt = findFormat(brief.format) || FORMATS.portrait;
   if (options.script && options.ignoreScript !== true) {
     return normalizeScriptPlan(options.script, brief, fmt, {
       source: options.scriptSource || "script",
@@ -571,12 +607,14 @@ export async function writePlan(brief, runtime, options = {}) {
       const raw = await requestLlmPlan(runtime, brief, fmt, {
         fetchImpl: options.fetchImpl,
         onEvent: options.onEvent,
+        signal: options.signal,
       });
       const plan = normalizeLlmPlan(raw, brief, fmt);
       plan.meta.model = runtime.llm.model;
       plan.meta.writerLabel = `LLM (${runtime.llm.model})`;
       return plan;
     } catch (error) {
+      options.signal?.throwIfAborted();
       if (typeof options.onEvent === "function") {
         options.onEvent({
           type: "warning",

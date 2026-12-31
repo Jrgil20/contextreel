@@ -23,14 +23,18 @@ export function requireHyperframes(runtime) {
   }
 }
 
-export async function runHyperframes(runtime, args, { cwd = runtime.rootDir, timeoutMs = 180000 } = {}) {
+export async function runHyperframes(runtime, args, { cwd = runtime.rootDir, timeoutMs = 180000, signal } = {}) {
+  signal?.throwIfAborted();
   requireHyperframes(runtime);
   const startedAt = Date.now();
   const res = await runCommand(process.execPath, [runtime.tools.hyperframesCli, ...args], {
     cwd,
     env: childEnv(runtime),
     timeoutMs,
+    signal,
   });
+  signal?.throwIfAborted();
+  if (res.aborted || res.outputExceeded) throw new Error("HyperFrames se canceló o superó el límite de salida.");
   return { ...res, elapsedMs: Date.now() - startedAt };
 }
 
@@ -48,14 +52,15 @@ export async function runHyperframesDoctor(runtime) {
  * Run `hyperframes check --json` and return the parsed report. A non-zero exit code with a valid
  * JSON report is returned normally so the caller can inspect and auto-repair findings.
  */
-export async function runCheck(runtime, compositionDir, { timeoutMs = 240000, samples = 9 } = {}) {
+export async function runCheck(runtime, compositionDir, { timeoutMs = 240000, samples = 9, signal } = {}) {
   const args = ["check", "--json", "--no-cache", "--samples", String(samples)];
-  const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs });
+  const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs, signal });
+  if (res.timedOut) throw new Error("Se agotó el tiempo de HyperFrames check.");
   const report = extractLastJson(res.stdout) || extractLastJson(res.stderr);
   if (!report) {
     const detail = tailLines(`${res.stderr}\n${res.stdout}`, 14);
     throw new Error(
-      `HyperFrames check no produjo un reporte JSON (código ${res.code}${res.timedOut ? ", tiempo agotado" : ""}). ${detail}`,
+      `HyperFrames check no produjo un reporte JSON (código ${res.code}). ${detail}`,
     );
   }
   return {
@@ -72,7 +77,7 @@ export async function renderComposition(
   runtime,
   compositionDir,
   outputFile,
-  { format, resolution = "720p", fps = 30, quality = "looks", timeoutMs = 900000 } = {},
+  { format, resolution = "720p", fps = 30, quality = "looks", timeoutMs = 900000, signal } = {},
 ) {
   fs.mkdirSync(path.dirname(outputFile), { recursive: true });
   const args = [
@@ -89,8 +94,8 @@ export async function renderComposition(
   if (resolution === "1080p") {
     args.push("--resolution", format?.hdResolution || "portrait");
   }
-  const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs });
-  if (res.code !== 0 || !fs.existsSync(outputFile)) {
+  const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs, signal });
+  if (res.timedOut || res.code !== 0 || !fs.existsSync(outputFile)) {
     const detail = tailLines(`${res.stderr}\n${res.stdout}`, 14);
     throw new Error(
       `HyperFrames render falló (código ${res.code}${res.timedOut ? ", tiempo agotado" : ""}). ${detail || "sin detalle"}`,
