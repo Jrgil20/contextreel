@@ -94,11 +94,8 @@ function createCapture(maxBytes, onLine) {
   let truncated = false;
   const emit = (line) => {
     if (!line.trim()) return;
-    try {
-      onLine(line.trim());
-    } catch {
-      // A listener error must not crash the parent or lose the child's result.
-    }
+    // A listener error, sync or async, must not crash the parent or lose the child's result.
+    (async () => onLine(line.trim()))().catch(() => {});
   };
   const append = (chunk) => {
     text += chunk;

@@ -78,6 +78,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
   const {
     onEvent = () => {},
     fetchImpl = fetch,
+    synthesizePlanImpl = synthesizePlan,
     projectId = newProjectId(),
     script = null,
     scriptSource = "script",
@@ -237,7 +238,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
           ? `Generando locución (${caps.tts.selected === "silent" ? "sin voz" : caps.tts.selected}) y midiendo su duración real…`
           : `Regenerando locución tras ajustar el guion (pasada ${attempt + 1}/${maxVoicePasses})…`,
       );
-      audioResult = await synthesizePlan(runtime, plan, brief, paths.compositionDir, {
+      audioResult = await synthesizePlanImpl(runtime, plan, brief, paths.compositionDir, {
         onEvent: (ev) => {
           if (ev.type === "info") emit("info", { message: ev.message });
           else if (ev.type === "warning") emit("warning", { message: ev.message });
@@ -270,7 +271,9 @@ export async function createVideo(runtime, briefInput, options = {}) {
           speechScale,
           forceDuration: true,
         });
-        if (revision.changed) {
+        // Do not pay for another synthesis that is already known to be too long.
+        const projected = estimatePlanDuration(revision.plan, { language: brief.language, speechScale });
+        if (revision.changed && projected <= maxPlanDuration(brief, format)) {
           nextPlan = revision.plan;
           repairChanges = revision.changes;
           didRepair = true;

@@ -193,3 +193,24 @@ test("pipeline: un guion no aprobado se detiene antes de la voz", async (t) => {
   await assert.rejects(run(), /calidad de guion no aprobado/);
   assert.ok(!fs.existsSync(path.join(projectPaths(runtime, "prueba-b").compositionDir, "assets", "audio")));
 });
+
+test("pipeline: la segunda pasada de voz se adapta al ritmo real o no se paga", async (t) => {
+  const clips = (secondsPerWord) => {
+    const totals = [];
+    const tts = (_r, p) => {
+      totals.push(p.scenes.length);
+      return { provider: "kokoro", hasAudio: true, perScene: p.scenes.map((s) => ({ hasAudio: true, durationSeconds: s.voice.split(" ").length * secondsPerWord })) };
+    };
+    return { totals, tts };
+  };
+  const script = { scenes: Array.from({ length: 8 }, (_, i) => ({ headline: `E${i}`, voice: "Mira cómo funcionan estas máquinas usando agua." })) };
+  const { runtime } = video(t, { CONTEXTREEL_TTS: "auto" });
+  for (const [pace, passes] of [[0.56, 1], [0.45, 2]]) {
+    const { totals, tts } = clips(pace);
+    await assert.rejects(createVideo(runtime, brief, {
+      projectId: `ritmo-${passes}`, script, maxVisualPasses: 0,
+      synthesizePlanImpl: (_r, p) => tts(_r, p),
+    }), passes === 1 ? /voz y duración real no aprobado/ : /check no se ejecutó/);
+    assert.equal(totals.length, passes);
+  }
+});

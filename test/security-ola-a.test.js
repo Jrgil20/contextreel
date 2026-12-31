@@ -125,8 +125,10 @@ test("la estimación usa la duración mínima real de cada escena", () => {
 });
 
 test("las ampliaciones de lectura respetan el límite", () => {
-  for (const [brief, count, duration] of [
+  for (const [brief, count, duration, message = "on screen 1.6s, under its 1.9s floor"] of [
     [normalizeBrief({ duration: 60 }), 10, 6.53],
+    // Thirteen boosts that only exceed the limit once each one is rounded.
+    [normalizeBrief({ preset: "youtube-shorts", duration: 180, extendedDuration: true }), 13, 11.37, "on screen 1.5s, under its 1.7s floor"],
     [normalizeBrief({ preset: "instagram-reels", duration: 180, extendedDuration: true }), 20, 6.87],
   ]) {
     const format = formatToSpec(brief.format, brief.preset);
@@ -134,7 +136,7 @@ test("las ampliaciones de lectura respetan el límite", () => {
     const timeline = { scenes, totalDuration: Math.round(count * duration * 100) / 100 };
     const findings = scenes.map((s) => ({
       section: "craft", code: "line_unread", severity: "warning", selector: `#scene-${s.id}`,
-      message: "on screen 1.6s, under its 1.9s floor",
+      message,
     }));
     const repaired = planVisualRepairs({ findings }, {}, { plan: { scenes }, timeline, brief, format });
     assert.ok(repaired.timeline.totalDuration > timeline.totalDuration);

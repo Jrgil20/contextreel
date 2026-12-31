@@ -838,11 +838,11 @@ function readingTimeNeeded(finding, scene) {
 export function retimeWithReadingBoosts(timelineInput, boosts, maxTotal = Infinity) {
   const timeline = structuredClone(timelineInput);
   const applied = [];
-  const requested = timeline.scenes.reduce((sum, scene) => sum + (boosts[scene.id] || 0), 0);
-  const available = Math.max(0, maxTotal - timeline.totalDuration);
-  const scale = requested > available ? available / requested : 1;
+  const requested = timeline.scenes.reduce((sum, scene) => sum + round2(boosts[scene.id] || 0), 0);
+  const available = Math.max(0, round2(maxTotal - timeline.totalDuration));
+  const scale = round2(requested) > available ? available / requested : 1;
   for (const scene of timeline.scenes) {
-    const wanted = boosts[scene.id] || 0;
+    const wanted = round2(boosts[scene.id] || 0);
     // Round down when shrinking so the total never goes over the limit by a few hundredths.
     const extra = scale < 1 ? Math.floor(wanted * scale * 100) / 100 : wanted;
     if (!extra) continue;

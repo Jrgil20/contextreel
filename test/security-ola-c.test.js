@@ -85,6 +85,7 @@ test("runCommand: un error del receptor de líneas no rompe el proceso", async (
   });
   assert.equal(res.code, 0);
   assert.deepEqual(seen, ["uno", "dos", "tres"]);
+  assert.equal((await node("console.log(1)", { onStdoutLine: async () => { throw new Error("async"); } })).code, 0);
 });
 
 test("runCommand: la señal al padre llega a los hijos", posix, async (t) => {
