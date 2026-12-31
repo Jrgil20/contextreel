@@ -499,7 +499,7 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
     const rawHeadline = String(scene.headline ?? scene.titular ?? "");
     const headline = shortenText(impacto ? rawHeadline : rawHeadline.replaceAll("*", ""), MAX_HEADLINE_CHARS);
     const voice = String(scene.voice ?? scene.locucion ?? scene.narration ?? "").replace(/\s+/g, " ").trim();
-    if (!headline) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
+    if (!headline.replaceAll("*", "").trim()) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
     requireVoice(voice, `La escena ${index + 1} del guion`);
     const visual = (impacto && sanitizeEffect(scene.visual)) || sanitizeVisual(scene.visual);
     return {

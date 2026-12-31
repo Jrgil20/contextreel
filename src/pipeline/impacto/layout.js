@@ -29,10 +29,15 @@ export function fitLine(text, width, max, font = "anton") {
 
 function lineBreaks(count, maxLines) {
   const out = [];
+  // Very long texts only break every few words, so the search stays small whatever the input.
+  const stride = Math.ceil(count / 14);
   const visit = (start, lines) => {
     if (start === count) return void out.push(lines);
     if (lines.length === maxLines) return;
-    for (let end = start + 1; end <= count; end += 1) visit(end, [...lines, [start, end]]);
+    for (let end = Math.min(count, start + stride); ; end = Math.min(count, end + stride)) {
+      visit(end, [...lines, [start, end]]);
+      if (end === count) break;
+    }
   };
   visit(0, []);
   return out;

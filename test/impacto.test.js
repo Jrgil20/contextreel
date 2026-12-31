@@ -154,3 +154,11 @@ test("impacto: las reparaciones no recortan textos ni descuadran el ritmo", () =
 test("fuentes: las medidas incluidas cubren el español", () => {
   for (const font of ["anton", "inter", "mono"]) assert.ok(textEms("ÁÉÍÓÚÑÜ¿¡áéíóúñü", font) > 5);
 });
+
+test("impacto: un titular desmesurado no bloquea el servidor", () => {
+  const started = performance.now();
+  const { words } = fitPoster(Array(400).fill("a"), { x: 0, y: 0, w: 600, h: 500 });
+  assert.equal(words.length, 400);
+  assert.ok(performance.now() - started < 1000);
+  assert.throws(() => normalizeScriptPlan({ scenes: [{ headline: "*", voice: "Hola." }, { headline: "Fin", voice: "Fin." }] }, normalizeBrief({ style: "impacto" })), /no tiene titular/);
+});
