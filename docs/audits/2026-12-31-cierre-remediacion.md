@@ -80,7 +80,7 @@ La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se
 - Hallado al preparar las pruebas de Windows: un video interrumpido desaparecía del historial porque el trabajo borraba su registro inicial (también en `main`). Corregido y con prueba; es posterior a la aprobación de Kimi K3.
 - Una carpeta ajena que ya contenga `projects/` se acepta como carpeta de datos.
 - [NO VERIFICADO] Observó una única conexión a 162.159.140.245 (Cloudflare) en el primer render, sin poder atribuirla.
-- La CI no instala bubblewrap: allí las pruebas de aislamiento pueden omitirse.
+- Las pruebas de aislamiento se omiten donde no haya bubblewrap; en la CI de GitHub sí se ejecutaron.
 
 ## Verificación
 

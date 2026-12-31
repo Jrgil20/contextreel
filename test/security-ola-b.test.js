@@ -182,7 +182,9 @@ test("trabajo: el plazo común se distingue de la cancelación", async (t) => {
 
 const video = (t, env, options) => {
   const { dataDir } = fixture(t);
+  // These tests stop before running FFmpeg, so they must not depend on it being installed.
   const runtime = createRuntime({ dataDir, useDotEnv: false, env: { PATH: process.env.PATH, ...env } });
+  runtime.tools = { ...runtime.tools, ffmpegPath: "no-ffmpeg", ffprobePath: "no-ffprobe" };
   return { runtime, run: () => createVideo(runtime, brief, { projectId: "prueba-b", ...options }) };
 };
 
