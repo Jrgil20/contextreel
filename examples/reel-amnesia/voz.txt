@@ -1,0 +1,15 @@
+Tu IA tiene amnesia.
+
+Le explicas tus reglas... y en el próximo chat, ya las olvidó.
+
+Así que le armé una memoria.
+
+¡Treinta y cuatro skills, en un solo repositorio!
+
+Escribes: prepara el PR. Y ya sabe qué hacer.
+
+Código, seguridad, pruebas, arquitectura.
+
+Un comando, y lo tienes en Claude Code.
+
+Es gratis. Búscalo en GitHub.

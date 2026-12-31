@@ -186,6 +186,7 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, `"bars"` con 2–5 barras animadas, o `"terminal"` con `title` y hasta 6 `lines` de 40 caracteres que aparecen una a una; las que empiezan por `$ ` o `> ` se resaltan): en 16:9 van a la derecha del texto y en vertical o cuadrado, debajo. El saneador recorta valores/labels para que no rompan el diseño.
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
 - `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
+- `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
 - En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
