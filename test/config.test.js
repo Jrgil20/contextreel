@@ -173,12 +173,26 @@ test("childEnv inyecta las rutas de FFmpeg, oculta API keys y getTtsSettings lee
       CONTEXTREEL_LLM_API_KEY: "sk-llm-secret",
       GITHUB_TOKEN: "gh-secret",
       AWS_SECRET_ACCESS_KEY: "aws-secret",
+      PGPASSWORD: "oculta-1",
+      MYSQL_PWD: "oculta-2",
+      SMTP_PASS: "oculta-3",
+      npm_config__authToken: "oculta-4",
+      DATABASE_URL: "postgres://usuario:oculta-5@servidor/base",
+      REDIS_URL: "redis://:oculta-6@servidor",
+      SSH_AUTH_SOCK: "/tmp/oculta-7",
+      PWD: "/trabajo",
+      HTTPS_PROXY: "http://usuario:clave@proxy:8080",
+      PUBLIC_URL: "https://ejemplo.com/a:b@c",
       ELEVENLABS_VOICE_ID: "voz-custom",
       ELEVENLABS_MODEL_ID: "modelo-custom",
     },
     tools: fakeTools,
   });
   const env = childEnv(runtime);
+  assert.doesNotMatch(JSON.stringify(env), /oculta-/);
+  assert.equal(env.PWD, "/trabajo");
+  assert.equal(env.HTTPS_PROXY, "http://usuario:clave@proxy:8080");
+  assert.equal(env.PUBLIC_URL, "https://ejemplo.com/a:b@c");
   assert.equal(env.HYPERFRAMES_FFMPEG_PATH, "C:/fake/ffmpeg.exe");
   assert.equal(env.HYPERFRAMES_FFPROBE_PATH, "C:/fake/ffprobe.exe");
   assert.equal(env.ELEVENLABS_API_KEY, undefined);

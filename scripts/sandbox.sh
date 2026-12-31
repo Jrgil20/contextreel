@@ -27,8 +27,20 @@ for arg in "$@"; do
 done
 [ "$RED" = 1 ] || [ "$1" != serve ] || fail "el estudio necesita la red local: scripts/sandbox.sh --red serve"
 [ -d "$CACHE/chrome" ] || fail "falta el Chrome de HyperFrames; descárgalo una vez con: pnpm exec hyperframes browser ensure"
+DATA="$(readlink -m "$DATA")"
+# The data folder is the only writable place: it must not expose the home folder, the code or files
+# that belong to something else.
+within() { [ "$2" = / ] || [ "$1" = "$2" ] || [[ "$1" == "$2"/* ]]; }
+for path in "$ROOT" "$(readlink -f "$HOME")" "$(readlink -m "$CACHE")" "$NODE" /usr /etc /proc /dev /tmp; do
+  if within "$path" "$DATA"; then fail "la carpeta de datos no puede contener $path: usa una carpeta dedicada."; fi
+done
+for path in "$ROOT" "$(readlink -m "$CACHE")" /usr /etc /proc /dev; do
+  if within "$DATA" "$path" && ! within "$DATA" "$ROOT/data"; then fail "la carpeta de datos no puede estar dentro de $path (salvo data/)."; fi
+done
+if [ -e "$DATA" ] && [ ! -d "$DATA/projects" ] && [ -n "$(ls -A "$DATA")" ]; then
+  fail "la carpeta de datos ya tiene otros archivos: usa una vacía o una de ContextReel."
+fi
 mkdir -p "$DATA"
-DATA="$(readlink -f "$DATA")"
 
 BOX=/tmp/casa
 args=(
@@ -64,8 +76,13 @@ if [ "$RED" = 1 ]; then
   for path in /etc/resolv.conf /etc/hosts /etc/nsswitch.conf /etc/ssl /etc/ca-certificates; do
     if [ -e "$path" ]; then args+=(--ro-bind "$(readlink -f "$path")" "$path"); fi
   done
-elif [ -e "$ROOT/.env" ]; then
-  args+=(--ro-bind /dev/null "$ROOT/.env")
+else
+  # Hide .env behind an empty file. A link that leaves the repository is already unreachable.
+  env_file="$(readlink -m "$ROOT/.env")"
+  if [ -f "$env_file" ] && within "$env_file" "$ROOT"; then
+    exec 3</dev/null
+    args+=(--ro-bind-data 3 "$env_file")
+  fi
 fi
 
 # Input files given by the user, resolved to absolute read-only paths.

@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 114 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 115 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -93,13 +93,13 @@ scripts/sandbox.sh --red serve            # estudio local, ElevenLabs o LLM
 | Red | Sí | No | Sí, incluidos los servicios de tu red local |
 | Claves de `.env` | Sí | No | Sí |
 
-El modo aislado reduce el alcance de un fallo; no es una máquina virtual. En Windows y macOS no está disponible. No borres la carpeta de datos mientras crea un video: el proceso se queda en bucle hasta que pulses Ctrl+C.
+El modo aislado reduce el alcance de un fallo; no es una máquina virtual. En Windows y macOS no está disponible. Usa una carpeta de datos dedicada: se rechazan tu carpeta personal, el código y las carpetas con otros archivos. No la borres mientras crea un video: el proceso se queda en bucle hasta que pulses Ctrl+C.
 
 ### Qué sale de tu equipo
 
 - **Tu contenido:** solo si configuras ElevenLabs (recibe la locución) o un LLM (recibe el brief).
 - **Telemetría de HyperFrames:** desactivada por ContextReel, igual que su búsqueda de actualizaciones y sus instalaciones automáticas. Si ejecutas `hyperframes` por tu cuenta, define `HYPERFRAMES_NO_TELEMETRY=1`.
-- **Descargas:** HyperFrames baja Chrome, tipografías de Google Fonts y, si usas Kokoro, su modelo. Se guardan en `~/.cache/hyperframes` y `~/.hyperframes`.
+- **Descargas:** HyperFrames baja Chrome, tipografías y, si usas Kokoro, su modelo. Puede volver a consultar Google Fonts al crear un video aunque ya las tenga. Se guardan en `~/.cache/hyperframes` y `~/.hyperframes`.
 
 `pnpm demo` usa el brief de ejemplo (4 puntos, 20 s, 720×1280, voz Kokoro en español). En una máquina con 4 núcleos el proceso completo tarda ≈ 80 s: guion, voz, dos pasadas de `hyperframes check`, render y verificación.
 
@@ -297,7 +297,7 @@ contextreel/
 ├── docs/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 114 pruebas unitarias/servidor + integración de render
+├── test/                      # 115 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -358,7 +358,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 114 pruebas unitarias y de servidor (sin render)
+pnpm test               # 115 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```

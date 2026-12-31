@@ -20,7 +20,7 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Drenaje de 5 s en `runCommand`:** si un proceso termina y un descendiente retiene sus tuberías, se espera 5 s y se cierra el grupo. Podría perderse salida tardía de ese descendiente; sin este límite bloquearía la única plaza de la cola.
 - **Plazo de Kokoro:** se comprueba antes y después de cada llamada al modelo, no tras escribir el último audio, porque el trabajo ya está completo. El plazo común del video sigue vigente.
 - **Telemetría de HyperFrames desactivada:** también su búsqueda de actualizaciones y sus instalaciones automáticas. Quien las quiera puede definir esas variables en `.env`.
-- **Claves del equipo:** los subprocesos no reciben ninguna variable cuyo nombre termine en `KEY`, `TOKEN`, `SECRET`, `PASSWORD` o `CREDENTIALS`.
+- **Claves del equipo:** los subprocesos no reciben variables con nombre de credencial (`KEY`, `TOKEN`, `PASS`, `PWD`, `AUTH`…) ni direcciones con contraseña, salvo las de proxy. Es una lista de exclusión: un nombre poco común podría escaparse.
 - **Modo aislado opcional en Linux:** `scripts/sandbox.sh`, con bubblewrap. Se eligió frente a Docker porque no necesita un servicio con permisos de administrador y se pudo probar de verdad.
 - **`ws` forzado a 8.23.4 o posterior (rama 8):** HyperFrames 0.10.46 arrastra la 8.23.2, con dos avisos altos. Se quita cuando HyperFrames lo resuelva.
 

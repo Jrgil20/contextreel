@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRuntime, detectCapabilities, redactUrlForDisplay, ROOT_DIR, safePublicCapabilities } from "./config.js";
-import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, FORMATS } from "./pipeline/brief.js";
+import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
@@ -133,6 +133,11 @@ function applyBriefOverrides(brief, options) {
     const value = Number(options.duration);
     if (!Number.isFinite(value)) throw new Error("--duration debe ser un número en segundos.");
     next.duration = value;
+  }
+  for (const flag of ["brand-bg", "brand-accent"]) {
+    if (options[flag] !== undefined && !normalizeHexColor(options[flag])) {
+      throw new Error(`--${flag} debe ser un color de 6 cifras hexadecimales, por ejemplo #112233.`);
+    }
   }
   if (options.points !== undefined) {
     const raw = String(options.points);

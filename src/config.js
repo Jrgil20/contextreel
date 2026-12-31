@@ -226,7 +226,15 @@ const SECRET_ENV_KEYS = [
 ];
 
 // Any other credential in the user's shell is none of the subprocesses' business either.
-const SECRET_ENV_PATTERN = /(^|_)(API_?KEY|ACCESS_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)$/i;
+const SECRET_ENV_PATTERN = /(KEY|KEY_ID|TOKEN|SECRET|PASS|PASSWORD|PASSWD|PASSPHRASE|PWD|CREDENTIALS?|AUTH|AUTH_SOCK)$/i;
+const URL_WITH_PASSWORD = /[a-z][a-z0-9+.-]*:\/\/[^\s/@]*:[^\s/]+@/i;
+
+function isSecretEnv(name, value) {
+  if (/^(OLD)?PWD$/i.test(name)) return false;
+  if (SECRET_ENV_KEYS.includes(name) || SECRET_ENV_PATTERN.test(name)) return true;
+  // A proxy may need its password to download Chrome or the fonts.
+  return !/_PROXY$/i.test(name) && URL_WITH_PASSWORD.test(String(value));
+}
 
 // HyperFrames sends usage telemetry and updates itself by default; ContextReel opts out unless
 // the user sets these variables.
@@ -275,7 +283,7 @@ export function safePublicCapabilities(caps) {
 export function childEnv(runtime, extra = {}) {
   const env = { ...QUIET_ENGINE_ENV, ...runtime.env };
   for (const key of Object.keys(env)) {
-    if (SECRET_ENV_KEYS.includes(key) || SECRET_ENV_PATTERN.test(key)) delete env[key];
+    if (isSecretEnv(key, env[key])) delete env[key];
   }
   Object.assign(env, extra);
   if (runtime.tools.ffmpegPath) env.HYPERFRAMES_FFMPEG_PATH = runtime.tools.ffmpegPath;

@@ -638,6 +638,9 @@ export async function startServer(options = {}) {
     console.log(`  Datos: ${runtime.dataDir}`);
     console.log(`  Guion: ${capabilities.llm.label}`);
     console.log(`  Voz:   ${capabilities.tts.selected} (${capabilities.tts.selectionReason})`);
+    if (!["127.0.0.1", "localhost", "::1"].includes(host)) {
+      console.log("  AVISO: el estudio no pide contraseña y otros equipos de tu red podrían acceder a él.");
+    }
     console.log("  Pulsa Ctrl+C para detener el servidor.");
   }
   if (options.open) openBrowser(url);

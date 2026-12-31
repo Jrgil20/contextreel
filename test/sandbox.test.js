@@ -62,7 +62,7 @@ test("modo aislado: sin red, sin claves y sin acceso al resto del equipo", optio
   assert.equal(seen.reach, false);
   assert.equal(seen.input, "brief");
   for (const key of ["secret", "writeRepo", "writeInput"]) assert.equal(seen[key], false, key);
-  assert.notEqual(seen.dotenv, "CLAVE=1");
+  assert.equal(seen.dotenv, "", ".env debe verse vacío, no fallar al leerse");
   assert.ok(seen.writeData && seen.dataFile);
   assert.ok(!seen.env.some((name) => /KEY|TOKEN/.test(name)), seen.env.join());
 });
@@ -78,4 +78,25 @@ test("modo aislado: rechaza combinaciones que no puede cumplir", options, () => 
   for (const args of [[], ["serve"], ["demo", "--data-dir", "/tmp"]]) {
     assert.equal(spawnSync("bash", [SCRIPT, ...args]).status, 1);
   }
+});
+
+test("modo aislado: rechaza carpetas de datos que expondrían el equipo", options, (t) => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".contextreel-sandbox-")));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const [root, home] = [`${base}/repo`, `${base}/home`];
+  for (const dir of [`${root}/scripts`, `${root}/src`, `${home}/.cache/hyperframes/chrome`, `${home}/projects`, `${base}/ajena`, `${base}/vacia`]) fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(SCRIPT, `${root}/scripts/sandbox.sh`);
+  fs.writeFileSync(`${root}/src/cli.js`, "");
+  fs.writeFileSync(`${base}/ajena/foto.jpg`, "x");
+  fs.symlinkSync(home, `${base}/enlace`);
+  const run = (dir) => spawnSync("bash", [`${root}/scripts/sandbox.sh`, "demo"], {
+    encoding: "utf8", env: { PATH: process.env.PATH, HOME: home, CONTEXTREEL_DATA_DIR: dir },
+  });
+  for (const dir of ["/", home, `${home}/.cache/hyperframes/x`, base, root, `${root}/src`, `${base}/enlace`, `${base}/ajena`, "/etc/x", "/tmp"]) {
+    const res = run(dir);
+    assert.equal(res.status, 1, dir);
+    // The generic "not empty" rule must not be what stops these.
+    assert.match(res.stderr, dir.endsWith("/ajena") ? /ya tiene otros archivos/ : /no puede (contener|estar dentro)/, dir);
+  }
+  for (const dir of [`${root}/data`, `${base}/vacia`, `${base}/nueva`]) assert.equal(run(dir).status, 0, dir);
 });

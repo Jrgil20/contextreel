@@ -75,11 +75,14 @@ La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se
 - HyperFrames traía activadas la telemetría y la búsqueda de actualizaciones. ContextReel las desactiva en todos sus subprocesos.
 - Los subprocesos ya no reciben otras claves del entorno del usuario.
 - `scripts/sandbox.sh` (Linux) oculta la carpeta personal, corta la red y limita la escritura a la carpeta de datos. Probado con `demo` y `create` sin red, el estudio con `--red` y una cancelación sin procesos huérfanos. No probado con ElevenLabs ni un LLM.
+- Kimi K3 revisó la rama y la aprobó con observaciones. Corregido después: el modo aislado fallaba si existía `.env`, una carpeta de datos mal elegida anulaba el aislamiento y algunas claves (`PGPASSWORD`, `DATABASE_URL`…) llegaban a los subprocesos.
+- No se reprodujo su aviso sobre colores inválidos (se ignoraban en silencio); la CLI ahora los rechaza.
+- [NO VERIFICADO] Observó una única conexión a 162.159.140.245 (Cloudflare) en el primer render, sin poder atribuirla.
 - La CI no instala bubblewrap: allí las pruebas de aislamiento pueden omitirse.
 
 ## Verificación
 
-- `pnpm test`: 114 de 114.
+- `pnpm test`: 115 de 115.
 - `pnpm test:integration`: render real aprobado.
 - Demo con voz Kokoro y guion de Discord (29 escenas, 365 s) completados.
 - Olas A y C: GPT-6.3 Astra, aprobadas con observaciones.
