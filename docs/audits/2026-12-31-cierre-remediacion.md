@@ -5,7 +5,7 @@
 - **Decisiones:** [`docs/DECISIONS.md`](../DECISIONS.md)
 - **Resultado:** 43 de 43 hallazgos y 4 de 4 primitivas implementados. Dos de ellos (`X-97d6cc2fc3` y `X-5dac1dc8f8`) no se han validado en Windows.
 
-La rama original se perdió con su entorno. Las olas B y C se recuperaron de los diffs conservados; la Ola A, `job.js` y las pruebas se reescribieron y se revisaron de nuevo.
+La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se recuperaron de los diffs conservados; la Ola A, `job.js` y las pruebas se reescribieron y se revisaron de nuevo.
 
 ## Correcciones al PR #2
 
@@ -76,5 +76,5 @@ La rama original se perdió con su entorno. Las olas B y C se recuperaron de los
 - `pnpm test:integration`: render real aprobado.
 - Demo con voz Kokoro y guion de Discord (29 escenas, 365 s) completados.
 - Olas A y C: GPT-6.3 Astra, aprobadas con observaciones.
-- Ola B: Gemini 4 Neon, rechazada en la primera ronda; sus seis fallos están corregidos y en segunda revisión.
+- Ola B: Gemini 4 Neon, aprobada con observaciones en la segunda ronda, tras corregir seis fallos. La observación sobre claves cortadas por el tope se corrigió después y se probó en 317 posiciones.
 - No se llamó a ElevenLabs ni a ningún LLM real.

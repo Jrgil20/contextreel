@@ -99,8 +99,8 @@ export async function readErrorDetail(runtime, response, signal) {
     throw error;
   }
   const bytes = await readCappedBody(response, cap, signal, { truncate: true });
-  let text = bytes.toString("utf8");
-  // The cut may split a key, which would no longer match: drop the end of a truncated body.
+  let text = redactSecrets(runtime, bytes.toString("utf8"));
+  // The cap may split a key, which no longer matches: after hiding whole keys, drop the end.
   if (bytes.length === cap) text = text.slice(0, -256);
-  return redactSecrets(runtime, text).replace(/\s+/g, " ").trim();
+  return text.replace(/\s+/g, " ").trim();
 }

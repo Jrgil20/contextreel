@@ -236,8 +236,11 @@ test("HTTP: no se filtra una clave con espacios ni cortada por el tope", async (
   const key = "clavesinprefijo0123456789abcdef";
   const runtime = fixture(t, { ELEVENLABS_API_KEY: ` ${key} ` });
   assert.doesNotMatch(redactSecrets(runtime, `Invalid key: ${key}`), /clavesinprefijo/);
-  const cut = `${" ".repeat(4080)}${key}`;
-  assert.doesNotMatch(await readErrorDetail(runtime, new Response(cut), signal), /clave/);
+  // Every position around the cap and around the dropped tail.
+  for (let offset = 3780; offset <= 4096; offset += 1) {
+    const body = `${" ".repeat(offset)}${key}${"x".repeat(500)}`;
+    assert.doesNotMatch(await readErrorDetail(runtime, new Response(body), signal), /cla/, `posición ${offset}`);
+  }
 });
 
 test("Kokoro: el lote recibe el tope del trabajo y no uno propio", async (t) => {
