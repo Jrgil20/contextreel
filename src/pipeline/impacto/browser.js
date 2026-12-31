@@ -486,6 +486,7 @@
       const h = area.h;
       const pad = h * 0.22;
       const pill = el(layer, "caption", { left: area.x, top: area.y, width: chunk.width + pad * 2, height: h, borderRadius: `${h * 0.24}px`, background: scene.theme.plate });
+      if (scene.type === "tunel") pill.style.boxShadow = `0 0 0 ${4 * U}px ${scene.theme.plateInk}`; // the frames behind change colour
       const base = scene.theme.plateInk;
       tl.set(pill, { opacity: 0 }, 0);
       tl.set(pill, { opacity: 1 }, start);

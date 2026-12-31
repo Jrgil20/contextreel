@@ -221,7 +221,7 @@ export function direct({ timeline, palette, format, preset = null, brief, voices
       const rowH = Math.min(body.h / n, 118 * unit);
       const size = Math.min(...visual.items.map((item) => fitLine(item.text, body.w - rowH * 0.7, rowH * 0.36, "inter")));
       const from = S + Math.min(0.35, (E - S) * 0.15);
-      const step = Math.min(0.42, ((E - S) * 0.72 - 0.35) / n);
+      const step = Math.min(0.8, ((E - S) * 0.72 - 0.35) / n);
       out.rows = visual.items.map((item, i) => {
         const at = round2(from + i * step);
         sound(at + 0.08, "burbuja", 0.5 + i * 0.08);

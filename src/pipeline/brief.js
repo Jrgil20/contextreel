@@ -2,6 +2,8 @@ import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-pre
 
 export const MAX_KEY_POINTS = 5;
 const MAX_SCANNED_KEY_POINTS = 500;
+/** Fast cuts and a synthesized soundtrack only make sense in short videos. */
+const MAX_IMPACTO_SECONDS = 180;
 
 export const FORMATS = {
   portrait: {
@@ -191,7 +193,7 @@ export function normalizeBrief(input = {}) {
   const style = STYLES.includes(source.style) ? source.style : "auto";
   const rawDuration = Number(source.duration);
   const duration = Number.isFinite(rawDuration)
-    ? Math.min(420, Math.max(8, Math.round(rawDuration)))
+    ? Math.min(style === "impacto" ? MAX_IMPACTO_SECONDS : 420, Math.max(8, Math.round(rawDuration)))
     : 20;
   const resolution = String(source.resolution || "720p").toLowerCase() === "1080p" ? "1080p" : "720p";
   const title = singleLine(source.title || source.topic, 140) ||

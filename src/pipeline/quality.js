@@ -371,7 +371,7 @@ export const MIN_SCENE_DURATION = 2.7;
 const BEAT_SECONDS = 0.5;
 const MIN_BEAT_SCENE = 1.5;
 /** Effects with something to read or to unfold need more time than a short voice line. */
-const EFFECT_SECONDS = { terminal: 2.5, vacio: 2, muro: 3.5, metrics: 3, bars: 3, tunel: 2.5, pila: 2.5, buscar: 3.5 };
+const EFFECT_SECONDS = { terminal: 2.5, vacio: 2, muro: 3.5, metrics: 3, bars: 3, tunel: 2.5, pila: 2.5, buscar: 4 };
 export const IMPACTO_VOICE_LEAD = 0.1;
 
 export function minSceneSeconds(style) {

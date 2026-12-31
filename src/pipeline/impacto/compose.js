@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import { childEnv } from "../../config.js";
 import { escapeHtml } from "../composition.js";
 import { adjustForContrast, shortenText } from "../quality.js";
 import { runCommand } from "../proc.js";
 import { direct } from "./director.js";
-import { encodeWav, renderSoundtrack, seeded } from "./music.js";
+import { seeded } from "./music.js";
 import { decodeVoice, readFloatWav, SAMPLE_RATE, voiceEnvelope } from "./voice-sync.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -117,6 +118,27 @@ export async function loadVoices(runtime, timeline, limits) {
   return voices;
 }
 
+/** Synthesis is pure CPU work: a separate thread keeps the local studio responsive and cancellable. */
+function writeSoundtrack(output, options, { signal, timeoutMs = 120000 } = {}) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const worker = new Worker(new URL("./music-worker.js", import.meta.url), { workerData: { output, options } });
+    const finish = (error) => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      worker.terminate();
+      if (error) reject(error);
+      else resolve();
+    };
+    const onAbort = () => finish(signal.reason instanceof Error ? signal.reason : new Error("Trabajo cancelado."));
+    const timer = setTimeout(() => finish(new Error("La banda sonora tardó demasiado.")), timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    worker.once("message", () => finish());
+    worker.once("error", finish);
+    worker.once("exit", (code) => finish(new Error(`La banda sonora se detuvo (código ${code}).`)));
+  });
+}
+
 async function master(runtime, input, output, limits) {
   const run = (args) => runCommand(runtime.tools.ffmpegPath, ["-hide_banner", "-nostats", "-protocol_whitelist", "file,pipe", ...args], { env: childEnv(runtime), ...limits });
   const measured = await run(["-i", input, "-af", "loudnorm=print_format=json", "-f", "null", "-"]);
@@ -153,10 +175,10 @@ export async function writeImpacto(runtime, compositionDir, params, limits = {})
       }
     }
     const raw = path.join(audioDir, "mezcla.raw.wav");
-    fs.writeFileSync(raw, encodeWav(renderSoundtrack({
-      total: timeline.totalDuration, drop: board.drop, sounds: music ? board.sounds : [], seed: `${brief.title}|${brief.bigIdea}`, voice, music,
-    })));
     try {
+      await writeSoundtrack(raw, {
+      total: timeline.totalDuration, drop: board.drop, sounds: music ? board.sounds : [], seed: `${brief.title}|${brief.bigIdea}`, voice, music,
+      }, limits);
       await master(runtime, raw, path.join(audioDir, "mezcla.wav"), limits);
     } finally {
       fs.rmSync(raw, { force: true });
