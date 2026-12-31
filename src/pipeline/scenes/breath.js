@@ -12,10 +12,10 @@ export default defineScene({
   plan(ctx, out) {
     const { main, unit: U, W, H } = ctx;
     const word = ctx.keyWord();
-    const small = main.h * 0.16;
+    const small = main.h * 0.24;
     out.poster = { words: [] };
     out.key = ctx.speak({ ...main, h: main.h - small - 60 * U }, { role: "display", list: [word], max: Math.min(W, H) * (ctx.theme.typography.uppercase ? 0.4 : 0.3), maxLines: 1, valign: "middle", hot: true }).words;
-    const said = ctx.spoken.length > 1 ? ctx.speak({ x: main.x, y: main.y + main.h - small, w: main.w, h: small }, { role: "body", max: 32 * U, maxLines: 3, valign: "bottom" }) : null;
+    const said = ctx.spoken.length > 1 ? ctx.speak({ x: main.x, y: main.y + main.h - small, w: main.w, h: small }, { role: "body", max: 46 * U, maxLines: 3, valign: "bottom" }) : null;
     if (said) out.said = said;
     out.hold = Math.max(0.2, ctx.E - out.key[0].at - 0.3);
   },

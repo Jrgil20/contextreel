@@ -13,11 +13,11 @@ export default defineScene({
   plan(ctx, out) {
     const { main, unit: U, index } = ctx;
     const low = index % 2 === 0;
-    const w = main.w * (ctx.portrait ? 0.74 : 0.44);
-    const h = main.h * 0.36;
+    const w = main.w * (ctx.portrait ? 0.86 : 0.5);
+    const h = main.h * 0.42;
     const box = { x: main.x + 26 * U, y: low ? main.y + main.h - h : main.y + main.h * 0.06, w, h };
     out.poster = { words: [] };
-    out.said = ctx.speak(box, { role: "display", max: 50 * U, maxLines: 6, align: "left", valign: low ? "bottom" : "top" });
+    out.said = ctx.speak(box, { role: "display", max: 68 * U, maxLines: 6, align: "left", valign: low ? "bottom" : "top" });
     out.rule = { x: main.x, y: out.said.top - 6 * U, h: out.said.height + 20 * U };
   },
   draw(scene, box, kit) {

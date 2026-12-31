@@ -15,7 +15,7 @@ export default defineScene({
     out.poster = ctx.headline(box, { poster: false, align: "center", valign: "middle", maxLines: 4, maxSize: Math.min(W, H) * 0.15 });
     const below = main.y + main.h * 0.68;
     if (!ctx.said) out.said = ctx.speak({ x: main.x + main.w * 0.1, y: below, w: main.w * 0.8, h: main.h * 0.16 }, { role: "body", max: 32 * U, maxLines: 3, align: "center", valign: "top" });
-    if (ctx.handle) out.sign = ctx.type.text(ctx.handle, { x: main.x, y: main.y + main.h - 44 * U, w: main.w, h: 44 * U }, "body", { max: 26 * U, maxLines: 1, align: "center" });
+    if (ctx.handle) out.sign = ctx.type.text(ctx.handle, { x: main.x, y: main.y + main.h - 44 * U, w: main.w, h: 44 * U }, "body", { max: 32 * U, maxLines: 1, align: "center" });
     out.signAt = Math.min(ctx.E - 1.6, ctx.S + 1.5);
   },
   draw(scene, box, kit) {
