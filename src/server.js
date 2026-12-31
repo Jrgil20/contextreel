@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createRuntime, detectCapabilities } from "./config.js";
+import { createRuntime, detectCapabilities, safePublicCapabilities } from "./config.js";
 import { DEMO_BRIEF, DURATION_OPTIONS, FORMATS, LANGUAGES, normalizeBrief, STYLES, TONES } from "./pipeline/brief.js";
 import { listPresetsWithFreshness, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
@@ -18,6 +18,16 @@ import {
 
 const WEB_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "web");
 const MAX_BODY_BYTES = 1_000_000;
+const MAX_QUEUED_JOBS = 16;
+const MAX_IN_MEMORY_JOBS = 64;
+const MAX_SSE_LISTENERS_PER_JOB = 16;
+
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -30,30 +40,6 @@ const MIME = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
 };
-
-function safePublicCapabilities(caps) {
-  return {
-    engine: caps.engine,
-    llm: {
-      configured: caps.llm.configured,
-      label: caps.llm.label,
-      scriptwriterMode: caps.llm.scriptwriterMode,
-      model: caps.llm.model,
-    },
-    tts: {
-      preference: caps.tts.preference,
-      selected: caps.tts.selected,
-      selectionReason: caps.tts.selectionReason,
-      available: {
-        elevenlabs: { available: caps.tts.available.elevenlabs.available },
-        kokoro: { available: caps.tts.available.kokoro.available },
-        sapi: { available: caps.tts.available.sapi.available },
-        silent: { available: true },
-      },
-    },
-    node: caps.node,
-  };
-}
 
 function summaryOf(project, job) {
   const base = job
@@ -87,6 +73,7 @@ function summaryOf(project, job) {
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
+    ...SECURITY_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "Content-Length": Buffer.byteLength(body),
@@ -95,7 +82,11 @@ function sendJson(res, status, data) {
 }
 
 function sendText(res, status, text, contentType = "text/plain; charset=utf-8") {
-  res.writeHead(status, { "Content-Type": contentType, "Cache-Control": "no-store" });
+  res.writeHead(status, {
+    ...SECURITY_HEADERS,
+    "Content-Type": contentType,
+    "Cache-Control": "no-store",
+  });
   res.end(text);
 }
 
@@ -135,6 +126,7 @@ function serveFile(req, res, file, { contentType, downloadName = null, allowRang
   const stat = fs.statSync(file);
   const mime = contentType || MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
   const headers = {
+    ...SECURITY_HEADERS,
     "Content-Type": mime,
     "Accept-Ranges": allowRange ? "bytes" : "none",
     "Cache-Control": allowRange ? "private, max-age=60" : "no-store",
@@ -165,7 +157,7 @@ function serveFile(req, res, file, { contentType, downloadName = null, allowRang
         else fs.createReadStream(file, { start, end }).pipe(res);
         return;
       }
-      res.writeHead(416, { "Content-Range": `bytes */${stat.size}` });
+      res.writeHead(416, { ...SECURITY_HEADERS, "Content-Range": `bytes */${stat.size}` });
       res.end();
       return;
     }
@@ -315,6 +307,19 @@ export async function startServer(options = {}) {
     job.message = "Iniciando generación…";
     broadcast(job, { type: "state", job: publicJob(job) });
     runJob(job).finally(() => {
+      job.script = null;
+      if (jobs.size > MAX_IN_MEMORY_JOBS) {
+        for (const [jobId, candidate] of jobs.entries()) {
+          if (jobs.size <= MAX_IN_MEMORY_JOBS) break;
+          if (
+            jobId !== activeId &&
+            (candidate.status === "completed" || candidate.status === "failed") &&
+            candidate.listeners.size === 0
+          ) {
+            jobs.delete(jobId);
+          }
+        }
+      }
       activeId = null;
       pump();
     });
@@ -374,9 +379,30 @@ export async function startServer(options = {}) {
     return [...byId.values()].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
   }
 
+  function getAllowedHosts() {
+    const addr = server.address();
+    const port = typeof addr === "object" && addr ? addr.port : requestedPort;
+    const allowed = new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
+    if (host && host !== "0.0.0.0" && host !== "::") {
+      const formattedHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+      allowed.add(`${formattedHost.toLowerCase()}:${port}`);
+    }
+    return allowed;
+  }
+
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+      if (typeof req.url !== "string" || !req.url.startsWith("/")) {
+        sendJson(res, 400, { error: "URL de petición inválida." });
+        return;
+      }
+      const allowedHosts = getAllowedHosts();
+      const requestHost = String(req.headers.host || "").trim().toLowerCase();
+      if (!requestHost || !allowedHosts.has(requestHost)) {
+        sendJson(res, 403, { error: "Encabezado Host no permitido." });
+        return;
+      }
+      const url = new URL(req.url, `http://${requestHost}`);
       const pathname = decodeURIComponent(url.pathname);
       const method = req.method || "GET";
 
@@ -406,6 +432,33 @@ export async function startServer(options = {}) {
       }
 
       if (method === "POST" && pathname === "/api/projects") {
+        const contentType = String(req.headers["content-type"] || "");
+        if (!/^application\/json\b/i.test(contentType)) {
+          sendJson(res, 415, { error: "Se requiere Content-Type: application/json." });
+          return;
+        }
+        const fetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
+        if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+          sendJson(res, 403, { error: "Petición cross-site rechazada." });
+          return;
+        }
+        const originHeader = req.headers.origin;
+        if (originHeader !== undefined) {
+          let originHost = "";
+          try {
+            originHost = new URL(String(originHeader)).host.toLowerCase();
+          } catch {
+            originHost = "";
+          }
+          if (!originHost || !allowedHosts.has(originHost)) {
+            sendJson(res, 403, { error: "Origen no permitido." });
+            return;
+          }
+        }
+        if (queue.length >= MAX_QUEUED_JOBS) {
+          sendJson(res, 429, { error: "Cola de generación llena. Espera a que terminen los trabajos en curso." });
+          return;
+        }
         const body = await readJsonBody(req);
         const briefInput = body && typeof body.brief === "object" && body.brief !== null ? body.brief : body;
         if (!briefInput || typeof briefInput !== "object" || Array.isArray(briefInput)) {
@@ -429,7 +482,12 @@ export async function startServer(options = {}) {
         }
         if (suffix === "events" && method === "GET") {
           const job = findJob(id);
+          if (job && job.listeners.size >= MAX_SSE_LISTENERS_PER_JOB) {
+            sendJson(res, 429, { error: "Demasiadas conexiones SSE activas para este proyecto." });
+            return;
+          }
           res.writeHead(200, {
+            ...SECURITY_HEADERS,
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform",
             Connection: "keep-alive",

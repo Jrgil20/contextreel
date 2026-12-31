@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { createRuntime, detectCapabilities, ROOT_DIR } from "./config.js";
+import { fileURLToPath } from "node:url";
+import { createRuntime, detectCapabilities, redactUrlForDisplay, ROOT_DIR, safePublicCapabilities } from "./config.js";
 import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, FORMATS } from "./pipeline/brief.js";
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
@@ -20,10 +21,45 @@ const FLAGS = new Set([
   "debug-safe-zones",
 ]);
 
-function parseArgv(argv) {
+const VALUE_OPTIONS = new Set([
+  "port",
+  "host",
+  "data-dir",
+  "script",
+  "preset",
+  "title",
+  "big-idea",
+  "audience",
+  "goal",
+  "cta",
+  "tone",
+  "format",
+  "style",
+  "voice",
+  "language",
+  "resolution",
+  "adjustment",
+  "duration",
+  "points",
+  "context-file",
+  "context",
+  "brand-name",
+  "handle",
+  "brand-bg",
+  "brand-accent",
+  "tts",
+  "tts-speed",
+  "project-id",
+]);
+
+export function parseArgv(argv) {
   const out = { _: [], flags: {}, options: {} };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
+    if (token === "--") {
+      for (let j = i + 1; j < argv.length; j += 1) out._.push(argv[j]);
+      break;
+    }
     if (token === "-h") {
       out.flags.help = true;
       continue;
@@ -44,6 +80,15 @@ function parseArgv(argv) {
     const key = token.slice(2);
     if (FLAGS.has(key)) {
       out.flags[key] = true;
+      continue;
+    }
+    if (VALUE_OPTIONS.has(key)) {
+      const next = argv[i + 1];
+      if (next === undefined) {
+        throw new Error(`La opción --${key} requiere un valor.`);
+      }
+      out.options[key] = next;
+      i += 1;
       continue;
     }
     const next = argv[i + 1];
@@ -172,7 +217,7 @@ EJEMPLOS
   console.log(text);
 }
 
-function printDoctor(runtime, result) {
+function printDoctor(runtime, result, rawBaseUrl = "") {
   const { tools, capabilities, presets } = result;
   const line = (label, value) => console.log(`${label.padEnd(22)} ${value}`);
   console.log(`ContextReel ${runtime.version}`);
@@ -182,7 +227,8 @@ function printDoctor(runtime, result) {
   line("FFmpeg", tools.ffmpegPath || "NO ENCONTRADO — instala FFmpeg o define HYPERFRAMES_FFMPEG_PATH");
   line("FFprobe", tools.ffprobePath || "NO ENCONTRADO — define HYPERFRAMES_FFPROBE_PATH");
   line("Python", tools.pythonPath || "no encontrado");
-  line("Guion", capabilities.llm.configured ? `${capabilities.llm.label} · ${capabilities.llm.baseUrl}` : "Compositor local de contexto (sin API keys)");
+  const safeBaseUrl = redactUrlForDisplay(rawBaseUrl);
+  line("Guion", capabilities.llm.configured ? `${capabilities.llm.label}${safeBaseUrl ? ` · ${safeBaseUrl}` : ""}` : "Compositor local de contexto (sin API keys)");
   line("Voz seleccionada", `${capabilities.tts.selected} · ${capabilities.tts.selectionReason}`);
   line("  ElevenLabs", capabilities.tts.available.elevenlabs.available ? "disponible (API key detectada)" : "no configurada (opcional)");
   line("  Kokoro local", capabilities.tts.available.kokoro.available ? "disponible vía hyperframes tts" : "no disponible (pip install kokoro-onnx soundfile)");
@@ -235,13 +281,13 @@ async function main() {
       node: process.version,
       dataDir: baseRuntime.dataDir,
       tools: baseRuntime.tools,
-      capabilities: caps,
+      capabilities: safePublicCapabilities(caps),
       presets,
       hyperframesDoctor: hfDoctor,
       ok: Boolean(caps.engine.ready),
     };
     if (argv.flags.json) console.log(JSON.stringify(result, null, 2));
-    else printDoctor(baseRuntime, result);
+    else printDoctor(baseRuntime, result, caps.llm.baseUrl);
     if (!caps.engine.ready) process.exitCode = 1;
     return;
   }
@@ -345,8 +391,13 @@ async function main() {
   throw new Error(`Comando desconocido: ${command}. Usa \`contextreel help\`.`);
 }
 
-main().catch((error) => {
-  console.error(`Error: ${error.message || error}`);
-  if (process.env.CONTEXTREEL_DEBUG) console.error(error.stack);
-  process.exitCode = 1;
-});
+const isDirectRun =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().catch((error) => {
+    console.error(`Error: ${error.message || error}`);
+    if (process.env.CONTEXTREEL_DEBUG) console.error(error.stack);
+    process.exitCode = 1;
+  });
+}

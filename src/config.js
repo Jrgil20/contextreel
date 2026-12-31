@@ -217,8 +217,55 @@ export function createRuntime({ dataDir, env = {}, useDotEnv = true, tools } = {
   };
 }
 
+const SECRET_ENV_KEYS = [
+  "ELEVENLABS_API_KEY",
+  "CONTEXTREEL_LLM_API_KEY",
+  "OPENAI_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "OPENROUTER_API_KEY",
+];
+
+export function redactUrlForDisplay(rawUrl) {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(String(rawUrl));
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return "(URL inválida)";
+  }
+}
+
+export function safePublicCapabilities(caps) {
+  return {
+    engine: caps.engine,
+    llm: {
+      configured: caps.llm.configured,
+      label: caps.llm.label,
+      scriptwriterMode: caps.llm.scriptwriterMode,
+      model: caps.llm.model,
+    },
+    tts: {
+      preference: caps.tts.preference,
+      selected: caps.tts.selected,
+      selectionReason: caps.tts.selectionReason,
+      ...(caps.tts.forcedUnavailable ? { forcedUnavailable: true } : {}),
+      available: {
+        elevenlabs: { available: caps.tts.available.elevenlabs.available },
+        kokoro: { available: caps.tts.available.kokoro.available },
+        sapi: { available: caps.tts.available.sapi.available },
+        silent: { available: true },
+      },
+    },
+    node: caps.node,
+  };
+}
+
 export function childEnv(runtime, extra = {}) {
-  const env = { ...runtime.env, ...extra };
+  const env = { ...runtime.env };
+  for (const key of SECRET_ENV_KEYS) {
+    delete env[key];
+  }
+  Object.assign(env, extra);
   if (runtime.tools.ffmpegPath) env.HYPERFRAMES_FFMPEG_PATH = runtime.tools.ffmpegPath;
   if (runtime.tools.ffprobePath) env.HYPERFRAMES_FFPROBE_PATH = runtime.tools.ffprobePath;
   return env;
@@ -271,9 +318,14 @@ export async function detectCapabilities(runtime, { refresh = false, probeTts = 
     (preference === "silent" || Boolean(available[preference].available));
   let selected;
   let selectionReason;
+  let forcedUnavailable = false;
   if (prefAvailable) {
     selected = preference;
     selectionReason = `Motor de voz forzado por CONTEXTREEL_TTS=${preference}.`;
+  } else if (preference !== "auto" && preference !== "elevenlabs") {
+    forcedUnavailable = true;
+    selected = "silent";
+    selectionReason = `CONTEXTREEL_TTS=${preference} no está disponible; se evita caer a proveedores externos de pago y se usará video sin locución (silent).`;
   } else if (elevenlabs.available) {
     selected = "elevenlabs";
     selectionReason = "ElevenLabs detectado (ELEVENLABS_API_KEY); se prioriza en modo audio-first.";
@@ -287,13 +339,13 @@ export async function detectCapabilities(runtime, { refresh = false, probeTts = 
     selected = "silent";
     selectionReason = "Sin motores de voz disponibles; se usará video sin locución.";
   }
-  if (preference !== "auto" && !prefAvailable) {
+  if (preference === "elevenlabs" && !prefAvailable) {
     selectionReason = `CONTEXTREEL_TTS=${preference} no está disponible; ${selectionReason}`;
   }
 
   const caps = {
     engine,
-    tts: { preference, selected, selectionReason, available },
+    tts: { preference, selected, selectionReason, ...(forcedUnavailable ? { forcedUnavailable: true } : {}), available },
     llm: runtime.llm,
     node: process.version,
   };

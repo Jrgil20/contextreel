@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { createRuntime } from "../src/config.js";
@@ -205,4 +206,75 @@ test("servidor: proyecto completado en disco se sirve con soporte de Range y SSE
   assert.ok(sse.includes('"type":"state"'));
   assert.ok(sse.includes('"status":"completed"'));
   assert.ok(sse.includes("Proyecto persistido"));
+});
+
+test("servidor: valida Host, Content-Type/Origin CSRF y envía cabeceras de seguridad", async (t) => {
+  const dataDir = tempDir();
+  const runtime = createRuntime({
+    dataDir,
+    useDotEnv: false,
+    env: { CONTEXTREEL_TTS: "silent", PATH: "" },
+    tools: brokenTools,
+  });
+  const studio = await startServer({ runtime, port: 0, host: "127.0.0.1", quiet: true });
+  t.after(async () => {
+    await studio.close();
+  });
+
+  // Cabeceras defensivas en respuestas JSON y estáticas.
+  const statusRes = await fetch(`${studio.url}/api/status`);
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(statusRes.headers.get("x-frame-options"), "DENY");
+  assert.equal(statusRes.headers.get("cross-origin-resource-policy"), "same-origin");
+  assert.match(statusRes.headers.get("content-security-policy") || "", /frame-ancestors 'none'/);
+
+  // Rechazo anti-DNS-rebinding ante Host externo.
+  const badHostStatus = await new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        hostname: "127.0.0.1",
+        port: studio.port,
+        path: "/api/status",
+        method: "GET",
+        headers: { Host: `evil.example:${studio.port}` },
+      },
+      (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+  assert.equal(badHostStatus, 403);
+
+  // Rechazo CSRF ante Content-Type distinto de application/json.
+  const badContentType = await fetch(`${studio.url}/api/projects`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ brief: { title: "x" } }),
+  });
+  assert.equal(badContentType.status, 415);
+
+  // Rechazo CSRF ante Origin externo y Sec-Fetch-Site cross-site.
+  const badOrigin = await fetch(`${studio.url}/api/projects`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "https://evil.example",
+    },
+    body: JSON.stringify({ brief: { title: "x" } }),
+  });
+  assert.equal(badOrigin.status, 403);
+
+  const badFetchSite = await fetch(`${studio.url}/api/projects`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Sec-Fetch-Site": "cross-site",
+    },
+    body: JSON.stringify({ brief: { title: "x" } }),
+  });
+  assert.equal(badFetchSite.status, 403);
 });
