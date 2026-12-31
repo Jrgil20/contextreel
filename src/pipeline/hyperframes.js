@@ -52,7 +52,21 @@ export async function runHyperframesDoctor(runtime) {
  * Run `hyperframes check --json` and return the parsed report. A non-zero exit code with a valid
  * JSON report is returned normally so the caller can inspect and auto-repair findings.
  */
-export async function runCheck(runtime, compositionDir, { timeoutMs = 240000, samples = 9, signal } = {}) {
+/** A report that says "no" without a single finding: the check itself did not run. */
+export const checkDidNotRun = (report) => report?.ok === false && !Object.values(report).some((section) => section?.findings?.length);
+
+export async function runCheck(runtime, compositionDir, options = {}) {
+  let check = await checkOnce(runtime, compositionDir, options);
+  if (!checkDidNotRun(check.report)) return check;
+  // The browser sometimes fails to start. A second attempt has to pass on its own.
+  check = await checkOnce(runtime, compositionDir, options);
+  if (!checkDidNotRun(check.report)) return check;
+  const { error, message } = check.report;
+  const why = [error?.message || error, message].find((text) => typeof text === "string" && text) || tailLines(check.stderr, 6) || "sin detalles";
+  throw new Error(`HyperFrames no pudo ejecutar el control de calidad (código ${check.exitCode}): ${String(why).slice(0, 400)}`);
+}
+
+async function checkOnce(runtime, compositionDir, { timeoutMs = 240000, samples = 9, signal } = {}) {
   const args = ["check", "--json", "--no-cache", "--samples", String(samples)];
   const res = await runHyperframes(runtime, args, { cwd: compositionDir, timeoutMs, signal });
   if (res.timedOut) throw new Error("Se agotó el tiempo de HyperFrames check.");

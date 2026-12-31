@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "../src/pipeline/options.js";
 import { formatToSpec, normalizeBrief } from "../src/pipeline/brief.js";
 import { buildTimeline } from "../src/pipeline/audio.js";
+import { checkDidNotRun } from "../src/pipeline/hyperframes.js";
 import { resolvePreset } from "../src/pipeline/social-presets.js";
 import { normalizeLlmPlan, normalizeScriptPlan, writePlan } from "../src/pipeline/scriptwriter.js";
 import { SCENES } from "../src/pipeline/scenes/index.js";
@@ -170,4 +171,10 @@ test("tipos: ningún guion, por raro que sea, produce escenas ajenas ni seguidas
   await check("editorial-essay", [{ type: "golpe" }, { type: "kinetic-stack" }, drawings[5], null, drawings[4], drawings[4], { type: "kinetic-stack" }, { type: "pull-quote" }]);
   await check("explainer-breakdown", [null, null], [{ theme: "swiss-editorial", hookType: "cover", ctaType: "minimal-handle", subtitleStyle: "pill", sceneTypes: [] }]);
   for (const videoType of [...VIDEO_TYPE_IDS, "auto"]) for (let round = 0; round < 250; round += 1) await check(videoType, Array.from({ length: 2 + next(9) }, () => drawings[next(drawings.length)]), next(2) ? [{ theme: "swiss-editorial", hookType: next(2) ? "cover" : "line-list", ctaType: endings[next(5)], subtitleStyle: "pill", sceneTypes: [] }] : []);
+});
+
+test("control: un «no» sin hallazgos significa que el control no llegó a ejecutarse", () => {
+  assert.equal(checkDidNotRun({ ok: false, error: "browser" }), true);
+  assert.equal(checkDidNotRun({ ok: false, layout: { ok: false, findings: [{ code: "x" }] } }), false);
+  assert.equal(checkDidNotRun({ ok: true, layout: { findings: [] } }), false);
 });
