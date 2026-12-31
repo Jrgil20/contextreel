@@ -339,7 +339,7 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
       kicker: shortenText(hookKickerBase, fmt.kickerMax),
       headline: hookHeadline,
       body: hookBody,
-      voice: plainVoice ? fitVoice(titleCandidates.map((title) => cpy.toSentence(title)), fmt) : hookVoiceFor(brief, cpy, fmt, titleCandidates),
+      voice: plainVoice || videoType === "product-launch" ? fitVoice(titleCandidates.map((title) => cpy.toSentence(title)), fmt) : hookVoiceFor(brief, cpy, fmt, titleCandidates),
       layout: "hero",
     },
   ];
