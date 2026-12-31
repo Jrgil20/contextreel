@@ -15,11 +15,16 @@ import {
   planVisualRepairs,
   revisePlan,
   round2,
+  usesThemes,
 } from "./quality.js";
 import { synthesizePlan, requireEngine } from "./tts.js";
 import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
 import { writeComposition } from "./composition.js";
-import { isImpacto, loadVoices, writeImpacto } from "./impacto/compose.js";
+import { assignScenes, chooseLook, lookRecord } from "./visual/art-director.js";
+import { loadVoices, RUNTIME_CODE, writeThemed } from "./visual/compose.js";
+import { historyFile, readHistory, recordRender } from "./visual/render-history.js";
+import { withThemeControls } from "./visual/theme-coherence.js";
+import { resolveTheme } from "./themes/index.js";
 import { runCheck, renderComposition } from "./hyperframes.js";
 import { createJobBudget } from "./job.js";
 import {
@@ -170,8 +175,23 @@ export async function createVideo(runtime, briefInput, options = {}) {
       scriptSource,
       onEvent: (ev) => emit(ev.type || "info", { message: ev.message || String(ev) }),
     });
+    // The look is chosen before measuring anything: each archetype needs its own reading time.
+    const themed = usesThemes(brief);
+    const look = themed ? chooseLook({ brief, plan, history: readHistory(runtime) }) : null;
+    let artChanges = [];
+    const dress = (value) => {
+      if (!themed) return value;
+      const dressed = assignScenes(value, look, brief);
+      artChanges = dressed.changes;
+      return dressed.plan;
+    };
+    plan = dress(plan);
+    if (themed) {
+      emit("info", { message: `Dirección de arte: tema ${look.theme} (${look.automatic ? `automático, tono ${look.mood}` : "elegido en el brief"}), apertura ${look.hookType}, cierre ${look.ctaType}, subtítulos ${look.subtitleStyle}.` });
+      for (const message of look.notes) emit("warning", { message });
+    }
     const draftPlan = structuredClone(plan);
-    const initialPalette = computePalette(brief);
+    const initialPalette = themed ? resolveTheme(look.theme, { brief }) : computePalette(brief);
     const paletteChanges = initialPalette.adjustments.map((adjustment) => ({
       code: "PALETTE_ADJUSTED",
       action: "accessible_palette",
@@ -205,7 +225,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
           didRepair = true;
         }
       }
-      const changes = [...(attempt === 0 ? paletteChanges : []), ...repairChanges];
+      const changes = [...(attempt === 0 ? [...paletteChanges, ...artChanges] : []), ...repairChanges];
       const entry = {
         n: iterations.length + 1,
         stage: "guion",
@@ -220,7 +240,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
       recordIteration(entry);
       if (evaluation.passed) break;
       if (!didRepair) break;
-      plan = nextPlan;
+      plan = dress(nextPlan);
     }
 
     requireAccepted(evaluation, "guion");
@@ -275,9 +295,10 @@ export async function createVideo(runtime, briefInput, options = {}) {
           forceDuration: true,
         });
         // Do not pay for another synthesis that is already known to be too long.
-        const projected = estimatePlanDuration(revision.plan, { language: brief.language, speechScale });
+        const shortened = dress(revision.plan);
+        const projected = estimatePlanDuration(shortened, { language: brief.language, speechScale });
         if (revision.changed && projected <= maxPlanDuration(brief, format)) {
-          nextPlan = revision.plan;
+          nextPlan = shortened;
           repairChanges = revision.changes;
           didRepair = true;
         }
@@ -316,8 +337,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
     let visualEval = null;
     let latestCheck = null;
     let palette = initialPalette;
-    const impacto = isImpacto(brief);
-    const voices = impacto ? await loadVoices(runtime, timeline, budget.limit(60000)) : {};
+    let theme = null;
+    const voices = themed ? await loadVoices(runtime, timeline, budget.limit(60000)) : {};
     let hasAudioTrack = timeline.hasAudio;
     for (let attempt = 0; attempt < maxVisualPasses; attempt += 1) {
       budget.check();
@@ -328,20 +349,23 @@ export async function createVideo(runtime, briefInput, options = {}) {
           ? "Montando escenas HyperFrames sincronizadas con la voz…"
           : `Aplicando correcciones y re-verificando la composición (pasada ${attempt + 1}/${maxVisualPasses})…`,
       );
-      palette = computePalette(brief, { highContrast: state.forceHighContrast });
+      if (themed) theme = resolveTheme(look.theme, { brief, highContrast: state.forceHighContrast });
+      else palette = computePalette(brief, { highContrast: state.forceHighContrast });
       syncTimelineVisuals(timeline, plan);
       const parts = { brief, plan, timeline, palette, format, preset, state, projectId };
-      if (impacto) {
-        const written = await writeImpacto(runtime, paths.compositionDir, { ...parts, voices }, budget.limit(120000));
+      let written = null;
+      if (themed) {
+        written = await writeThemed(runtime, paths.compositionDir, { brief, timeline, theme, subtitleStyle: look.subtitleStyle, format, preset, projectId, voices }, budget.limit(120000));
         hasAudioTrack = written.hasMix;
       } else writeComposition(runtime, paths.compositionDir, parts);
       progress(
         "composicion",
         48 + attempt * 5,
-        `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft) · pasada ${attempt + 1}…`,
+        `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft${themed ? ", variedad y coherencia del tema" : ""}) · pasada ${attempt + 1}…`,
       );
       latestCheck = await runCheck(runtime, paths.compositionDir, budget.limit(240000));
       budget.check();
+      if (written) latestCheck.report = withThemeControls(latestCheck.report, { theme, board: written.board, css: written.css, code: `${written.code}\n${RUNTIME_CODE}` });
       writeJsonFile(path.join(paths.reportsDir, `check-${attempt + 1}.json`), latestCheck.report);
       visualEval = normalizeCheckReport(latestCheck.report, preset);
       const canRetry = attempt < maxVisualPasses - 1;
@@ -485,7 +509,8 @@ export async function createVideo(runtime, briefInput, options = {}) {
         llmConfigured: Boolean(runtime.llm.configured),
         label: plan.meta?.writerLabel || runtime.llm.label,
       },
-      style: {
+      ...(look ? { look: { ...lookRecord(look, plan), automatic: look.automatic, mood: look.mood } } : {}),
+      style: themed ? { id: theme.id, label: theme.label, palette: theme.palette } : {
         id: palette.styleId,
         label: palette.label,
         palette: {
@@ -554,6 +579,13 @@ export async function createVideo(runtime, briefInput, options = {}) {
     };
     budget.check();
     writeJsonFile(paths.projectFile, project);
+    if (look) {
+      try {
+        recordRender(runtime, lookRecord(look, plan));
+      } catch (error) {
+        emit("warning", { message: `No se pudo guardar el historial de estilos (${historyFile(runtime)}): ${cleanError(error)}` });
+      }
+    }
     progress("listo", 100, "Video listo para previsualizar y descargar.", {
       iterations: finalIterations.length,
       changes: allChanges.length,

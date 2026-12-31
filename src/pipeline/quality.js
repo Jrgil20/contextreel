@@ -1,4 +1,5 @@
 import { findFormat, FORMATS } from "./brief.js";
+import { sceneMinimum } from "./scenes/index.js";
 import { resolvePreset, scaleSafeZone } from "./social-presets.js";
 
 // ---------------------------------------------------------------------------
@@ -152,8 +153,8 @@ export function adjustForContrast(color, backgrounds, min = 4.5) {
   const bgs = backgrounds.filter(Boolean);
   if (!hexToRgb(color) || !bgs.length) return color;
   if (minContrast(color, bgs) >= min - 1e-6) return color;
-  const worstLum = Math.max(...bgs.map((bg) => relativeLuminance(bg)));
-  const target = worstLum > 0.4 ? "#000000" : "#ffffff";
+  // Medium backgrounds (a grey, an orange) read better with black well before they look light.
+  const target = minContrast("#000000", bgs) >= minContrast("#ffffff", bgs) ? "#000000" : "#ffffff";
   let lo = 0;
   let hi = 1;
   let best = target;
@@ -367,22 +368,25 @@ export function allowedDuration(targetDuration) {
 /** Shortest time a scene stays on screen, whatever its voice line lasts. */
 export const MIN_SCENE_DURATION = 2.7;
 
-// The `impacto` style cuts on the beat of its soundtrack (120 BPM), with almost no silence.
-const BEAT_SECONDS = 0.5;
-const MIN_BEAT_SCENE = 1.5;
-/** Effects with something to read or to unfold need more time than a short voice line. */
-const EFFECT_SECONDS = { terminal: 2.5, vacio: 2, muro: 3.5, metrics: 3, bars: 3, tunel: 2.5, pila: 2.5, buscar: 4 };
-export const IMPACTO_VOICE_LEAD = 0.1;
-
-export function minSceneSeconds(style) {
-  return style === "impacto" ? MIN_BEAT_SCENE : MIN_SCENE_DURATION;
+/** True for briefs and plans drawn by the theme engine; the rest use the classic one. */
+export function usesThemes(source) {
+  return Boolean(source?.theme) && source.theme !== "classic";
 }
 
-/** Time a scene stays on screen for a given amount of speech. */
-export function sceneSeconds(scene, speech, style) {
-  if (style !== "impacto") return Math.max(MIN_SCENE_DURATION, speech + scenePad(scene));
+// The theme engine cuts on the beat of its soundtrack (120 BPM), with almost no silence.
+const BEAT_SECONDS = 0.5;
+const MIN_BEAT_SCENE = 1.5;
+export const IMPACTO_VOICE_LEAD = 0.1;
+
+export function minSceneSeconds(source) {
+  return usesThemes(source) ? MIN_BEAT_SCENE : MIN_SCENE_DURATION;
+}
+
+/** Time a scene stays on screen for a given amount of speech. `source` is its brief or plan. */
+export function sceneSeconds(scene, speech, source) {
+  if (!usesThemes(source)) return Math.max(MIN_SCENE_DURATION, speech + scenePad(scene));
   const tail = { cta: 1.4, hook: 0.7 }[scene.role] ?? 0.12;
-  return Math.ceil((Math.max(MIN_BEAT_SCENE, EFFECT_SECONDS[scene.visual?.type] || 0, IMPACTO_VOICE_LEAD + speech + tail) - 0.02) / BEAT_SECONDS) * BEAT_SECONDS;
+  return Math.ceil((Math.max(MIN_BEAT_SCENE, sceneMinimum(scene.visual?.type), IMPACTO_VOICE_LEAD + speech + tail) - 0.02) / BEAT_SECONDS) * BEAT_SECONDS;
 }
 
 function presetHardMax(brief, format) {
@@ -403,7 +407,7 @@ function maxTimelineDuration(brief, format) {
 export function estimatePlanDuration(plan, { language = plan.language || "es", speechScale = 1 } = {}) {
   return (plan.scenes || []).reduce(
     (sum, scene) =>
-      sum + sceneSeconds(scene, estimateSpeechSeconds(scene.voice, language, 1) * speechScale, plan.style),
+      sum + sceneSeconds(scene, estimateSpeechSeconds(scene.voice, language, 1) * speechScale, plan),
     0,
   );
 }
@@ -552,8 +556,8 @@ export function evaluatePlan(plan, brief, format = findFormat(brief.format) || F
         data: { value: scene.voice.length, limit: maxVoiceChars, limitChars: maxVoiceChars, limitWords: maxVoiceWords, longform },
       });
     }
-    // `impacto` computes the exact size of its text inside the margins, so this estimate does not apply.
-    if (preset && plan.style !== "impacto") {
+    // The theme engine computes the exact size of its text inside the margins, so this estimate does not apply.
+    if (preset && !usesThemes(plan)) {
       const fit = checkSafeZoneFit(scene, fmt, preset, density);
       if (!fit.fits) {
         issues.push({
@@ -794,7 +798,7 @@ export function evaluateTiming(timeline, brief, format = findFormat(brief.format
 // HyperFrames check normalization and visual auto-repair planning
 // ---------------------------------------------------------------------------
 
-export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio"];
+export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio", "intra_video_diversity", "theme_coherence"];
 
 // Names HyperFrames uses in its margin warnings; it checks every vertical video against all three.
 const SAFE_AREA_LABELS = { tiktok: "TikTok", "instagram-reels": "Instagram Reels", "youtube-shorts": "YouTube Shorts" };
@@ -916,11 +920,11 @@ export function planVisualRepairs(
   const workingPlan = structuredClone(plan);
   let workingTimeline = timeline ? structuredClone(timeline) : null;
   const changes = [];
-  // `impacto` fits its text exactly and cuts on the beat: stretching a scene or trimming a headline
+  // The theme engine fits its text exactly and cuts on the beat: stretching a scene or trimming a headline
   // would break the sync, so only contrast errors are repaired. Its themes are already computed with
   // enough contrast: a warning is a word caught half faded in, not a reason to repaint the brand.
   const findings = (visualEval.findings || []).filter(
-    (finding) => brief?.style !== "impacto" || (finding.section === "contrast" && finding.severity === "error"),
+    (finding) => !usesThemes(brief) || (finding.section === "contrast" && finding.severity === "error"),
   );
   // Text outside a platform margin is a placement problem: shortening it would not move it.
   const contrastIssues = findings.filter((finding) => finding.section === "contrast");

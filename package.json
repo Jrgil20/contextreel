@@ -22,6 +22,7 @@
     "create": "node src/cli.js create",
     "demo": "node src/cli.js demo",
     "doctor": "node src/cli.js doctor",
+    "preview-themes": "node scripts/preview-themes.mjs",
     "test": "node --test test/*.test.js",
     "test:integration": "node --test test/render.integration.js"
   },

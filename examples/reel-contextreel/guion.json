@@ -13,7 +13,7 @@
       "headline": "Todo empezó con *un video* para la uni",
       "voice": "Todo empezó con un video para la universidad.",
       "visual": {
-        "type": "golpe"
+        "type": "statement"
       },
       "color": "claro"
     },

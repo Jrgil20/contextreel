@@ -1,4 +1,4 @@
-import { sanitizeEffect } from "./impacto/effects.js";
+import { sanitizeScene } from "./scenes/index.js";
 import { findFormat, FORMATS } from "./brief.js";
 import { requestLlmPlan } from "./llm.js";
 import {
@@ -13,11 +13,12 @@ import {
   trimToCharLimit,
   trimTrailingPunctuation,
   truncateWords,
+  usesThemes,
   wordCount,
 } from "./quality.js";
 
 // Structural caps on ingest; the plan review still applies the tighter limits of each format.
-const SCENE_COLORS = ["noche", "acento", "pop", "claro"];
+const SCENE_COLORS = ["base", "accent", "pop", "invert", "noche", "acento", "claro"];
 const MAX_SCENE_VOICE_CHARS = 4000;
 const MAX_KICKER_CHARS = 160;
 const MAX_HEADLINE_CHARS = 240;
@@ -361,7 +362,8 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     });
   });
 
-  const ctaText = brief.cta || cpy.defaultCta;
+  // The closing scene shows the address in full: neither the voice nor the headline should spell it.
+  const ctaText = (usesThemes(brief) ? String(brief.cta || "").replace(/(?:https?:\/\/)?(?:www\.)?github\.com\/[^\s,;]*[^\s,;.!?]/gi, "GitHub") : brief.cta) || cpy.defaultCta;
   const ctaCandidates = [70, 56, 44, 32].map((max) =>
     cpy.toSentence(stripTrailingPunctuation(shortenText(ctaText, max))),
   );
@@ -382,6 +384,7 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     language: lang,
     tone: brief.tone,
     style: brief.style,
+    ...(brief.theme ? { theme: brief.theme } : {}),
     scenes,
     meta: {
       writer: "offline",
@@ -465,7 +468,7 @@ function requireVoice(voice, sceneName) {
 /** Reject scripts that shortening could never fit, before any voice is synthesized. */
 function assertScriptFitsDuration(scenes, brief, format, language) {
   const allowed = maxPlanDuration(brief, format);
-  const minimum = scenes.length * minSceneSeconds(brief.style);
+  const minimum = scenes.length * minSceneSeconds(brief);
   if (minimum > allowed) {
     throw new Error(
       `El guion tiene ${scenes.length} escenas y necesita al menos ${minimum.toFixed(1)} s, pero el brief permite ${allowed.toFixed(1)} s. Quita escenas o aumenta la duración.`,
@@ -494,18 +497,18 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
   if (rawScenes.length > 200) throw new Error("El guion supera el máximo de 200 escenas.");
   const lang = brief.language === "en" ? "en" : "es";
   const scenes = rawScenes.map((scene, index) => {
-    const impacto = brief.style === "impacto";
-    // `*word*` highlights a word in the `impacto` style; the others show plain text.
+    const themed = usesThemes(brief);
+    // `*word*` highlights a word in the themes; the classic styles show plain text.
     const rawHeadline = String(scene.headline ?? scene.titular ?? "");
-    const headline = shortenText(impacto ? rawHeadline : rawHeadline.replaceAll("*", ""), MAX_HEADLINE_CHARS);
+    const headline = shortenText(themed ? rawHeadline : rawHeadline.replaceAll("*", ""), MAX_HEADLINE_CHARS);
     const voice = String(scene.voice ?? scene.locucion ?? scene.narration ?? "").replace(/\s+/g, " ").trim();
     if (!headline.replaceAll("*", "").trim()) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
     requireVoice(voice, `La escena ${index + 1} del guion`);
-    const visual = (impacto && sanitizeEffect(scene.visual)) || sanitizeVisual(scene.visual);
+    const visual = (themed && sanitizeScene(scene.visual)) || sanitizeVisual(scene.visual);
     return {
       id: `s${index + 1}`,
       role: "section",
-      ...(impacto && SCENE_COLORS.includes(scene.color) ? { color: scene.color } : {}),
+      ...(themed && SCENE_COLORS.includes(scene.color) ? { color: scene.color } : {}),
       kicker: shortenText(String(scene.kicker ?? scene.etiqueta ?? ""), MAX_KICKER_CHARS),
       headline,
       body: shortenText(String(scene.body ?? scene.cuerpo ?? ""), MAX_BODY_CHARS),
@@ -544,6 +547,7 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
     language: lang,
     tone: brief.tone,
     style: brief.style,
+    ...(brief.theme ? { theme: brief.theme } : {}),
     scenes,
     meta: {
       writer: "script",
@@ -628,6 +632,7 @@ export function normalizeLlmPlan(raw, brief, format = findFormat(brief.format) |
     language: lang,
     tone: brief.tone,
     style: brief.style,
+    ...(brief.theme ? { theme: brief.theme } : {}),
     scenes,
     meta: {
       writer: "llm",

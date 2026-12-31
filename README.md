@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 135 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 146 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -42,6 +42,7 @@ Cada ejecución registra una bitácora de **pasadas** (`iterations`) con hallazg
 | **Guion** | Longitud de titulares, cuerpos, etiquetas y locución; duración estimada frente al objetivo; contraste de la paleta de marca. | Recorta textos, ajusta paleta WCAG, elimina conectores hablados, condensa o descarta puntos si no cabe la duración. |
 | **Voz y duración real** | Duraciones reales medidas con `ffprobe`; límite de duración con la voz sintetizada. | Recorta locuciones y regenera la voz (máximo de pasadas configurable). |
 | **Composición** | `hyperframes check --json`: lint, runtime, layout, movimiento, contraste WCAG, craft (legibilidad) y audio. | Amplía tiempo de lectura por escena (`READING_TIME_ADDED`), activa paleta de alto contraste (`CONTRAST_BOOST`), reduce densidad tipográfica o acorta texto visual (`LAYOUT_DENSIFY`, `COPY_SHORTENED`). |
+| **Variedad y tema** | `intra_video_diversity`: al menos 4 arquetipos en videos de más de 15 s y ninguno repetido seguido. `theme_coherence`: ningún color ni fuente ajenos al tema y contraste WCAG AA. | El director de arte varía las escenas antes de grabar la voz. Si aun así falla, el video se detiene. |
 | **Render y verificación** | `ffprobe` sobre el MP4: códec H.264, dimensiones esperadas, duración ±3 %, pista AAC si hay locución y tamaño. | Si la verificación falla, el proyecto queda como `failed` con el detalle; no se entrega un MP4 roto. |
 
 La última pasada debe quedar sin errores (`accepted`) para renderizar. Los avisos menores no bloqueantes quedan visibles en el historial.
@@ -186,36 +187,67 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, `"bars"` con 2–5 barras animadas, o `"terminal"` con `title` y hasta 6 `lines` de 40 caracteres que aparecen una a una; las que empiezan por `$ ` o `> ` se resaltan): en 16:9 van a la derecha del texto y en vertical o cuadrado, debajo. El saneador recorta valores/labels para que no rompan el diseño.
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
 - `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm run create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
-- `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el estilo `impacto` (sección 4.1).
+- `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el tema `brutalist-signal` (sección 4.3).
 - `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
 - En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
 
-### 4.1 Estilo `impacto` para Reels, TikTok y Shorts
+### 4.3 Temas, escenas y director de arte
 
-Con `"style": "impacto"` el video usa otro motor visual: letras gigantes que caen con la voz, cortes al ritmo de una música original, un sonido por cada golpe y subtítulos que resaltan la palabra que suena.
+Cada video de hasta 180 s se dibuja con un **tema** (colores, fuentes, bordes, movimiento y subtítulos) y con **arquetipos de escena** que no llevan ningún color ni fuente propios. Si el brief no dice nada, el director de arte elige ambos según el contenido y evita lo que usó en los últimos videos.
 
 ```bash
-pnpm run create examples/reel-contextreel/brief.json --script examples/reel-contextreel/guion.json
+pnpm run preview-themes                 # los 6 temas con el mismo contenido, en output/preview-themes/
+pnpm run preview-themes --all           # todas las escenas en todos los temas
+pnpm run preview-themes --clips         # además, un MP4 de 3 s por tema
 ```
 
-Funciona con cualquier brief, sin guion: ContextReel reparte los efectos. Con guion eliges tú, en `visual.type` de cada escena:
+Campos opcionales del brief (también `--theme`, `--mood` y `--cta-style`):
 
-| Efecto | Qué hace | Campos |
+| Campo | Valores |
+| --- | --- |
+| `theme` | `auto` (por defecto), `brutalist-signal`, `linear-dark`, `swiss-editorial`, `terminal-noir`, `kinetic-minimal`, `blueprint-tech`, `classic` |
+| `mood` | `auto`, `technical`, `editorial`, `hype`, `minimal` |
+| `ctaStyle` | `auto`, `search-bar`, `repo-card`, `command-copy`, `minimal-handle` |
+
+Con guion eliges tú, en `visual.type` de cada escena:
+
+| Arquetipo | Qué hace | Campos |
 | --- | --- | --- |
-| `golpe` | Titular a toda pantalla, palabra por palabra | `exit: "derrumbe"` hace caer las letras |
-| `pila` | Tarjetas que se amontonan y salen volando | `items` (2–5), `label` |
-| `vacio` | Un agujero negro se traga el titular | — |
-| `muro` | Tarjetas en espiral 3D que forman una cuadrícula | `items` (6–40), `value`, `label` |
-| `rafaga` | Una pantalla de color por palabra | `items` (2–5) con `text` y `tag` |
-| `onda` | La onda real de la voz de esa escena | — |
-| `tunel` | El video dentro del video, sin fin | — |
-| `buscar` | Se escribe una dirección y se pulsa un botón | `query`, `button` |
-| `terminal`, `metrics`, `bars` | Los paneles de siempre, animados en este estilo | los mismos |
+| `kinetic-stack` | Titular gigante apilado, palabra por palabra | `exit: "derrumbe"` |
+| `split-compare` | Pantalla partida: una idea contra otra | `left` y `right`, con `label` y `text` |
+| `metric-impact` | Una cifra enorme que cuenta hasta su valor | `value`, `label` |
+| `notification` | Aviso de sistema con el titular dentro | `kind` (`message`, `alert`, `error`), `app`, `time`, `text` |
+| `bento-grid` | Bloques desiguales que se encienden con la voz | `items` (2–4) |
+| `code-diff` | Cambio de código con foco en la línea actual | `title`, `lines` (2–8; empiezan por `+` o `-`) |
+| `timeline-flow` | Pasos conectados | `items` (2–5) |
+| `terminal` | Comandos tecleados | `title`, `lines` (hasta 6) |
+| `waveform` | La onda real de la voz | — |
+| `statement` | Una frase y mucho aire | — |
+| `card-deck` | Tarjetas que se empujan hacia el fondo | `items` (2–5), `label` |
+| `cta` | Cierre, con cuatro variantes | `variant`, `query`, `button`, `command`, `text`, `language`, `confetti` |
+| `vacio`, `muro`, `rafaga`, `tunel`, `pila`, `metrics`, `bars` | Efectos anteriores, ahora con los colores del tema | los de siempre |
+
+`golpe`, `onda` y `buscar` siguen funcionando: son `kinetic-stack`, `waveform` y `cta` con barra de búsqueda.
+
+**Cómo decide el modo automático**
+
+- **Tema:** puntúa el texto del brief y del guion en cuatro caracteres y elige el tema más afín. El del último video queda bloqueado y los dos anteriores restan puntos.
+- **Apertura y cierre:** nunca repiten los del video anterior. Los cierres de repositorio y de comando solo aparecen si escribiste una dirección de GitHub.
+- **Escenas:** nunca se repite el mismo arquetipo en dos escenas seguidas, tampoco si lo pide el guion: la segunda cambia de forma y conserva sus datos.
+- **Contenido:** una pantalla partida, una cifra o un comando solo salen si están en tu texto.
+- **Historial:** `data/.contextreel/render-history.json`. Bórralo para empezar de cero. Para mantener el mismo aspecto en una serie, fija `theme`.
+
+**Dos cosas que conviene saber**
+
+- Un brief antiguo con `"style": "nocturno"` pasa a modo automático, con música y cortes al ritmo. Para el aspecto anterior, usa `"theme": "classic"`.
+- Los videos de más de 180 s usan el motor clásico.
+
+Otras opciones:
 
 - **Resaltar palabras:** `"headline": "Nadie *editó* este video"`.
-- **Color de fondo:** `"color": "noche" | "acento" | "pop" | "claro"`. Si no lo pones, se alternan. Los colores de marca del brief se respetan.
+- **Combinación de color de una escena:** `"color": "base" | "accent" | "pop" | "invert"`. Los colores de marca del brief se respetan.
 - **Tu propia voz:** `--voice-dir carpeta/` con `s1.wav`, `s2.mp3`… (un audio por escena; requiere `--script`).
 - **Sin música ni efectos:** `--no-music`, o `"music": false` en el brief.
 - **Sincronía:** los motores locales no informan cuándo suena cada palabra. Se estima con las pausas reales del audio; en el ejemplo incluido, el error mediano fue de 0,05 s frente a un transcriptor.
@@ -317,7 +349,9 @@ contextreel/
 │       ├── tts.js             # ElevenLabs, Kokoro (lote/individual), SAPI, loudness
 │       ├── audio.js           # ffprobe, línea de tiempo, verificación, portada
 │       ├── composition.js     # HTML/CSS/GSAP HyperFrames, subtítulos y paneles
-│       ├── impacto/           # estilo para redes: director, ajuste de texto, sincronía, música y animación
+│       ├── themes/            # 6 temas (tokens) y su validador
+│       ├── scenes/            # un archivo por arquetipo de escena
+│       ├── visual/            # director de arte, plan, ajuste de texto, sincronía, música, animación y controles
 │       ├── hyperframes.js     # invocaciones check / render / doctor
 │       ├── proc.js            # ejecución de procesos y parseo de JSON
 │       ├── store.js           # persistencia de proyectos
@@ -332,7 +366,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 135 pruebas unitarias/servidor + integración de render
+├── test/                      # 146 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -393,7 +427,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 135 pruebas unitarias y de servidor (sin render)
+pnpm test               # 146 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```

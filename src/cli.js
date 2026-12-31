@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRuntime, detectCapabilities, redactUrlForDisplay, ROOT_DIR, safePublicCapabilities } from "./config.js";
-import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
+import { CTA_OPTIONS, MOOD_OPTIONS, THEME_OPTIONS, DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
@@ -37,6 +37,9 @@ const VALUE_OPTIONS = new Set([
   "tone",
   "format",
   "style",
+  "theme",
+  "mood",
+  "cta-style",
   "voice",
   "language",
   "resolution",
@@ -122,6 +125,9 @@ function applyBriefOverrides(brief, options) {
     format: "format",
     preset: "preset",
     style: "style",
+    theme: "theme",
+    mood: "mood",
+    "cta-style": "ctaStyle",
     voice: "voice",
     language: "language",
     resolution: "resolution",
@@ -205,7 +211,10 @@ COMANDOS
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
       --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
-      --no-music              Quita la música y los efectos del estilo impacto
+      --theme <id>            ${THEME_OPTIONS.join(" | ")}
+      --mood <tono>           ${MOOD_OPTIONS.join(" | ")}
+      --cta-style <cierre>    ${CTA_OPTIONS.join(" | ")}
+      --no-music              Quita la música y los efectos de sonido
       --project-id <id>       Identificador explícito del proyecto
       --data-dir <dir>        Carpeta de proyectos
       --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
@@ -343,6 +352,10 @@ async function main() {
       throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm run create examples/brief-demo-es.json");
     }
     // Validate CLI options early for clearer errors.
+    for (const [field, allowed] of [["theme", THEME_OPTIONS], ["mood", MOOD_OPTIONS], ["ctaStyle", CTA_OPTIONS]]) {
+      const value = (rawBrief.brief || rawBrief)[field];
+      if (value !== undefined && !allowed.includes(value)) throw new Error(`«${value}» no es un valor de "${field}". Usa uno de: ${allowed.join(", ")}.`);
+    }
     normalizeBrief(rawBrief);
     if (argv.options["tts-speed"] !== undefined) {
       const speed = Number(argv.options["tts-speed"]);
@@ -388,6 +401,7 @@ async function main() {
       console.log(`  Guion:       ${paths.scriptFile}`);
       console.log(`  Duración:    ${project.timeline.totalDuration} s (objetivo ${project.brief.duration} s)`);
       console.log(`  Resolución:  ${project.video.width}x${project.video.height} · ${Math.round(project.video.sizeBytes / 1024)} KB`);
+      if (project.look) console.log(`  Estilo:      ${project.look.theme} · ${project.look.sceneTypes.join(", ")}`);
       console.log(`  Voz:         ${project.voice.voiceLabel}`);
       console.log(`  Guion por:   ${project.writer.label}`);
       console.log(`  Pasadas QA:  ${project.iterations.length} · correcciones automáticas: ${project.summary.changes}`);

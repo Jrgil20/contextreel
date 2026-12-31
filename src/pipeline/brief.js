@@ -1,9 +1,11 @@
+import { CTA_STYLES } from "./scenes/index.js";
+import { MOODS, THEMES } from "./themes/index.js";
 import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-presets.js";
 
 export const MAX_KEY_POINTS = 5;
 const MAX_SCANNED_KEY_POINTS = 500;
 /** Fast cuts and a synthesized soundtrack only make sense in short videos. */
-const MAX_IMPACTO_SECONDS = 180;
+const MAX_THEME_SECONDS = 180;
 
 export const FORMATS = {
   portrait: {
@@ -69,6 +71,10 @@ export function findFormat(formatId) {
 
 export const TONES = ["cercano", "energico", "didactico", "profesional"];
 export const STYLES = ["auto", "nocturno", "papel", "menta", "coral", "impacto"];
+/** `auto` lets the art director choose; `classic` keeps the engine and the `style` used before themes. */
+export const THEME_OPTIONS = ["auto", ...Object.keys(THEMES), "classic"];
+export const MOOD_OPTIONS = ["auto", ...MOODS];
+export const CTA_OPTIONS = ["auto", ...CTA_STYLES];
 export const LANGUAGES = ["es", "en"];
 export const RESOLUTIONS = ["720p", "1080p"];
 
@@ -192,8 +198,13 @@ export function normalizeBrief(input = {}) {
   const tone = TONES.includes(source.tone) ? source.tone : "cercano";
   const style = STYLES.includes(source.style) ? source.style : "auto";
   const rawDuration = Number(source.duration);
+  // Long lectures keep the classic engine unless a theme is requested.
+  const long = rawDuration > MAX_THEME_SECONDS && style !== "impacto";
+  const theme = THEME_OPTIONS.includes(source.theme) && !(source.theme === "auto" && long) ? source.theme : long ? "classic" : "auto";
+  const mood = MOODS.includes(source.mood) ? source.mood : "auto";
+  const ctaStyle = CTA_STYLES.includes(source.ctaStyle) ? source.ctaStyle : "auto";
   const duration = Number.isFinite(rawDuration)
-    ? Math.min(style === "impacto" ? MAX_IMPACTO_SECONDS : 420, Math.max(8, Math.round(rawDuration)))
+    ? Math.min(theme === "classic" ? 420 : MAX_THEME_SECONDS, Math.max(8, Math.round(rawDuration)))
     : 20;
   const resolution = String(source.resolution || "720p").toLowerCase() === "1080p" ? "1080p" : "720p";
   const title = singleLine(source.title || source.topic, 140) ||
@@ -246,6 +257,9 @@ export function normalizeBrief(input = {}) {
     showSafeZones,
     duration,
     style,
+    theme,
+    mood,
+    ctaStyle,
     voice,
     resolution,
     adjustment,

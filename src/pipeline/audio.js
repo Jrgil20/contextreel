@@ -94,7 +94,7 @@ export function buildTimeline(plan, audioResult, brief, format) {
     const speechDuration = hasAudio
       ? audio.durationSeconds
       : estimateSpeechSeconds(scene.voice, language, 1);
-    const duration = round2(sceneSeconds(scene, speechDuration, brief.style));
+    const duration = round2(sceneSeconds(scene, speechDuration, brief));
     const start = round2(cursor);
     const end = round2(start + duration);
     cursor = end;

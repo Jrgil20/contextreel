@@ -1,6 +1,6 @@
 # Reel de ContextReel
 
-«Yo también hice mi generador de videos»: la historia del proyecto en 28 s. Hecho con el estilo `impacto`. Desde la raíz del repositorio:
+«Yo también hice mi generador de videos»: la historia del proyecto en 28 s. Hecho con el tema `brutalist-signal`. Desde la raíz del repositorio:
 
 ```bash
 # con la voz local

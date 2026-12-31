@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRuntime } from "../src/config.js";
 import { createVideo } from "../src/pipeline/index.js";
+import { readHistory } from "../src/pipeline/visual/render-history.js";
 
 test("integración: render real de un video corto silencioso", { timeout: 240000 }, async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "contextreel-integration-"));
@@ -27,6 +28,7 @@ test("integración: render real de un video corto silencioso", { timeout: 240000
     language: "es",
     format: "landscape",
     duration: 20,
+    theme: "classic",
     style: "menta",
     resolution: "720p",
     cta: "Fin de la prueba.",
@@ -51,4 +53,17 @@ test("integración: render real de un video corto silencioso", { timeout: 240000
   assert.ok(events.some((event) => event.type === "iteration"));
   assert.equal(project.voice.provider, "silent");
   assert.equal(project.scenes.length, brief.keyPoints.length + 2);
+});
+
+test("integración: tema automático, historial y los nueve controles", { timeout: 240000 }, async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "contextreel-integration-"));
+  const runtime = createRuntime({ dataDir, useDotEnv: true, env: { CONTEXTREEL_TTS: "silent" } });
+  const brief = { title: "Arquitectura de una API", duration: 16, keyPoints: ["Entrada | Se valida cada petición.", "Cola | Un trabajo a la vez.", "Salida | Un MP4 verificado."] };
+  const project = await createVideo(runtime, brief, { projectId: "integration-themes" });
+  assert.equal(project.status, "completed");
+  const [record] = readHistory(runtime);
+  assert.equal(record.theme, project.look.theme);
+  assert.deepEqual(record.sceneTypes, project.scenes.map((scene) => scene.visual.type));
+  const { sections } = project.iterations.filter((entry) => entry.stage === "composicion").at(-1).metrics;
+  assert.ok(sections.intra_video_diversity.ok && sections.theme_coherence.ok);
 });

@@ -32,13 +32,23 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Pronunciación solo en Kokoro en español**, comprobada con sus fonemas, no de oído. ElevenLabs y SAPI reciben el texto original.
 - **Trabajos en curso con PID:** permite distinguir un video que crea la terminal de uno abandonado.
 
-## Estilo `impacto` (2026-12-31)
+## Estilo `impacto` (2026-12-31), hoy tema `brutalist-signal`
 
 - **Motor aparte, no otra plantilla.** Reutiliza guion, voz, control de calidad y render, pero dibuja en una sola composición: los efectos que cruzan escenas (cámara, barridos, música) no caben en sub-composiciones.
 - **Cortes en el pulso (120 BPM).** Cada escena se redondea al medio segundo. A cambio, el video puede durar algo más que la voz.
 - **Avisos de lectura sin corrección automática.** Alargar una escena rompería el ritmo; el aviso queda en el informe. Los errores siguen deteniendo el video. Solo un error de contraste cambia la paleta: un aviso suele ser una palabra a medio aparecer, y repintar por eso cambiaba los colores de marca.
 - **Márgenes laterales del 6 % en Reels**, y 13 % a la derecha en TikTok, Shorts y X vertical. Es menos que el margen de los otros estilos, para que el texto sea grande; los subtítulos sí respetan el margen completo.
 - **Se corrigió `pnpm create` en toda la documentación.** Ese comando nunca ejecutó ContextReel: pnpm buscaba en internet un paquete `create-…` con el nombre del archivo.
+
+## Temas y director de arte (2026-12-31)
+
+- **Todo brief sin `theme` pasa a automático, aunque tenga `style`.** Es lo pedido y lo que rompe la repetición. El `style` antiguo solo da un pequeño empujón a su tema más parecido; `theme: "classic"` conserva el aspecto anterior.
+- **Más de 180 s, motor clásico.** Los cortes al ritmo y una sola composición no están pensados para lecciones largas.
+- **Historial en la carpeta de datos** (`data/.contextreel/`), no en la raíz: es la única carpeta que el modo aislado puede escribir. Solo se anotan los videos terminados.
+- **Lo que fija el autor gana al historial.** Un tema, una apertura o un cierre escritos en el brief o el guion se respetan aunque repitan los del video anterior, con un aviso. La excepción es repetir arquetipo en escenas seguidas: ahí se cambia la segunda y se conservan sus datos.
+- **El director no inventa contenido.** Sin una comparación, una cifra o una dirección en el texto, esas escenas no aparecen.
+- **Menos de 4 escenas en más de 15 s es un aviso, no un error:** no hay nada que variar; hace falta más guion.
+- **Contraste en tonos medios.** La corrección elegía blanco sobre grises y naranjas donde el negro se lee mejor. Corregido también para el motor clásico.
 
 ## Límites conocidos
 
