@@ -76,7 +76,8 @@ La rama original quedó en una sesión que no se pudo retomar. Las olas B y C se
 - Los subprocesos ya no reciben otras claves del entorno del usuario.
 - `scripts/sandbox.sh` (Linux) oculta la carpeta personal, corta la red y limita la escritura a la carpeta de datos. Probado con `demo` y `create` sin red, el estudio con `--red` y una cancelación sin procesos huérfanos. No probado con ElevenLabs ni un LLM.
 - Kimi K3 revisó la rama y la aprobó con observaciones. Corregido después: el modo aislado fallaba si existía `.env`, una carpeta de datos mal elegida anulaba el aislamiento y algunas claves (`PGPASSWORD`, `DATABASE_URL`…) llegaban a los subprocesos.
-- No se reprodujo su aviso sobre colores inválidos (se ignoraban en silencio); la CLI ahora los rechaza.
+- Segunda ronda de Kimi K3 sobre `a82f5bd`: aprobado, sin fallos pendientes. Retiró su aviso sobre colores inválidos, que un usuario no podía provocar; la CLI ahora los rechaza con un mensaje claro.
+- Una carpeta ajena que ya contenga `projects/` se acepta como carpeta de datos.
 - [NO VERIFICADO] Observó una única conexión a 162.159.140.245 (Cloudflare) en el primer render, sin poder atribuirla.
 - La CI no instala bubblewrap: allí las pruebas de aislamiento pueden omitirse.
 
