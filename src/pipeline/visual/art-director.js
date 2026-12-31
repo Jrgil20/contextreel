@@ -118,7 +118,8 @@ export function chooseLook({ brief, plan, history = [] }) {
   else if (!ctaStyle) {
     const options = endings.filter((id) => id !== previous?.ctaType && (id !== "recap" || facts.points >= 2) && (repo || !["repo-card", "command-copy"].includes(id)))
       .map((id) => ({ id, score: ({ "search-bar": 0.5 + 0.2 * weights.hype, "repo-card": 0.5, "command-copy": 0.6 + 0.5 * weights.technical, "minimal-handle": 0.4 + 0.5 * (weights.minimal + weights.editorial) }[id] ?? 1.1) - (recent.some((entry) => entry.ctaType === id) ? 0.3 : 0) + random() * 0.1 }));
-    ctaStyle = best(options).id;
+    // Two scenes have nothing to recap: a plain goodbye always works, even twice.
+    ctaStyle = options.length ? best(options).id : "minimal-handle";
   } else if (ctaStyle === previous?.ctaType) notes.push(`El brief o el guion fijan el mismo cierre que el video anterior (${ctaStyle}).`);
 
   const { allowed, default: preferred } = theme.subtitleStyle;
