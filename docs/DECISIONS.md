@@ -71,6 +71,15 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **La voz local se anota al empezar cada pasada.** Si el guion se acorta y se vuelve a leer, cuentan las dos lecturas, porque con una voz de pago se cobrarían las dos.
 - **Una petición rechazada se anota con 0 caracteres.** Se supone que el proveedor no la cobra; [NO VERIFICADO] para cada plan.
 
+## Reglas comunes de los respaldos (2027-01-01)
+
+- **Lo forzado no se cambia.** Ya valía para voz y render; el guion con LLM forzado usaba el compositor local sin detenerse.
+- **Un respaldo siempre se anuncia** y queda en `fallbacks` de `project.json`: un video terminado no debe ocultar que salió con menos calidad.
+- **Primero un reintento, si el fallo es pasajero** (429 o 5xx). Una clave incorrecta no se reintenta.
+- **Sin respaldo automático hacia otro servicio de pago:** enviaría el texto a otra empresa y podría cobrarse sin que nadie lo decidiera.
+- **FFmpeg no tiene respaldo.** Todo depende de él; sin él, el trabajo se detiene al empezar.
+- **Un presupuesto agotado no activa respaldos.** Es un límite puesto a propósito, no una avería.
+
 ## Render de respaldo (2027-01-01)
 
 - **HyperFrames sigue por defecto.** El respaldo entra solo si falta o falla, con un aviso. Forzar `hyperframes` o `browser` desactiva el cambio automático.

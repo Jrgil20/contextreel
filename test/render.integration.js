@@ -77,6 +77,7 @@ test("integración: sin HyperFrames, el respaldo crea los dos tipos de composici
     const brief = { title: "Render de respaldo", duration: 12, theme, format: "square", keyPoints: ["Navegador | Dibuja cada fotograma.", "FFmpeg | Une imagen y sonido."] };
     const project = await createVideo(runtime, brief, { projectId: `respaldo-${theme}`, onEvent: (event) => event.type === "warning" && warnings.push(event.message) });
     assert.deepEqual([project.render.renderer, project.render.checker], ["browser", "browser"]);
+    assert.deepEqual(project.fallbacks.map((item) => item.part), ["control de calidad", "render"]);
     assert.equal(project.video.ok, true);
   }
   assert.ok(warnings.some((message) => /HyperFrames no está instalado/.test(message)));

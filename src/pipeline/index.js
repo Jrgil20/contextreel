@@ -39,6 +39,17 @@ function cleanError(error) {
   return String(error?.message || error || "Error desconocido");
 }
 
+/** Every part that did not use its first option, so a finished video never hides a lower quality. */
+export function listFallbacks({ runtime, plan, voice, check, render }) {
+  const expected = (runtime.rendererPreference || "auto") === "browser" ? "browser" : "hyperframes";
+  return [
+    plan.meta?.fallbackFromLlmError && { part: "guion", from: runtime.llm.label, to: "Compositor local", reason: plan.meta.fallbackFromLlmError },
+    voice && { part: "voz", from: voice.from, to: voice.toLabel, reason: voice.reason },
+    check.renderer === "browser" && { part: "control de calidad", from: "HyperFrames", to: "control básico", reason: check.fallbackReason },
+    render.renderer !== expected && { part: "render", from: RENDERER_LABELS[expected], to: RENDERER_LABELS[render.renderer], reason: render.fallbackReason },
+  ].filter(Boolean);
+}
+
 function requireAccepted(evaluation, stage) {
   const issue = evaluation?.issues.find((item) => item.severity === "error");
   if (!evaluation || issue) {
@@ -166,7 +177,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
       throw new Error(`El motor de voz forzado (${preference}) no está disponible. Revisa CONTEXTREEL_TTS y sus requisitos.`);
     }
     emit("info", {
-      message: `Motor: HyperFrames ${runtime.tools.hyperframesVersion || ""} + FFmpeg. Guion: ${runtime.llm.label}. Voz: ${caps.tts.selectionReason}`,
+      message: `Motor: ${RENDERER_LABELS[caps.engine.renderer]} + FFmpeg. Guion: ${runtime.llm.label}. Voz: ${caps.tts.selectionReason}`,
     });
 
     // ------------------------------------------------------------------
@@ -572,6 +583,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
           changes: (entry.changes || []).length,
         })),
       },
+      fallbacks: listFallbacks({ runtime, plan: draftPlan, voice: audioResult?.fallback, check: latestCheck, render: renderResult }),
       render: { renderer: renderResult.renderer, label: RENDERER_LABELS[renderResult.renderer], checker: latestCheck.renderer, elapsedMs: renderResult.elapsedMs },
       video: verification,
       outputs: {

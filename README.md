@@ -341,6 +341,7 @@ Orden automático (`CONTEXTREEL_RENDERER=auto`): **HyperFrames → navegador loc
 | `hyperframes` | `pnpm install` | Por defecto. Si se fuerza, no se cambia por otro. |
 | `browser` | Chrome, Edge o Chromium, y FFmpeg | Respaldo. Usa primero el Chrome que descargó HyperFrames y después el del sistema; `CONTEXTREEL_CHROME_PATH` indica otro. No abre puertos y solo puede leer los archivos de la composición. |
 
+- Cada video anota en `fallbacks` de `project.json` qué partes usaron un respaldo y por qué; la terminal y el estudio también lo muestran.
 - Para un video: `pnpm run create brief.json --renderer browser`. Para todos: `CONTEXTREEL_RENDERER=browser` en `.env`.
 - **El control de calidad completo sigue siendo de HyperFrames**, también al forzar `browser`. Si HyperFrames no está o no logra ejecutarlo, queda uno básico: errores de la página y textos cortados por el borde, más los controles propios de los temas. No mide contraste, tiempo de lectura ni márgenes.
 - Los dos motores no dan archivos idénticos. El motor clásico se ve algo distinto porque cada uno trae su propia versión de Inter.
@@ -466,7 +467,7 @@ output/poster.jpg
 | `CONTEXTREEL_CHROME_PATH` | Chrome, Edge o Chromium para el render de respaldo. |
 | `CONTEXTREEL_TTS` | `auto` (defecto), `elevenlabs`, `kokoro`, `sapi` o `silent`. Si se fuerza un motor no disponible, el pipeline falla con mensaje claro. |
 | `CONTEXTREEL_TTS_SPEED` | Velocidad de Kokoro, 0.7–1.25 (1.0 por defecto; 0.95 usada en el video académico). |
-| `CONTEXTREEL_SCRIPTWRITER` | `auto` (defecto), `llm` u `offline`. |
+| `CONTEXTREEL_SCRIPTWRITER` | `auto` (defecto), `llm` u `offline`. Con `llm`, si el modelo falta o falla, el video se detiene en vez de usar el compositor local. |
 | `CONTEXTREEL_LLM_BASE_URL`, `CONTEXTREEL_LLM_MODEL`, `CONTEXTREEL_LLM_API_KEY` | Endpoint compatible con OpenAI para el guion. |
 | `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` | Atajos para configurar el LLM; `DEEPSEEK_API_KEY` asume `https://api.deepseek.com/v1` y `deepseek-chat`. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID` | Voz ElevenLabs. |

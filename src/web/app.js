@@ -577,7 +577,8 @@ function showResult(project) {
   const fixesText = summary.changes
     ? `La auto-revisión aplicó ${summary.changes} corrección(es) en ${summary.iterations} pasadas; la comprobación final quedó ${summary.cleanCheck ? "limpia" : summary.checkPassed ? "apta con avisos menores" : "con hallazgos"}.`
     : `La auto-revisión completó ${summary.iterations} pasadas; la comprobación final quedó ${summary.cleanCheck ? "limpia, sin hallazgos" : "apta"}.`;
-  $("voiceNote").textContent = `Generado en local con ${rendererName(project.render?.renderer, engineVersion)} + FFmpeg, voz ${project.voice?.providerLabel || "sin locución"} y guion por ${project.writer?.label || "compositor local"}. ${fixesText}`;
+  const fallbackText = (project.fallbacks || []).map((item) => `Respaldo en ${item.part}: ${item.from} → ${item.to}. `).join("");
+  $("voiceNote").textContent = `Generado en local con ${rendererName(project.render?.renderer, engineVersion)} + FFmpeg, voz ${project.voice?.providerLabel || "sin locución"} y guion por ${project.writer?.label || "compositor local"}. ${fallbackText}${fixesText}`;
 
   $("iterationCount").textContent = `${summary.iterations ?? 0} pasadas · ${summary.changes ?? 0} ${summary.changes === 1 ? "corrección" : "correcciones"}`;
   $("iterationTimeline").innerHTML = (project.iterations || []).map(renderIterationCard).join("") || '<p class="live-empty">Sin pasadas registradas.</p>';

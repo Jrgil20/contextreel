@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRuntime, detectCapabilities, resolveRenderer, resolveTools } from "../src/config.js";
 import { encodeArgs, renderWithBrowser, resolveRequest } from "../src/pipeline/browser-render.js";
+import { listFallbacks } from "../src/pipeline/index.js";
 import { checkVideo, renderVideo, requireRenderer } from "../src/pipeline/renderer.js";
 
 const BOTH = { hyperframesCli: "hf", chromePath: "chrome", gsapPath: "gsap", ffmpegPath: "ffmpeg", ffprobePath: "ffprobe" };
@@ -36,6 +37,15 @@ test("render: si HyperFrames falla o no está, entra el respaldo con un aviso", 
   assert.equal((await missing.check()).renderer, "browser");
   assert.deepEqual(missing.calls, ["browser"]);
   assert.match(missing.warnings[0], /no está instalado.*no mide contraste/);
+});
+
+test("render: el proyecto anota cada parte que usó un respaldo", () => {
+  const list = (preference, extra = {}) => listFallbacks({
+    runtime: { rendererPreference: preference, llm: { label: "LLM (m)" } }, plan: { meta: {} }, check: { renderer: "hyperframes" }, render: { renderer: "browser", fallbackReason: "falló" }, ...extra,
+  }).map((item) => item.part);
+  assert.deepEqual(list("auto"), ["render"]);
+  assert.deepEqual(list("browser"), [], "elegirlo no es un respaldo");
+  assert.deepEqual(list("auto", { plan: { meta: { fallbackFromLlmError: "HTTP 503" } }, voice: { from: "elevenlabs", toLabel: "Kokoro", reason: "cuota" }, check: { renderer: "browser" } }), ["guion", "voz", "control de calidad", "render"]);
 });
 
 test("render: un motor forzado no se cambia por otro", async () => {

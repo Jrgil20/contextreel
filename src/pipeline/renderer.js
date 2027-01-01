@@ -31,16 +31,16 @@ async function run(task, runtime, args, options, { onWarning = () => {}, engines
   // Forcing the browser does not give up the full quality control when it is available.
   if (!backup) return launch("hyperframes");
   const note = task === "check" ? " Se usa el control de calidad básico: no mide contraste, tiempo de lectura ni márgenes." : " Se usa el render de respaldo con el navegador local.";
-  if (!runtime.tools.hyperframesCli) {
-    onWarning(`HyperFrames no está instalado.${note}`);
-    return launch("browser");
-  }
+  const fallBack = async (fallbackReason) => {
+    onWarning(`${fallbackReason}${note}`);
+    return { ...(await launch("browser")), fallbackReason };
+  };
+  if (!runtime.tools.hyperframesCli) return fallBack("HyperFrames no está instalado.");
   try {
     return await launch("hyperframes");
   } catch (error) {
     options.signal?.throwIfAborted();
-    onWarning(`${String(error.message || error).slice(0, 300)}${note}`);
-    return launch("browser");
+    return fallBack(String(error.message || error).slice(0, 300));
   }
 }
 

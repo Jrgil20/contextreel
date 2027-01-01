@@ -444,6 +444,7 @@ async function main() {
       if (project.look) console.log(`  Estilo:      ${project.look.theme} · ${project.look.sceneTypes.join(", ")}`);
       console.log(`  Voz:         ${project.voice.voiceLabel}`);
       console.log(`  Guion por:   ${project.writer.label}`);
+      for (const item of project.fallbacks) console.log(`  Respaldo:    ${item.part}: ${item.from} → ${item.to} (${item.reason})`);
       console.log(`  Pasadas QA:  ${project.iterations.length} · correcciones automáticas: ${project.summary.changes}`);
       for (const entry of project.iterations) {
         for (const change of entry.changes || []) console.log(`    - [${entry.stage}] ${change.detail}`);
