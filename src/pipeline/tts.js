@@ -212,6 +212,8 @@ async function requestClip(runtime, url, payload, { budget, fetchImpl, retryDela
       body: JSON.stringify(payload),
       signal,
     });
+    // A rejected request is written down without characters: the provider does not bill it.
+    runtime.onSpend?.({ kind: "voz", provider: "ElevenLabs", model: payload.model_id, chars: response.ok ? payload.text.length : 0, ok: response.ok });
     if (!response.ok) {
       const info = classifyElevenLabsError(response.status, await readErrorDetail(runtime, response, signal));
       if (info.retryable && attempt === 0) {
@@ -320,11 +322,12 @@ export async function synthesizeWithElevenLabs(runtime, plan, brief, audioDir, o
   };
 }
 
-function chargeLocalVoice(plan, budget) {
+function chargeLocalVoice(plan, budget, runtime, provider) {
   budget.check();
   const chars = voiceChars(plan);
   if (chars > budget.localChars) throw new BudgetError("Presupuesto de caracteres de voz local agotado.");
   budget.localChars -= chars;
+  runtime.onSpend?.({ kind: "voz", provider, local: true, chars });
 }
 
 function checkLocalResult(result, budget, batch = false) {
@@ -359,7 +362,7 @@ async function synthesizeWithKokoro(runtime, originalPlan, brief, audioDir, { on
     fs.existsSync(cache.model) &&
     fs.existsSync(cache.voices)
   ) {
-    chargeLocalVoice(plan, budget);
+    chargeLocalVoice(plan, budget, runtime, "Kokoro");
     const manifestPath = path.join(audioDir, ".kokoro-manifest.json");
     const resultsPath = path.join(audioDir, ".kokoro-results.json");
     const outputs = plan.scenes.map((scene) => ({
@@ -441,7 +444,7 @@ async function synthesizeWithKokoro(runtime, originalPlan, brief, audioDir, { on
   }
 
   // Portable path: HyperFrames CLI per scene (it also downloads the model on first use if needed).
-  chargeLocalVoice(plan, budget);
+  chargeLocalVoice(plan, budget, runtime, "Kokoro");
   const perScene = [];
   let index = 0;
   for (const scene of plan.scenes) {
@@ -513,7 +516,7 @@ async function synthesizeWithSapi(runtime, plan, brief, audioDir, { onEvent, bud
   }
   const scriptPath = path.join(runtime.rootDir, "scripts", "sapi-tts.ps1");
   if (!fs.existsSync(scriptPath)) throw new Error("No se encontró scripts/sapi-tts.ps1.");
-  chargeLocalVoice(plan, budget);
+  chargeLocalVoice(plan, budget, runtime, "Windows SAPI");
   const lang = brief.language === "en" ? "en" : "es";
   const rate = Number.isFinite(Number(runtime.env.CONTEXTREEL_SAPI_RATE))
     ? Math.round(Number(runtime.env.CONTEXTREEL_SAPI_RATE))

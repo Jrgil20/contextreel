@@ -17,6 +17,7 @@ import {
   round2,
   usesThemes,
 } from "./quality.js";
+import { recordSpend, summarizeSpend } from "./spend.js";
 import { synthesizePlan, requireEngine } from "./tts.js";
 import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
 import { writeComposition } from "./composition.js";
@@ -81,7 +82,7 @@ function sceneSummary(timeline) {
  * Full lightweight pipeline: context -> script -> voice -> audio-first timeline -> HyperFrames
  * composition -> automatic check/repair loop -> MP4 -> ffprobe verification.
  */
-export async function createVideo(runtime, briefInput, options = {}) {
+export async function createVideo(baseRuntime, briefInput, options = {}) {
   const {
     onEvent = () => {},
     fetchImpl = fetch,
@@ -94,8 +95,11 @@ export async function createVideo(runtime, briefInput, options = {}) {
     maxVoicePasses = 2,
     maxVisualPasses = 3,
     overwrite = true,
-    budget = createJobBudget(runtime, options.signal),
+    budget = createJobBudget(baseRuntime, options.signal),
   } = options;
+  // Every request of this job is written down with its project, also when the video fails later.
+  const spent = [];
+  const runtime = { ...baseRuntime, onSpend: (entry) => spent.push(recordSpend(baseRuntime, { ...entry, project: projectId })) };
   const createdAt = new Date().toISOString();
   const startedAt = Date.now();
   const brief = normalizeBrief(briefInput?.brief && typeof briefInput.brief === "object" ? briefInput.brief : briefInput);
@@ -536,6 +540,7 @@ export async function createVideo(runtime, briefInput, options = {}) {
         fallback: audioResult?.fallback || null,
         warnings: audioResult?.warnings || [],
       },
+      spend: summarizeSpend(spent),
       timeline: {
         totalDuration: timeline.totalDuration,
         sceneCount: timeline.scenes.length,

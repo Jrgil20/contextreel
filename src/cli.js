@@ -7,6 +7,7 @@ import { CTA_OPTIONS, MOOD_OPTIONS, MOTION_OPTIONS, TYPE_OPTIONS, THEME_OPTIONS,
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
+import { readSpend, spendFile, summarizeSpend } from "./pipeline/spend.js";
 import { voiceFromFolder } from "./pipeline/tts.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
 
@@ -229,6 +230,7 @@ COMANDOS
   demo [--dense]              Atajo de create --demo
   doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz, guion y presets
   projects                    Lista los videos creados en la carpeta de datos
+  gastos [--json]             Peticiones, caracteres, tokens y costo por video y proveedor
   help                        Muestra esta ayuda
 
 EJEMPLOS
@@ -339,6 +341,25 @@ async function main() {
         console.log(`   error: ${project.error}`);
       }
     }
+    return;
+  }
+
+  if (command === "gastos") {
+    const rows = summarizeSpend(readSpend(baseRuntime));
+    if (argv.flags.json) {
+      console.log(JSON.stringify(rows, null, 2));
+      return;
+    }
+    if (!rows.length) {
+      console.log("Todavía no hay gastos registrados.");
+      return;
+    }
+    for (const row of rows) {
+      const units = row.kind === "voz" ? `${row.chars} caracteres` : `${row.inputTokens} tokens de entrada, ${row.outputTokens} de salida`;
+      const cost = row.unpriced > row.failed ? "costo sin calcular (faltan los precios en .env)" : `US$ ${row.usd.toFixed(4)}`;
+      console.log(`${row.project}  ${row.kind.padEnd(5)}  ${row.provider}${row.model ? ` (${row.model})` : ""}: ${row.requests} petición(es)${row.failed ? `, ${row.failed} rechazada(s)` : ""} · ${units} · ${cost}`);
+    }
+    console.log(`Detalle: ${spendFile(baseRuntime)}`);
     return;
   }
 

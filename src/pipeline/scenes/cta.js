@@ -27,7 +27,7 @@ export default defineScene({
     if (variant === "minimal-handle") {
       const box = { x: ctx.main.x, y: ctx.main.y + ctx.main.h * 0.1, w: ctx.main.w, h: ctx.main.h * 0.8 };
       out.poster = ctx.headline({ ...box, h: box.h * 0.5 }, { poster: false, valign: "bottom", align: "center", maxSize: 74 * U });
-      out.handle = type.text(query, { ...box, y: box.y + box.h * 0.5 + 56 * U, h: 110 * U }, isRepo(query) ? "mono" : "display", { max: 62 * U, maxLines: 1, align: "center" });
+      out.handle = type.text(query, { ...box, y: box.y + box.h * 0.5 + 56 * U, h: 110 * U }, /[./]/.test(query) ? "mono" : "display", { max: 62 * U, maxLines: 1, align: "center" });
       out.rule = { x: ctx.W / 2, y: box.y + box.h * 0.5 + 26 * U, w: box.w * 0.3 };
       out.click = S + Math.min(1.1, (E - S) * 0.35);
       ctx.hits(out.poster.words, 0.3);

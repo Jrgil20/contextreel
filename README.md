@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 158 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 166 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -258,6 +258,8 @@ Con guion eliges tú, en `visual.type` de cada escena:
 | `recap` | Cierre con los puntos marcados | `items` |
 | `phrase-flow`, `whisper-line`, `breath`, `verses`, `soft-close` | El texto hablado, solo y con aire | — |
 | `cover`, `chapter`, `pull-quote`, `marked-text`, `colophon` | Portada, capítulo, cita, subrayado y cierre de revista | `number` en `chapter` |
+| `demo` | Grabación real de tu producto dentro de un marco | `clip` |
+| `footage` | La grabación llena la pantalla, con el titular encima | `clip` |
 | `cta` | Cierre, con cuatro variantes | `variant`, `query`, `button`, `command`, `text`, `language`, `confetti` |
 | `vacio`, `muro`, `rafaga`, `tunel`, `pila`, `metrics`, `bars` | Efectos anteriores, ahora con los colores del tema | los de siempre |
 
@@ -275,6 +277,20 @@ Con guion eliges tú, en `visual.type` de cada escena:
 
 - Un brief antiguo con `"style": "nocturno"` pasa a modo automático, con música y cortes al ritmo. Para el aspecto anterior, usa `"theme": "classic"`.
 - Los videos de más de 180 s usan el motor clásico.
+
+**Grabaciones reales**
+
+`"visual": { "type": "demo", "clip": "app.mp4" }` muestra tu producto de verdad. `clip` es el nombre de un MP4, WebM, MOV, PNG, JPG o WebP de la carpeta que indicas con `--media-dir`:
+
+```bash
+pnpm run create examples/repos/gapto10/brief.json --script examples/repos/gapto10/guion.json --media-dir mis-grabaciones
+```
+
+- La grabación se ve entera: se acelera o se frena para durar lo que dura la frase. Graba solo lo que quieres enseñar.
+- El sonido de la grabación no se usa, y no hay caja de subtítulos encima: escribe un titular parecido a lo que dice la voz.
+- Deja lo importante en los dos tercios superiores: abajo van los botones de la red.
+- El modo automático nunca pide una grabación: solo sale si la escribes en el guion.
+- `demo` sirve en lanzamiento y explicativo; `footage`, en los cuatro tipos. El modo aislado y el estudio web todavía no las admiten.
 
 Otras opciones:
 
@@ -400,7 +416,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 158 pruebas unitarias/servidor + integración de render
+├── test/                      # 166 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -439,6 +455,18 @@ output/poster.jpg
 
 Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `.gitignore`).
 
+### Registro de gastos
+
+Cada petición de voz o de guion deja una línea en `data/.contextreel/gastos.jsonl`: video, proveedor, modelo, caracteres o tokens, y si fue rechazada. No guarda claves, textos ni direcciones. `node src/cli.js gastos` muestra el total por video; `--json`, para una hoja de cálculo.
+
+Los precios cambian según tu plan, así que los pones tú. Sin ellos se registran las unidades y el costo queda como «sin calcular», nunca como cero. Las voces locales cuestan 0.
+
+| Variable | Precio en dólares de |
+| --- | --- |
+| `CONTEXTREEL_PRICE_VOICE_1K_CHARS` | 1000 caracteres de ElevenLabs |
+| `CONTEXTREEL_PRICE_LLM_1M_INPUT` | 1 millón de tokens de entrada |
+| `CONTEXTREEL_PRICE_LLM_1M_OUTPUT` | 1 millón de tokens de salida |
+
 ### Límites por trabajo
 
 Los valores son enteros positivos; si se dejan en blanco se usa el valor predeterminado. El plazo comienza al salir de la cola del servidor o al iniciar la creación en la CLI, e incluye guion, voz, controles, render y verificación. Los límites individuales de cada operación pueden vencer antes.
@@ -461,7 +489,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 158 pruebas unitarias y de servidor (sin render)
+pnpm test               # 166 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```

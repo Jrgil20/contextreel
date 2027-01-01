@@ -1,0 +1,23 @@
+{
+  "title": "Dos materias, la misma hora",
+  "bigIdea": "PerspectivaHoraria arma tu horario de la UCAB y avisa si dos materias chocan.",
+  "goal": "que los estudiantes de la UCAB usen PerspectivaHoraria",
+  "tone": "didactico",
+  "videoType": "explainer-breakdown",
+  "theme": "blueprint-tech",
+  "motionProfile": "terminal-rigid",
+  "duration": 21,
+  "cta": "Arma el tuyo",
+  "brand": {
+    "name": "PerspectivaHoraria",
+    "handle": "@jrgil20"
+  },
+  "pronunciation": {
+    "UCAB": "ucab",
+    "NRC": "ene erre ce"
+  },
+  "audience": "estudiantes y desarrolladores",
+  "language": "es",
+  "preset": "instagram-reels",
+  "resolution": "1080p"
+}

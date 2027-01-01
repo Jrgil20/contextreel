@@ -118,6 +118,7 @@ async function callChatCompletions(runtime, messages, fetchImpl, signal, maxToke
     signal,
   });
   if (!res.ok) {
+    runtime.onSpend?.({ kind: "guion", provider: runtime.llm.label, model, ok: false });
     const text = await readErrorDetail(runtime, res, signal);
     const error = new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 220)}` : ""}`);
     error.status = res.status;
@@ -130,6 +131,7 @@ async function callChatCompletions(runtime, messages, fetchImpl, signal, maxToke
   } catch {
     throw new Error("El LLM no devolvió una respuesta JSON válida.");
   }
+  runtime.onSpend?.({ kind: "guion", provider: runtime.llm.label, model, inputTokens: data?.usage?.prompt_tokens, outputTokens: data?.usage?.completion_tokens });
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content) throw new Error("El LLM devolvió una respuesta vacía.");
   return content;

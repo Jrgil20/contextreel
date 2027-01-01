@@ -92,7 +92,7 @@
     parent.appendChild(node);
     if (!scene.film) return node;
     const ctx = node.getContext("2d");
-    const frames = document.querySelectorAll(`#film-${scene.id} img`);
+    const frames = document.getElementById("film-" + scene.id).getElementsByTagName("img");
     let shown = null;
     painters.push((t) => {
       // Before and after the scene the nearest frame stays, so a transition never shows a hole.

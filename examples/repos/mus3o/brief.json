@@ -1,0 +1,26 @@
+{
+  "title": "Tus apuntes se están agrietando",
+  "bigIdea": "mus3o convierte apuntes en un museo 3D que se recorre.",
+  "goal": "dar a conocer mus3o",
+  "tone": "cercano",
+  "videoType": "product-launch",
+  "theme": "linear-dark",
+  "motionProfile": "smooth-editorial",
+  "duration": 22,
+  "cta": "Entra a tu museo",
+  "brand": {
+    "name": "mus3o",
+    "handle": "@jrgil20",
+    "useCustomColors": true,
+    "accent": "#E0A93B"
+  },
+  "pronunciation": {
+    "mus3o": "museo",
+    "Hack": "jac",
+    "3D": "tres de"
+  },
+  "audience": "estudiantes y desarrolladores",
+  "language": "es",
+  "preset": "instagram-reels",
+  "resolution": "1080p"
+}

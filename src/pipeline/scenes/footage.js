@@ -6,7 +6,8 @@ export default defineScene({
   composition: "footage",
   kind: "body",
   seconds: 2.4,
-  captionPlate: true,
+  // A subtitle box would cover what the recording shows: the headline carries the message.
+  voiced: true,
   moods: { technical: 0.5, editorial: 0.9, hype: 0.9, minimal: 0.6 },
   sanitize: (raw) => readClip(raw, "footage"),
   derive: () => null,

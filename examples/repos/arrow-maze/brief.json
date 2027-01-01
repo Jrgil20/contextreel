@@ -1,0 +1,25 @@
+{
+  "title": "¿Cuál flecha sale primero?",
+  "bigIdea": "Arrow Maze es un puzzle en el que cada tablero siempre tiene salida.",
+  "goal": "que jueguen Arrow Maze",
+  "tone": "energico",
+  "videoType": "product-launch",
+  "theme": "brutalist-signal",
+  "motionProfile": "snappy",
+  "duration": 18,
+  "cta": "Juégalo gratis",
+  "brand": {
+    "name": "Arrow Maze",
+    "handle": "@jrgil20",
+    "useCustomColors": true,
+    "background": "#F4F6FB",
+    "accent": "#2F6BFF"
+  },
+  "pronunciation": {
+    "Arrow Maze": "árrou méis"
+  },
+  "audience": "estudiantes y desarrolladores",
+  "language": "es",
+  "preset": "instagram-reels",
+  "resolution": "1080p"
+}

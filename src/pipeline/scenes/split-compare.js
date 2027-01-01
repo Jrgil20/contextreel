@@ -52,12 +52,16 @@ export default defineScene({
       const half = el(box, "full");
       const area = scene.wide ? { left: i ? scene.middle : 0, top: 0, width: i ? W - scene.middle : scene.middle, height: H } : { left: 0, top: i ? scene.middle : 0, width: W, height: i ? H - scene.middle : scene.middle };
       if (i) kit.ignore(el(half, "plate", { ...area, background: looks[i].bg }));
-      if (side.label) kit.text(half, side.label, looks[i].label);
-      kit.text(half, side.text, looks[i].fg);
+      // Only the background travels: text crossing the screen would pass over the subtitles.
+      const words = el(box, "full");
+      if (side.label) kit.text(words, side.label, looks[i].label);
+      kit.text(words, side.text, looks[i].fg);
       if (!i) return;
-      tl.set(half, { opacity: 0 }, 0);
+      tl.set([half, words], { opacity: 0 }, 0);
       tl.set(half, { opacity: 1 }, side.at);
+      tl.set(words, { opacity: 1 }, side.at + 0.12);
       from(half, scene.wide ? { x: W - scene.middle } : { y: H - scene.middle }, { x: 0, y: 0, duration: Math.max(0.35, spring.duration * 0.8), ease: "power4.out" }, side.at);
+      from(words, { x: 40 * U }, { x: 0, duration: 0.3, ease: "power3.out" }, side.at + 0.12);
       kit.shake(side.at + 0.1, 14);
     });
     const line = kit.ignore(el(box, "plate", scene.wide ? { left: scene.middle - 2 * U, top: 0, width: 4 * U, height: H, background: tone.fg } : { left: 0, top: scene.middle - 2 * U, width: W, height: 4 * U, background: tone.fg }));

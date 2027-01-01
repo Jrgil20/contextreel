@@ -1,0 +1,23 @@
+{
+  "title": "Tu README no se mueve",
+  "bigIdea": "Le pasas un repositorio y devuelve su README con escenas animadas.",
+  "goal": "enseñar animated-readme-kit",
+  "tone": "didactico",
+  "videoType": "explainer-breakdown",
+  "theme": "kinetic-minimal",
+  "motionProfile": "smooth-editorial",
+  "duration": 22,
+  "cta": "Pásale tu repositorio",
+  "brand": {
+    "name": "animated-readme-kit",
+    "handle": "@jrgil20"
+  },
+  "pronunciation": {
+    "README": "rid mi",
+    "GitHub": "guit jab"
+  },
+  "audience": "estudiantes y desarrolladores",
+  "language": "es",
+  "preset": "instagram-reels",
+  "resolution": "1080p"
+}

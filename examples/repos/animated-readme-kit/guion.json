@@ -1,0 +1,68 @@
+{
+  "title": "Tu README no se mueve",
+  "scenes": [
+    {
+      "headline": "Tu README *no se mueve*",
+      "voice": "Tu README no se mueve.",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "Así estaba este: *puro texto*",
+      "voice": "Así estaba este: puro texto.",
+      "visual": {
+        "type": "demo",
+        "clip": "kit-antes.mp4"
+      }
+    },
+    {
+      "headline": "Le pasas *el repositorio*",
+      "voice": "Le pasas el repositorio, y la inteligencia artificial escribe el guion y dibuja.",
+      "visual": {
+        "type": "timeline-flow",
+        "items": [
+          "Escribe el guion",
+          "Dibuja las escenas"
+        ]
+      }
+    },
+    {
+      "headline": "Y este es el mismo, *después*",
+      "voice": "Y este es el mismo, después.",
+      "visual": {
+        "type": "demo",
+        "clip": "kit-despues.mp4"
+      }
+    },
+    {
+      "headline": "Si inventa, *no pasa*",
+      "voice": "Si inventa una cita o una cifra, el código la rechaza.",
+      "visual": {
+        "type": "line-list",
+        "items": [
+          "Cita sin fuente: rechazada",
+          "Cifra sin fuente: rechazada",
+          "Todo comprobado: pasa"
+        ]
+      }
+    },
+    {
+      "headline": "Con esto hice mi perfil, *en viñetas*",
+      "voice": "Con esto hice mi perfil, en viñetas.",
+      "visual": {
+        "type": "demo",
+        "clip": "kit-comic.mp4"
+      }
+    },
+    {
+      "headline": "Pásale *el tuyo*",
+      "voice": "Pásale el tuyo.",
+      "visual": {
+        "type": "cta",
+        "variant": "minimal-handle",
+        "query": "Jrgil20/animated-readme-kit"
+      }
+    }
+  ]
+}

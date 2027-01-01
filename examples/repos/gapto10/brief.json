@@ -1,0 +1,22 @@
+{
+  "title": "Sacaste 7 y 9. ¿Pasas?",
+  "bigIdea": "GapTo10 te dice cuánto necesitas sacar para pasar la materia.",
+  "goal": "que los estudiantes usen GapTo10",
+  "tone": "cercano",
+  "videoType": "explainer-breakdown",
+  "theme": "swiss-editorial",
+  "motionProfile": "smooth-editorial",
+  "duration": 20,
+  "cta": "Saca tu cuenta",
+  "brand": {
+    "name": "GapTo10",
+    "handle": "@jrgil20"
+  },
+  "pronunciation": {
+    "GapTo10": "gap tu ten"
+  },
+  "audience": "estudiantes y desarrolladores",
+  "language": "es",
+  "preset": "instagram-reels",
+  "resolution": "1080p"
+}
