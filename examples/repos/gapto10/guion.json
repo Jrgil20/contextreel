@@ -1,0 +1,62 @@
+{
+  "title": "Sacaste 7 y 9. ¿Pasas?",
+  "scenes": [
+    {
+      "headline": "Sacaste *7 y 9*. ¿Todavía pasas?",
+      "voice": "Sacaste siete y nueve. ¿Todavía pasas?",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "Metes tus notas y *cuánto valen*",
+      "voice": "Metes tus notas y cuánto vale cada una.",
+      "visual": {
+        "type": "demo",
+        "clip": "gap-notas.mp4"
+      }
+    },
+    {
+      "headline": "Vas por *4,8*",
+      "voice": "Llevas cuatro coma ocho puntos. Para pasar, necesitas diez.",
+      "visual": {
+        "type": "bars",
+        "max": 20,
+        "items": [
+          {
+            "label": "Llevas",
+            "value": 4.8
+          },
+          {
+            "label": "Necesitas",
+            "value": 10
+          }
+        ]
+      }
+    },
+    {
+      "headline": "En el final te falta *un 13*",
+      "voice": "Entonces, en el final te falta un trece.",
+      "visual": {
+        "type": "demo",
+        "clip": "gap-final.mp4"
+      }
+    },
+    {
+      "headline": "Un 13 *se puede*",
+      "voice": "Un trece se puede.",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "Guárdalo *antes del final*",
+      "voice": "Guárdalo antes del final.",
+      "visual": {
+        "type": "cta",
+        "variant": "minimal-handle",
+        "query": "nodosapien.github.io/gapto10-cfpp"
+      }
+    }
+  ]
+}

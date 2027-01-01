@@ -1,0 +1,107 @@
+{
+  "title": "Yo también hice mi generador de videos",
+  "scenes": [
+    {
+      "headline": "Yo también hice mi *generador de videos*",
+      "voice": "Yo también hice mi generador de videos.",
+      "visual": {
+        "type": "golpe",
+        "exit": "derrumbe"
+      }
+    },
+    {
+      "headline": "Todo empezó con *un video* para la uni",
+      "voice": "Todo empezó con un video para la universidad.",
+      "visual": {
+        "type": "statement"
+      },
+      "color": "claro"
+    },
+    {
+      "headline": "Lo normal era *editarlo*",
+      "voice": "Lo normal era grabarme y editarlo.",
+      "visual": {
+        "type": "pila",
+        "items": [
+          "Grabarme",
+          "Cortar los clips",
+          "Cuadrar subtítulos",
+          "Buscar música"
+        ]
+      }
+    },
+    {
+      "headline": "Yo preferí *programarlo*",
+      "voice": "Yo preferí programarlo.",
+      "visual": {
+        "type": "vacio"
+      }
+    },
+    {
+      "headline": "Le doy un texto y *hace el resto*",
+      "voice": "Le doy un texto, y hace el resto.",
+      "visual": {
+        "type": "terminal",
+        "title": "bash",
+        "lines": [
+          "$ pnpm run create brief.json",
+          "guion listo",
+          "voz lista",
+          "video.mp4"
+        ]
+      }
+    },
+    {
+      "headline": "Los primeros salieron *mediocres*",
+      "voice": "Pero los primeros me salieron mediocres.",
+      "visual": {
+        "type": "golpe",
+        "exit": "derrumbe"
+      },
+      "color": "claro"
+    },
+    {
+      "headline": "Así que le enseñé a *seguir la voz*",
+      "voice": "Así que le enseñé a seguir la voz.",
+      "visual": {
+        "type": "onda"
+      }
+    },
+    {
+      "headline": "Ritmo, música, efectos",
+      "voice": "Y le puse ritmo, música, efectos.",
+      "visual": {
+        "type": "rafaga",
+        "items": [
+          {
+            "text": "Ritmo",
+            "tag": "120 BPM"
+          },
+          {
+            "text": "Música",
+            "tag": "por código"
+          },
+          {
+            "text": "Efectos",
+            "tag": "en cada golpe"
+          }
+        ]
+      }
+    },
+    {
+      "headline": "Este video *lo hizo él*",
+      "voice": "¿Este video? Lo hizo él.",
+      "visual": {
+        "type": "tunel"
+      }
+    },
+    {
+      "headline": "Haz *el tuyo*",
+      "voice": "Es gratis. Haz el tuyo.",
+      "visual": {
+        "type": "buscar",
+        "query": "Jrgil20/contextreel"
+      }
+    }
+  ]
+}

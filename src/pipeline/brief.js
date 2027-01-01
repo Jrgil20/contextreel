@@ -1,7 +1,10 @@
+import { CTA_STYLES, MOODS, MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "./options.js";
 import { applyPresetToFormat, resolvePreset, SOCIAL_PRESETS } from "./social-presets.js";
 
 export const MAX_KEY_POINTS = 5;
 const MAX_SCANNED_KEY_POINTS = 500;
+/** Fast cuts and a synthesized soundtrack only make sense in short videos. */
+const MAX_THEME_SECONDS = 180;
 
 export const FORMATS = {
   portrait: {
@@ -66,7 +69,13 @@ export function findFormat(formatId) {
 }
 
 export const TONES = ["cercano", "energico", "didactico", "profesional"];
-export const STYLES = ["auto", "nocturno", "papel", "menta", "coral"];
+export const STYLES = ["auto", "nocturno", "papel", "menta", "coral", "impacto"];
+/** `auto` lets the art director choose; `classic` keeps the engine and the `style` used before themes. */
+export const THEME_OPTIONS = ["auto", ...THEME_IDS, "classic"];
+export const TYPE_OPTIONS = ["auto", ...VIDEO_TYPE_IDS];
+export const MOTION_OPTIONS = ["auto", ...MOTION_IDS];
+export const MOOD_OPTIONS = ["auto", ...MOODS];
+export const CTA_OPTIONS = ["auto", ...CTA_STYLES];
 export const LANGUAGES = ["es", "en"];
 export const RESOLUTIONS = ["720p", "1080p"];
 
@@ -190,8 +199,15 @@ export function normalizeBrief(input = {}) {
   const tone = TONES.includes(source.tone) ? source.tone : "cercano";
   const style = STYLES.includes(source.style) ? source.style : "auto";
   const rawDuration = Number(source.duration);
+  // Long lectures keep the classic engine unless a theme is requested.
+  const long = rawDuration > MAX_THEME_SECONDS && style !== "impacto";
+  const theme = THEME_OPTIONS.includes(source.theme) && !(source.theme === "auto" && long) ? source.theme : long ? "classic" : "auto";
+  const mood = MOODS.includes(source.mood) ? source.mood : "auto";
+  const videoType = VIDEO_TYPE_IDS.includes(source.videoType) ? source.videoType : "auto";
+  const motionProfile = MOTION_IDS.includes(source.motionProfile) ? source.motionProfile : "auto";
+  const ctaStyle = CTA_STYLES.includes(source.ctaStyle) ? source.ctaStyle : "auto";
   const duration = Number.isFinite(rawDuration)
-    ? Math.min(420, Math.max(8, Math.round(rawDuration)))
+    ? Math.min(theme === "classic" ? 420 : MAX_THEME_SECONDS, Math.max(8, Math.round(rawDuration)))
     : 20;
   const resolution = String(source.resolution || "720p").toLowerCase() === "1080p" ? "1080p" : "720p";
   const title = singleLine(source.title || source.topic, 140) ||
@@ -226,6 +242,7 @@ export function normalizeBrief(input = {}) {
   if (!/^[A-Za-z0-9_-]+$/.test(voice)) voice = "auto";
   const adjustment = singleLine(source.adjustment, 400);
   const pronunciation = normalizePronunciation(source.pronunciation);
+  const music = source.music !== false;
 
   return {
     title,
@@ -243,10 +260,16 @@ export function normalizeBrief(input = {}) {
     showSafeZones,
     duration,
     style,
+    videoType,
+    motionProfile,
+    theme,
+    mood,
+    ctaStyle,
     voice,
     resolution,
     adjustment,
     brand,
+    ...(music ? {} : { music }),
     ...(pronunciation ? { pronunciation } : {}),
   };
 }

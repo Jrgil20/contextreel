@@ -1,0 +1,64 @@
+{
+  "title": "Dos materias, la misma hora",
+  "scenes": [
+    {
+      "headline": "Lunes, 8 a. m. *Las dos*",
+      "voice": "Lunes, ocho de la mañana. Y te tocan las dos.",
+      "visual": {
+        "type": "split-compare",
+        "left": {
+          "label": "Lun 7:00 a 8:50",
+          "text": "Álgebra Lineal"
+        },
+        "right": {
+          "label": "Lun 8:00 a 9:50",
+          "text": "Mecánica (Práctica)"
+        }
+      }
+    },
+    {
+      "headline": "Las arrastras y te avisa *si chocan*",
+      "voice": "Las arrastras al horario, y te avisa si chocan.",
+      "visual": {
+        "type": "demo",
+        "clip": "ph-choque.mp4"
+      }
+    },
+    {
+      "headline": "No lo descubres *al inscribirte*",
+      "voice": "Mejor saberlo ahora que el día de la inscripción.",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "Cambias de sección y *encajan*",
+      "voice": "Cambias de sección, y encajan.",
+      "visual": {
+        "type": "demo",
+        "clip": "ph-arregla.mp4"
+      }
+    },
+    {
+      "headline": "Copias los NRC y *listo*",
+      "voice": "Copias los códigos, y listo.",
+      "visual": {
+        "type": "timeline-flow",
+        "items": [
+          "Arrastra las materias",
+          "Resuelve los choques",
+          "Copia los NRC"
+        ]
+      }
+    },
+    {
+      "headline": "Para Informática *en la UCAB*",
+      "voice": "Pásaselo a quien esté armando horario en la UCAB.",
+      "visual": {
+        "type": "cta",
+        "variant": "minimal-handle",
+        "query": "nodosapien.github.io/PerspectivaHoraria"
+      }
+    }
+  ]
+}

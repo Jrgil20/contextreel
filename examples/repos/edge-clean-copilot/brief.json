@@ -1,0 +1,25 @@
+{
+  "title": "Apaga el wifi",
+  "bigIdea": "Un modelo pequeño ordena TypeScript con Clean Architecture sin internet.",
+  "goal": "contar la prueba de concepto edge-clean-copilot",
+  "tone": "profesional",
+  "videoType": "explainer-breakdown",
+  "theme": "terminal-noir",
+  "motionProfile": "terminal-rigid",
+  "duration": 24,
+  "cta": "Descárgalo y ponlo a prueba",
+  "brand": {
+    "name": "edge-clean-copilot",
+    "handle": "@jrgil20"
+  },
+  "pronunciation": {
+    "Clean Architecture": "clin árquitekcher",
+    "TypeScript": "táipscript",
+    "wifi": "guáifai",
+    "Stripe": "stráip"
+  },
+  "audience": "estudiantes y desarrolladores",
+  "language": "es",
+  "preset": "instagram-reels",
+  "resolution": "1080p"
+}

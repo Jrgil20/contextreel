@@ -1,0 +1,17 @@
+{
+  "title": "ContextReel ya hace videos desde la terminal",
+  "bigIdea": "Escribes un brief y sale un MP4 listo para publicar.",
+  "audience": "desarrolladores",
+  "goal": "lanzar la nueva versión de ContextReel",
+  "tone": "energico",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 24,
+  "keyPoints": [
+    "Un solo comando | Escribes tu brief, ejecutas un comando y listo: `pnpm run create brief.json`.",
+    "Todo en tu máquina | Guion, voz, escenas y render.",
+    "Gratis y abierto | El código está en GitHub y puedes cambiarlo todo."
+  ],
+  "cta": "Pruébalo hoy en github.com/Jrgil20/contextreel",
+  "brand": { "name": "ContextReel", "handle": "@jrgil20" }
+}

@@ -1,0 +1,63 @@
+{
+  "title": "Tus apuntes se están agrietando",
+  "scenes": [
+    {
+      "headline": "Tus apuntes se están *agrietando*",
+      "voice": "Tus apuntes se están agrietando.",
+      "visual": {
+        "type": "footage",
+        "clip": "mus-olvido.mp4"
+      }
+    },
+    {
+      "headline": "Lo que no repasas, *se rompe*",
+      "voice": "Aquí, lo que no repasas, se rompe.",
+      "visual": {
+        "type": "kinetic-stack"
+      }
+    },
+    {
+      "headline": "Pegas un texto y *sale un museo*",
+      "voice": "Pegas un texto, y sale un museo en tres de.",
+      "visual": {
+        "type": "demo",
+        "clip": "mus-intro.mp4"
+      }
+    },
+    {
+      "headline": "Cada idea es un objeto y *cita tu texto*",
+      "voice": "Cada idea es un objeto, y cita tu texto.",
+      "visual": {
+        "type": "footage",
+        "clip": "mus-sala.mp4"
+      }
+    },
+    {
+      "headline": "Repasas y *vuelve a armarse*",
+      "voice": "Repasas, y vuelve a armarse.",
+      "visual": {
+        "type": "demo",
+        "clip": "mus-vuelve.mp4"
+      }
+    },
+    {
+      "headline": "Primer lugar en *36 horas*",
+      "voice": "Lo hicimos en treinta y seis horas, entre cinco, y ganamos Platanus Hack, en Caracas.",
+      "visual": {
+        "type": "metric-impact",
+        "value": "1/22",
+        "label": "Platanus Hack 26: Caracas"
+      }
+    },
+    {
+      "headline": "Entra a *tu museo*",
+      "voice": "Entra al tuyo.",
+      "visual": {
+        "type": "cta",
+        "variant": "search-bar",
+        "query": "mus3o.onrender.com",
+        "button": "Entrar"
+      }
+    }
+  ]
+}

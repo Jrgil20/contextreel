@@ -1,0 +1,19 @@
+{
+  "title": "Yo también hice mi generador de videos",
+  "bigIdea": "Me pidieron un video en la universidad y terminé programando ContextReel.",
+  "audience": "desarrolladores y creadores",
+  "goal": "dar a conocer ContextReel",
+  "tone": "cercano",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 30,
+  "style": "impacto",
+  "resolution": "1080p",
+  "cta": "Haz el tuyo",
+  "brand": {
+    "name": "ContextReel",
+    "handle": "@Jrgil20"
+  },
+  "theme": "brutalist-signal",
+  "motionProfile": "theme"
+}

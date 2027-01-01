@@ -1,21 +1,26 @@
+import { sanitizeScene } from "./scenes/index.js";
 import { findFormat, FORMATS } from "./brief.js";
+import { MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "./options.js";
 import { requestLlmPlan } from "./llm.js";
+import { readVideoType } from "./visual/video-types.js";
 import {
   estimatePlanDuration,
   estimateSpeechSeconds,
   isSpeakable,
   lowerFirst,
   maxPlanDuration,
-  MIN_SCENE_DURATION,
+  minSceneSeconds,
   reindexPlan,
   shortenText,
   trimToCharLimit,
   trimTrailingPunctuation,
   truncateWords,
+  usesThemes,
   wordCount,
 } from "./quality.js";
 
 // Structural caps on ingest; the plan review still applies the tighter limits of each format.
+const SCENE_COLORS = ["base", "accent", "pop", "invert", "noche", "acento", "claro"];
 const MAX_SCENE_VOICE_CHARS = 4000;
 const MAX_KICKER_CHARS = 160;
 const MAX_HEADLINE_CHARS = 240;
@@ -289,12 +294,13 @@ function pointVoiceFor(title, index, toneCopy, cpy, fmt) {
  * Narrate the explanation instead of repeating the headline. Only whole sentences or clauses are
  * used, so the voice never stops mid-idea; returns null when none fits.
  */
-function detailVoiceFor(detail, cpy, fmt) {
-  const clean = stripTrailingPunctuation(detail);
+function detailVoiceFor(detail, cpy, fmt, minWords = 5) {
+  // A command at the end is shown on screen, never spelled out.
+  const clean = stripTrailingPunctuation(detail.replace(/[:,]?\s*`[^`]+`[.\s]*$/, "").replaceAll("`", ""));
   const candidates = [clean, clean.split(/(?<=[.!?…])\s/)[0], clean.split(/[;:]\s/)[0], clean.split(/[,;:]\s/)[0]];
   for (const candidate of candidates) {
     const voice = cpy.capitalizeFirst(cpy.toSentence(stripTrailingPunctuation(candidate)));
-    if (wordCount(voice) >= 5 && wordCount(voice) <= fmt.voiceMaxWords && voice.length <= fmt.voiceMaxChars) return voice;
+    if (wordCount(voice) >= minWords && wordCount(voice) <= fmt.voiceMaxWords && voice.length <= fmt.voiceMaxChars) return voice;
   }
   return null;
 }
@@ -304,6 +310,9 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
   const lang = brief.language === "en" ? "en" : "es";
   const cpy = COPY[lang];
   const toneCopy = cpy.tones[brief.tone] || cpy.tones.cercano;
+  const videoType = usesThemes(brief) ? readVideoType(brief).id : null;
+  // A story and an essay sound like a person: no "in 20 seconds", no "first, second" and no filler.
+  const plainVoice = ["storytelling-personal", "editorial-essay"].includes(videoType);
   const pointList = buildPointList(brief, cpy, fmt);
   const titleCandidates = [
     brief.title, // whole title first: the voice limits below already reject it when it is too long
@@ -330,20 +339,21 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
       kicker: shortenText(hookKickerBase, fmt.kickerMax),
       headline: hookHeadline,
       body: hookBody,
-      voice: hookVoiceFor(brief, cpy, fmt, titleCandidates),
+      voice: plainVoice || videoType === "product-launch" ? fitVoice(titleCandidates.map((title) => cpy.toSentence(title)), fmt) : hookVoiceFor(brief, cpy, fmt, titleCandidates),
       layout: "hero",
     },
   ];
 
   const titleVoices = new Map();
   pointList.forEach((point, index) => {
-    const { voice: titleVoice, connector } = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
+    const spoken = pointVoiceFor(point.title, index, toneCopy, cpy, fmt);
+    const { voice: titleVoice, connector } = plainVoice ? { voice: fitVoice([cpy.toSentence(point.title)], fmt), connector: "" } : spoken;
     const hasDetail = Boolean(point.detail);
-    const detailVoice = hasDetail ? detailVoiceFor(point.detail, cpy, fmt) : null;
+    const detailVoice = hasDetail ? detailVoiceFor(point.detail, cpy, fmt, plainVoice ? 1 : 5) : null;
     if (detailVoice) titleVoices.set(index + 1, { voice: titleVoice, connector });
     const body = hasDetail
       ? shortenText(point.detail, fmt.bodyMax)
-      : cpy.syntheticDetail(index, brief, fmt);
+      : plainVoice ? "" : cpy.syntheticDetail(index, brief, fmt);
     scenes.push({
       id: `s${scenes.length + 1}`,
       role: "point",
@@ -359,7 +369,8 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     });
   });
 
-  const ctaText = brief.cta || cpy.defaultCta;
+  // The closing scene shows the address in full: neither the voice nor the headline should spell it.
+  const ctaText = (usesThemes(brief) ? String(brief.cta || "").replace(/(?:https?:\/\/)?(?:www\.)?github\.com\/[^\s,;]*[^\s,;.!?]/gi, "GitHub") : brief.cta) || cpy.defaultCta;
   const ctaCandidates = [70, 56, 44, 32].map((max) =>
     cpy.toSentence(stripTrailingPunctuation(shortenText(ctaText, max))),
   );
@@ -380,6 +391,8 @@ export function buildOfflinePlan(brief, format = findFormat(brief.format) || FOR
     language: lang,
     tone: brief.tone,
     style: brief.style,
+    ...(brief.theme ? { theme: brief.theme } : {}),
+    ...(videoType ? { art: { videoType } } : {}),
     scenes,
     meta: {
       writer: "offline",
@@ -463,7 +476,7 @@ function requireVoice(voice, sceneName) {
 /** Reject scripts that shortening could never fit, before any voice is synthesized. */
 function assertScriptFitsDuration(scenes, brief, format, language) {
   const allowed = maxPlanDuration(brief, format);
-  const minimum = scenes.length * MIN_SCENE_DURATION;
+  const minimum = scenes.length * minSceneSeconds(brief);
   if (minimum > allowed) {
     throw new Error(
       `El guion tiene ${scenes.length} escenas y necesita al menos ${minimum.toFixed(1)} s, pero el brief permite ${allowed.toFixed(1)} s. Quita escenas o aumenta la duración.`,
@@ -492,14 +505,18 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
   if (rawScenes.length > 200) throw new Error("El guion supera el máximo de 200 escenas.");
   const lang = brief.language === "en" ? "en" : "es";
   const scenes = rawScenes.map((scene, index) => {
-    const headline = shortenText(String(scene.headline ?? scene.titular ?? ""), MAX_HEADLINE_CHARS);
+    const themed = usesThemes(brief);
+    // `*word*` highlights a word in the themes; the classic styles show plain text.
+    const rawHeadline = String(scene.headline ?? scene.titular ?? "");
+    const headline = shortenText(themed ? rawHeadline : rawHeadline.replaceAll("*", ""), MAX_HEADLINE_CHARS);
     const voice = String(scene.voice ?? scene.locucion ?? scene.narration ?? "").replace(/\s+/g, " ").trim();
-    if (!headline) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
+    if (!headline.replaceAll("*", "").trim()) throw new Error(`La escena ${index + 1} del guion no tiene titular (headline).`);
     requireVoice(voice, `La escena ${index + 1} del guion`);
-    const visual = sanitizeVisual(scene.visual);
+    const visual = (themed && sanitizeScene(scene.visual)) || sanitizeVisual(scene.visual);
     return {
       id: `s${index + 1}`,
       role: "section",
+      ...(themed && SCENE_COLORS.includes(scene.color) ? { color: scene.color } : {}),
       kicker: shortenText(String(scene.kicker ?? scene.etiqueta ?? ""), MAX_KICKER_CHARS),
       headline,
       body: shortenText(String(scene.body ?? scene.cuerpo ?? ""), MAX_BODY_CHARS),
@@ -538,6 +555,7 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
     language: lang,
     tone: brief.tone,
     style: brief.style,
+    ...(brief.theme ? { theme: brief.theme } : {}),
     scenes,
     meta: {
       writer: "script",
@@ -548,6 +566,12 @@ export function normalizeScriptPlan(scriptInput, brief, format = findFormat(brie
     },
   };
   return plan;
+}
+
+/** What the model proposes about the look. Unknown names are dropped, so the local rules decide. */
+function readArt(raw) {
+  const pick = (value, names) => (names.includes(value) ? value : undefined);
+  return { videoType: pick(raw?.videoType, VIDEO_TYPE_IDS), theme: pick(raw?.theme, THEME_IDS), motionProfile: pick(raw?.motionProfile, MOTION_IDS.filter((id) => id !== "theme")) };
 }
 
 /** Validate and normalize a structured plan returned by an LLM. Throws on structurally invalid output. */
@@ -622,6 +646,8 @@ export function normalizeLlmPlan(raw, brief, format = findFormat(brief.format) |
     language: lang,
     tone: brief.tone,
     style: brief.style,
+    ...(brief.theme ? { theme: brief.theme } : {}),
+    ...(usesThemes(brief) ? { art: readArt(raw.art) } : {}),
     scenes,
     meta: {
       writer: "llm",

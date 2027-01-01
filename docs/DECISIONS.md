@@ -32,6 +32,45 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **Pronunciación solo en Kokoro en español**, comprobada con sus fonemas, no de oído. ElevenLabs y SAPI reciben el texto original.
 - **Trabajos en curso con PID:** permite distinguir un video que crea la terminal de uno abandonado.
 
+## Estilo `impacto` (2026-12-31), hoy tema `brutalist-signal`
+
+- **Motor aparte, no otra plantilla.** Reutiliza guion, voz, control de calidad y render, pero dibuja en una sola composición: los efectos que cruzan escenas (cámara, barridos, música) no caben en sub-composiciones.
+- **Cortes en el pulso (120 BPM).** Cada escena se redondea al medio segundo. A cambio, el video puede durar algo más que la voz.
+- **Avisos de lectura sin corrección automática.** Alargar una escena rompería el ritmo; el aviso queda en el informe. Los errores siguen deteniendo el video. Solo un error de contraste cambia la paleta: un aviso suele ser una palabra a medio aparecer, y repintar por eso cambiaba los colores de marca.
+- **Márgenes laterales del 6 % en Reels**, y 13 % a la derecha en TikTok, Shorts y X vertical. Es menos que el margen de los otros estilos, para que el texto sea grande; los subtítulos sí respetan el margen completo.
+- **Se corrigió `pnpm create` en toda la documentación.** Ese comando nunca ejecutó ContextReel: pnpm buscaba en internet un paquete `create-…` con el nombre del archivo.
+
+## Temas y director de arte (2026-12-31)
+
+- **Todo brief sin `theme` pasa a automático, aunque tenga `style`.** Es lo pedido y lo que rompe la repetición. El `style` antiguo solo da un pequeño empujón a su tema más parecido; `theme: "classic"` conserva el aspecto anterior.
+- **Más de 180 s, motor clásico.** Los cortes al ritmo y una sola composición no están pensados para lecciones largas.
+- **Historial en la carpeta de datos** (`data/.contextreel/`), no en la raíz: es la única carpeta que el modo aislado puede escribir. Solo se anotan los videos terminados.
+- **Lo que fija el autor gana al historial.** Un tema, una apertura o un cierre escritos en el brief o el guion se respetan aunque repitan los del video anterior, con un aviso. La excepción es repetir arquetipo en escenas seguidas: ahí se cambia la segunda y se conservan sus datos.
+- **El director no inventa contenido.** Sin una comparación, una cifra o una dirección en el texto, esas escenas no aparecen.
+- **Menos de 4 escenas en más de 15 s es un aviso, no un error:** no hay nada que variar; hace falta más guion.
+- **Contraste en tonos medios.** La corrección elegía blanco sobre grises y naranjas donde el negro se lee mejor. Corregido también para el motor clásico.
+
+## Tres capas: tipo, movimiento y tema (2026-12-31)
+
+- **Un tipo escrito en el brief manda sobre el guion; el automático se adapta a él.** Si fijas `storytelling-personal`, una tarjeta del guion se redibuja como texto. Sus datos de tarjeta dejan de verse, pero la voz no cambia.
+- **Orden: brief, LLM, clasificador local.** El clasificador funciona sin claves ni red. Sin pistas en el texto, elige explicativo.
+- **`metrics`, `bars` y `statement` se comparten** entre lanzamiento y explicativo, porque son datos y no estructura. Los otros dos tipos no comparten escenas.
+- **`brutalist-signal` pesa menos en lanzamientos.** Era casi siempre el elegido y los videos volvían a parecerse. Se puede fijar a mano.
+- **La tarjeta de repositorio es ahora el cierre menos probable** con dirección de GitHub; antes van el comando y la búsqueda.
+- **Cada tipo tiene su música** (ritmo, piano o pulso). No se pidió, pero con la misma base sonaban iguales.
+- **El Reel de ejemplo fija `motionProfile: "theme"`** para conservar su aspecto.
+
+## Grabaciones reales y registro de gastos
+
+- **Las grabaciones se convierten en imágenes antes del render** (15 por segundo). Así cada fotograma depende solo del tiempo y el navegador no tiene que buscar dentro de un video.
+- **La carpeta se indica con `--media-dir` y el guion solo lleva el nombre del archivo:** un guion ajeno no puede leer otras rutas. Tampoco se siguen enlaces simbólicos hacia fuera de la carpeta.
+- **Las escenas con grabación no llevan caja de subtítulos.** Taparía lo que se muestra; el titular lleva el mensaje, así que conviene que diga casi lo mismo que la voz.
+- **`demo` puede bajar hasta la zona de los botones de Instagram.** Con el margen completo la grabación quedaba ilegible. Lo importante debe ir en sus dos tercios superiores.
+- **No se inventan grabaciones.** El modo automático no las propone; sin la carpeta, el video se detiene con un mensaje.
+- **El costo se calcula con precios del usuario.** Un precio fijo en el código quedaría viejo sin avisar. Lo desconocido es `null`, no cero.
+- **La voz local se anota al empezar cada pasada.** Si el guion se acorta y se vuelve a leer, cuentan las dos lecturas, porque con una voz de pago se cobrarían las dos.
+- **Una petición rechazada se anota con 0 caracteres.** Se supone que el proveedor no la cobra; [NO VERIFICADO] para cada plan.
+
 ## Límites conocidos
 
 - **Borrar la carpeta de datos durante un trabajo aislado:** la creación recursiva de carpetas de Node entra en bucle porque el punto de montaje ya no existe. No afecta al modo normal; al detener el comando se cierra todo.

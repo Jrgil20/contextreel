@@ -42,6 +42,8 @@ const SPANISH_RESPELLINGS = {
   testing: "téstin",
   toolkit: "túlkit",
   typescript: "táip script",
+  "vs.": "versus",
+  vs: "versus",
   workflow: "wórkflou",
   workflows: "wórkflous",
   youtube: "yutúb",

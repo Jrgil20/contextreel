@@ -94,11 +94,11 @@ test("subtítulos: una locución larga se divide sin bloquear y sin perder palab
 });
 
 test("guiones imposibles o sin voz se rechazan antes de sintetizar", () => {
-  const brief = normalizeBrief({ duration: 20 });
+  const brief = normalizeBrief({ theme: "classic", duration: 20 });
   const reject = (input, b, re) => assert.throws(() => normalizeScriptPlan(input, b, FORMATS.portrait), re);
   reject(script(2, 300), brief, /más del doble/);
   reject(script(30, 3), brief, /necesita al menos/);
-  reject(script(67, 6), normalizeBrief({ preset: "instagram-reels", duration: 180, extendedDuration: true }), /necesita al menos 180\.9 s.*180\.0 s/);
+  reject(script(67, 6), normalizeBrief({ theme: "classic", preset: "instagram-reels", duration: 180, extendedDuration: true }), /necesita al menos 180\.9 s.*180\.0 s/);
   reject({ scenes: [{ headline: "A", voice: "a".repeat(5000) }, { headline: "B", voice: "b" }] }, brief, /4000 caracteres/);
   reject({ scenes: [{ headline: "A", voice: "— ".repeat(60) }, { headline: "B", voice: "b" }] }, brief, /no tiene locución/);
   const llm = { scenes: [1, 2, 3].map(() => ({ headline: "A", voice: "a".repeat(5000) })) };
@@ -115,7 +115,7 @@ test("la compresión respeta el máximo de la red social", () => {
 });
 
 test("la compresión no se rinde con muchas escenas", () => {
-  const brief = normalizeBrief({ duration: 100 });
+  const brief = normalizeBrief({ theme: "classic", duration: 100 });
   const { result } = settle(script(20, 25), brief);
   assert.ok(result.passed, JSON.stringify(result.issues));
 });
@@ -126,10 +126,10 @@ test("la estimación usa la duración mínima real de cada escena", () => {
 
 test("las ampliaciones de lectura respetan el límite", () => {
   for (const [brief, count, duration, message = "on screen 1.6s, under its 1.9s floor"] of [
-    [normalizeBrief({ duration: 60 }), 10, 6.53],
+    [normalizeBrief({ theme: "classic", duration: 60 }), 10, 6.53],
     // Thirteen boosts that only exceed the limit once each one is rounded.
-    [normalizeBrief({ preset: "youtube-shorts", duration: 180, extendedDuration: true }), 13, 11.37, "on screen 1.5s, under its 1.7s floor"],
-    [normalizeBrief({ preset: "instagram-reels", duration: 180, extendedDuration: true }), 20, 6.87],
+    [normalizeBrief({ theme: "classic", preset: "youtube-shorts", duration: 180, extendedDuration: true }), 13, 11.37, "on screen 1.5s, under its 1.7s floor"],
+    [normalizeBrief({ theme: "classic", preset: "instagram-reels", duration: 180, extendedDuration: true }), 20, 6.87],
   ]) {
     const format = formatToSpec(brief.format, brief.preset);
     const scenes = Array.from({ length: count }, (_, i) => ({ id: `s${i + 1}`, headline: "T", voice: "v", duration }));

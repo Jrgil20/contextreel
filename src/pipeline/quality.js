@@ -1,187 +1,11 @@
 import { findFormat, FORMATS } from "./brief.js";
+import { sceneMinimum, sceneTail } from "./scenes/index.js";
 import { resolvePreset, scaleSafeZone } from "./social-presets.js";
+import { mixHex, relativeLuminance, contrastRatio, adjustForContrast, bestTextOn } from "./color.js";
+import { wordCount, shortenText, trimToCharLimit, truncateWords, round2 } from "./text.js";
 
-// ---------------------------------------------------------------------------
-// Text helpers
-// ---------------------------------------------------------------------------
-
-export function wordsOf(text) {
-  return String(text || "").trim().split(/\s+/).filter(Boolean);
-}
-
-export function wordCount(text) {
-  return wordsOf(text).length;
-}
-
-const TRAILING_PUNCTUATION = /[\s,;:.\-–—]/u;
-
-/** Linear on purpose: a `[...]+$` regex backtracks quadratically on long punctuation runs. */
-export function trimTrailingPunctuation(text) {
-  const source = String(text || "");
-  let end = source.length;
-  while (end > 0 && TRAILING_PUNCTUATION.test(source[end - 1])) end -= 1;
-  return source.slice(0, end).trim();
-}
-
-/** True when a voice engine has something to say: at least one letter or digit. */
-export function isSpeakable(text) {
-  return /[\p{L}\p{N}]/u.test(String(text || ""));
-}
-
-/** First word with letters or digits, used when loose punctuation would leave the text empty. */
-function firstSpokenWord(text) {
-  return trimTrailingPunctuation(wordsOf(text).find(isSpeakable));
-}
-
-export function shortenText(text, max) {
-  const clean = String(text || "").replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  let cut = clean.slice(0, Math.max(0, max - 1));
-  const lastSpace = cut.lastIndexOf(" ");
-  if (lastSpace > Math.max(6, Math.floor(max * 0.45))) cut = cut.slice(0, lastSpace);
-  // Never stop at a connector: "Pides, y se" says nothing.
-  let words = wordsOf(cut);
-  while (words.length > 1 && isDanglingWord(words[words.length - 1])) words = words.slice(0, -1);
-  cut = words.join(" ");
-  cut = trimTrailingPunctuation(cut);
-  if (!cut) cut = clean.slice(0, max);
-  return cut;
-}
-
-export function trimToCharLimit(text, maxChars) {
-  const clean = String(text || "").replace(/\s+/g, " ").trim();
-  if (clean.length <= maxChars) return clean;
-  let cut = shortenText(clean, maxChars);
-  cut = trimTrailingPunctuation(cut);
-  if (!isSpeakable(cut)) cut = firstSpokenWord(clean).slice(0, maxChars);
-  return !cut || /[.!?…]$/.test(cut) || cut.length >= maxChars ? cut : `${cut}.`;
-}
-
-const DANGLING_WORDS = new Set([
-  "y", "o", "e", "u", "de", "del", "la", "el", "los", "las", "un", "una", "unos", "unas",
-  "para", "por", "con", "sin", "que", "en", "a", "al", "su", "sus", "tu", "tus", "mi", "mis", "pero", "se", "lo", "le", "les",
-  "and", "or", "the", "of", "to", "for", "with", "in", "on", "a", "an", "that", "your", "you", "my", "but",
-]);
-
-/** True when a line or caption should not stop at this word ("videos con", "la"). */
-export function isDanglingWord(word) {
-  return DANGLING_WORDS.has(String(word || "").toLowerCase().replace(/[^\p{L}]/gu, "")) && !/[.,;:!?…]$/.test(word);
-}
-
-export function truncateWords(text, maxWords) {
-  const clean = String(text || "").replace(/\s+/g, " ").trim();
-  const words = wordsOf(clean);
-  if (words.length <= maxWords) return clean;
-  const kept = words.slice(0, Math.max(1, maxWords));
-  while (kept.length > 1 && DANGLING_WORDS.has(kept[kept.length - 1].toLowerCase().replace(/[^\p{L}]/gu, ""))) {
-    kept.pop();
-  }
-  let out = trimTrailingPunctuation(kept.join(" "));
-  if (!isSpeakable(out)) out = firstSpokenWord(clean);
-  if (out && !/[.!?…]$/.test(out)) out += ".";
-  return out;
-}
-
-export function lowerFirst(text) {
-  const clean = String(text || "").trim();
-  if (!clean) return clean;
-  const first = clean.split(/\s+/)[0];
-  if (first.length > 1 && first === first.toUpperCase()) return clean;
-  return clean[0].toLocaleLowerCase("es") + clean.slice(1);
-}
-
-export function round2(value) {
-  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
-}
-
-// ---------------------------------------------------------------------------
-// Color and WCAG contrast helpers
-// ---------------------------------------------------------------------------
-
-export function hexToRgb(hex) {
-  const raw = String(hex || "").trim().replace(/^#/, "");
-  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
-  return {
-    r: parseInt(full.slice(0, 2), 16),
-    g: parseInt(full.slice(2, 4), 16),
-    b: parseInt(full.slice(4, 6), 16),
-  };
-}
-
-export function rgbToHex({ r, g, b }) {
-  const toHex = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-}
-
-export function mixHex(a, b, t) {
-  const ca = hexToRgb(a);
-  const cb = hexToRgb(b);
-  const k = Math.max(0, Math.min(1, t));
-  return rgbToHex({
-    r: ca.r + (cb.r - ca.r) * k,
-    g: ca.g + (cb.g - ca.g) * k,
-    b: ca.b + (cb.b - ca.b) * k,
-  });
-}
-
-export function relativeLuminance(hex) {
-  const rgb = hexToRgb(hex);
-  if (!rgb) return 0;
-  const channel = (v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
-}
-
-export function contrastRatio(a, b) {
-  const la = relativeLuminance(a);
-  const lb = relativeLuminance(b);
-  const light = Math.max(la, lb);
-  const dark = Math.min(la, lb);
-  return (light + 0.05) / (dark + 0.05);
-}
-
-function minContrast(color, backgrounds) {
-  return Math.min(...backgrounds.map((bg) => contrastRatio(color, bg)));
-}
-
-/** Adjust a foreground color toward black/white until it reaches `min` contrast on every background. */
-export function adjustForContrast(color, backgrounds, min = 4.5) {
-  const bgs = backgrounds.filter(Boolean);
-  if (!hexToRgb(color) || !bgs.length) return color;
-  if (minContrast(color, bgs) >= min - 1e-6) return color;
-  const worstLum = Math.max(...bgs.map((bg) => relativeLuminance(bg)));
-  const target = worstLum > 0.4 ? "#000000" : "#ffffff";
-  let lo = 0;
-  let hi = 1;
-  let best = target;
-  for (let i = 0; i < 28; i += 1) {
-    const mid = (lo + hi) / 2;
-    const candidate = mixHex(color, target, mid);
-    if (minContrast(candidate, bgs) >= min - 1e-6) {
-      best = candidate;
-      hi = mid;
-    } else {
-      lo = mid;
-    }
-  }
-  return best;
-}
-
-function bestTextOn(background, candidates = ["#0b1020", "#ffffff"]) {
-  let best = candidates[0];
-  let bestRatio = 0;
-  for (const candidate of candidates) {
-    const ratio = contrastRatio(candidate, background);
-    if (ratio > bestRatio) {
-      best = candidate;
-      bestRatio = ratio;
-    }
-  }
-  return { color: best, ratio: bestRatio };
-}
+export * from "./text.js";
+export { hexToRgb, rgbToHex, mixHex, relativeLuminance, contrastRatio, adjustForContrast } from "./color.js";
 
 // ---------------------------------------------------------------------------
 // Visual styles and accessible palette
@@ -223,6 +47,15 @@ export const STYLE_PRESETS = {
     text: "#fff7ed",
     muted: "#f2d5c4",
     accent: "#ff8a6b",
+  },
+  impacto: {
+    label: "Impacto",
+    ground: "#0b0a09",
+    groundAlt: "#191613",
+    surface: "#0b0a09",
+    text: "#f6f0e6",
+    muted: "#cfc6b8",
+    accent: "#ff5a1f",
   },
 };
 
@@ -358,6 +191,27 @@ export function allowedDuration(targetDuration) {
 /** Shortest time a scene stays on screen, whatever its voice line lasts. */
 export const MIN_SCENE_DURATION = 2.7;
 
+/** True for briefs and plans drawn by the theme engine; the rest use the classic one. */
+export function usesThemes(source) {
+  return Boolean(source?.theme) && source.theme !== "classic";
+}
+
+// The theme engine cuts on the beat of its soundtrack (120 BPM), with almost no silence.
+const BEAT_SECONDS = 0.5;
+const MIN_BEAT_SCENE = 1.5;
+export const IMPACTO_VOICE_LEAD = 0.1;
+
+export function minSceneSeconds(source) {
+  return usesThemes(source) ? MIN_BEAT_SCENE : MIN_SCENE_DURATION;
+}
+
+/** Time a scene stays on screen for a given amount of speech. `source` is its brief or plan. */
+export function sceneSeconds(scene, speech, source) {
+  if (!usesThemes(source)) return Math.max(MIN_SCENE_DURATION, speech + scenePad(scene));
+  const tail = Math.max({ cta: 1.4, hook: 0.7 }[scene.role] ?? 0.12, sceneTail(scene.visual?.type));
+  return Math.ceil((Math.max(MIN_BEAT_SCENE, sceneMinimum(scene.visual?.type), IMPACTO_VOICE_LEAD + speech + tail) - 0.02) / BEAT_SECONDS) * BEAT_SECONDS;
+}
+
 function presetHardMax(brief, format) {
   return resolvePreset(brief.preset || format?.presetId)?.durationRange?.hardMax ?? Infinity;
 }
@@ -376,11 +230,7 @@ function maxTimelineDuration(brief, format) {
 export function estimatePlanDuration(plan, { language = plan.language || "es", speechScale = 1 } = {}) {
   return (plan.scenes || []).reduce(
     (sum, scene) =>
-      sum +
-      Math.max(
-        MIN_SCENE_DURATION,
-        estimateSpeechSeconds(scene.voice, language, 1) * speechScale + scenePad(scene),
-      ),
+      sum + sceneSeconds(scene, estimateSpeechSeconds(scene.voice, language, 1) * speechScale, plan),
     0,
   );
 }
@@ -529,7 +379,8 @@ export function evaluatePlan(plan, brief, format = findFormat(brief.format) || F
         data: { value: scene.voice.length, limit: maxVoiceChars, limitChars: maxVoiceChars, limitWords: maxVoiceWords, longform },
       });
     }
-    if (preset) {
+    // The theme engine computes the exact size of its text inside the margins, so this estimate does not apply.
+    if (preset && !usesThemes(plan)) {
       const fit = checkSafeZoneFit(scene, fmt, preset, density);
       if (!fit.fits) {
         issues.push({
@@ -770,7 +621,7 @@ export function evaluateTiming(timeline, brief, format = findFormat(brief.format
 // HyperFrames check normalization and visual auto-repair planning
 // ---------------------------------------------------------------------------
 
-export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio"];
+export const CHECK_SECTIONS = ["lint", "runtime", "layout", "motion", "contrast", "craft", "audio", "intra_video_diversity", "theme_coherence", "subtitle_integrity"];
 
 // Names HyperFrames uses in its margin warnings; it checks every vertical video against all three.
 const SAFE_AREA_LABELS = { tiktok: "TikTok", "instagram-reels": "Instagram Reels", "youtube-shorts": "YouTube Shorts" };
@@ -892,7 +743,12 @@ export function planVisualRepairs(
   const workingPlan = structuredClone(plan);
   let workingTimeline = timeline ? structuredClone(timeline) : null;
   const changes = [];
-  const findings = visualEval.findings || [];
+  // The theme engine fits its text exactly and cuts on the beat: stretching a scene or trimming a headline
+  // would break the sync, so only contrast errors are repaired. Its themes are already computed with
+  // enough contrast: a warning is a word caught half faded in, not a reason to repaint the brand.
+  const findings = (visualEval.findings || []).filter(
+    (finding) => !usesThemes(brief) || (finding.section === "contrast" && finding.severity === "error"),
+  );
   // Text outside a platform margin is a placement problem: shortening it would not move it.
   const contrastIssues = findings.filter((finding) => finding.section === "contrast");
   const fitIssues = findings.filter(

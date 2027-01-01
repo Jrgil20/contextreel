@@ -1,3 +1,4 @@
+import { MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "./options.js";
 import { readCappedBody, readErrorDetail, readLimit, remoteError } from "./http.js";
 
 const MAX_CONTENT_BYTES = 100 * 1024;
@@ -51,6 +52,20 @@ export function buildLlmMessages(brief, format) {
     "El video debe entenderse incluso en silencio: el titular de cada escena carga la idea principal.",
   ].join(" ");
   const pointCount = Math.max(2, (brief.keyPoints || []).length || 3);
+  const themed = Boolean(brief.theme) && brief.theme !== "classic";
+  const fixed = (value, names) => (value && value !== "auto" ? [value] : names);
+  const art = {
+    instruccion: 'Analiza la intención del texto antes de escribir y añade al JSON un campo "art": { videoType, theme, motionProfile } con la combinación que mejor le sirva. Escribe el guion en la forma de ese tipo de video.',
+    videoType: {
+      opciones: fixed(brief.videoType, VIDEO_TYPE_IDS),
+      "product-launch": "Lanzamiento o demo técnica. Frases cortas y directas; acciones concretas.",
+      "storytelling-personal": "Reflexión, cierre de año o historia propia. Primera persona, pausas, sin listas ni consejos ni tono de venta. El cierre se despide; no pide nada.",
+      "explainer-breakdown": "Tutorial, explicación o comparativa. Un paso o una idea por escena, en orden.",
+      "editorial-essay": "Opinión o análisis. Una tesis, argumentos y una conclusión sobria.",
+    },
+    theme: { opciones: fixed(brief.theme, THEME_IDS) },
+    motionProfile: { opciones: fixed(brief.motionProfile, MOTION_IDS.filter((id) => id !== "theme")), snappy: "cortes secos", "smooth-editorial": "revelados suaves", "terminal-rigid": "mecanografía y ejes rectos" },
+  };
   const userPayload = {
     tarea: "Escribe el guion escena por escena y devuelve JSON con la forma exacta { title, scenes: [{ role, kicker, headline, body, voice }] }.",
     idioma: languageName,
@@ -66,6 +81,7 @@ export function buildLlmMessages(brief, format) {
     marca: { nombre: brief.brand.name, handle: brief.brand.handle },
     ajuste_creativo: brief.adjustment || null,
     formato: { id: format.id, ancho: format.width, alto: format.height },
+    ...(themed ? { direccion_de_arte: art } : {}),
     reglas: {
       escenas: `Una escena role="hook" al inicio, ${Math.min(5, pointCount)} escenas role="point" en el medio (una por punto clave, en orden) y una escena role="cta" al final. Total: ${Math.min(5, pointCount) + 2} escenas.`,
       voice: `Locución en ${languageName}: entre 5 y ${Math.max(8, format.voiceMaxWords - 2)} palabras por escena, máximo ${format.voiceMaxChars - 6} caracteres, sin acotaciones ni emojis. El hook debe captar atención y mencionar el tema; cada punto desarrolla una idea del brief; el CTA invita a la acción indicada.`,
@@ -102,17 +118,23 @@ async function callChatCompletions(runtime, messages, fetchImpl, signal, maxToke
     signal,
   });
   if (!res.ok) {
+    runtime.onSpend?.({ kind: "guion", provider: runtime.llm.label, model, ok: false });
     const text = await readErrorDetail(runtime, res, signal);
     const error = new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 220)}` : ""}`);
     error.status = res.status;
     throw error;
   }
-  const bytes = await readCappedBody(res, maxBytes, signal);
   let data;
   try {
-    data = JSON.parse(bytes.toString("utf8"));
-  } catch {
-    throw new Error("El LLM no devolvió una respuesta JSON válida.");
+    const bytes = await readCappedBody(res, maxBytes, signal);
+    try {
+      data = JSON.parse(bytes.toString("utf8"));
+    } catch {
+      throw new Error("El LLM no devolvió una respuesta JSON válida.");
+    }
+  } finally {
+    // Answered with status 200, so it may be billed even if it cannot be used.
+    runtime.onSpend?.({ kind: "guion", provider: runtime.llm.label, model, inputTokens: data?.usage?.prompt_tokens, outputTokens: data?.usage?.completion_tokens });
   }
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content) throw new Error("El LLM devolvió una respuesta vacía.");

@@ -14,7 +14,12 @@ const STAGE_LABELS = {
 };
 const ROLE_LABELS = { hook: "Gancho", point: "Punto", section: "Escena", cta: "Cierre" };
 const TONE_LABELS = { cercano: "Cercano", energico: "Enérgico", didactico: "Didáctico", profesional: "Profesional" };
-const STYLE_LABELS = { auto: "Automático (según tono)", nocturno: "Nocturno", papel: "Papel", menta: "Menta", coral: "Coral" };
+const THEME_LABELS = { auto: "Automático (cambia en cada video)", "brutalist-signal": "Brutalist Signal", "linear-dark": "Linear Dark", "swiss-editorial": "Swiss Editorial", "terminal-noir": "Terminal Noir", "kinetic-minimal": "Kinetic Minimal", "blueprint-tech": "Blueprint Tech" };
+const CLASSIC_LABELS = { nocturno: "Clásico · Nocturno", papel: "Clásico · Papel", menta: "Clásico · Menta", coral: "Clásico · Coral" };
+const MOOD_LABELS = { auto: "Automático", technical: "Técnico", editorial: "Editorial", hype: "Enérgico", minimal: "Minimalista" };
+const TYPE_LABELS = { auto: "Automático (según el texto)", "product-launch": "Lanzamiento o demo", "storytelling-personal": "Historia personal", "explainer-breakdown": "Explicación o comparativa", "editorial-essay": "Opinión o ensayo" };
+const MOTION_LABELS = { auto: "Automático", snappy: "Cortes secos", "smooth-editorial": "Revelados suaves", "terminal-rigid": "Mecanografía", theme: "El del estilo" };
+const CTA_LABELS = { auto: "Automático", "search-bar": "Barra de búsqueda", "repo-card": "Tarjeta de repositorio", "command-copy": "Comando para copiar", "minimal-handle": "Usuario o dirección" };
 const VOICE_OPTIONS = {
   es: [
     { value: "auto", label: "Automática (Dora)" },
@@ -280,7 +285,12 @@ function fillForm(brief = {}) {
   if ($("extendedDuration")) $("extendedDuration").checked = Boolean(source.extendedDuration);
   updatePresetUI({ syncFormat: Boolean(source.preset) });
   $("resolution").value = source.resolution === "1080p" ? "1080p" : "720p";
-  $("style").value = STYLE_LABELS[source.style] ? source.style : "nocturno";
+  const look = source.theme === "classic" ? `classic:${source.style}` : source.theme;
+  $("style").value = [...$("style").options].some((option) => option.value === look) ? look : "auto";
+  $("videoType").value = TYPE_LABELS[source.videoType] ? source.videoType : "auto";
+  $("motionProfile").value = MOTION_LABELS[source.motionProfile] ? source.motionProfile : "auto";
+  $("mood").value = MOOD_LABELS[source.mood] ? source.mood : "auto";
+  $("ctaStyle").value = CTA_LABELS[source.ctaStyle] ? source.ctaStyle : "auto";
   $("language").value = source.language === "en" ? "en" : "es";
   updateVoiceOptions(source.voice || "auto");
   const points = Array.isArray(source.keyPoints) ? source.keyPoints : [];
@@ -328,12 +338,17 @@ function readFormBrief() {
     extendedDuration: Boolean($("extendedDuration")?.checked),
     showSafeZones: false,
     duration: Number($("duration").value) || 20,
-    style: $("style").value,
+    ...readLook(),
     resolution: $("resolution").value,
     voice: $("voice").value,
     adjustment: $("adjustment").value.trim(),
     brand,
   };
+}
+
+function readLook() {
+  const [theme, style = "auto"] = $("style").value.split(":");
+  return { videoType: $("videoType").value, motionProfile: $("motionProfile").value, theme, style, mood: $("mood").value, ctaStyle: $("ctaStyle").value };
 }
 
 function setFormBusy(busy) {
@@ -864,7 +879,14 @@ async function boot() {
     renderStatusChips(status);
 
     fillSelect($("tone"), status.options.tones.map((id) => ({ value: id, label: TONE_LABELS[id] || id })), "cercano");
-    fillSelect($("style"), status.options.styles.map((id) => ({ value: id, label: STYLE_LABELS[id] || id })), "nocturno");
+    fillSelect($("style"), [
+      ...status.options.themes.filter((id) => id !== "classic").map((id) => ({ value: id, label: THEME_LABELS[id] || id })),
+      ...Object.entries(CLASSIC_LABELS).map(([id, label]) => ({ value: `classic:${id}`, label })),
+    ], "auto");
+    fillSelect($("videoType"), status.options.videoTypes.map((id) => ({ value: id, label: TYPE_LABELS[id] || id })), "auto");
+    fillSelect($("motionProfile"), status.options.motionProfiles.map((id) => ({ value: id, label: MOTION_LABELS[id] || id })), "auto");
+    fillSelect($("mood"), status.options.moods.map((id) => ({ value: id, label: MOOD_LABELS[id] || id })), "auto");
+    fillSelect($("ctaStyle"), status.options.ctaStyles.map((id) => ({ value: id, label: CTA_LABELS[id] || id })), "auto");
     fillSelect($("language"), status.options.languages.map((id) => ({ value: id, label: id === "en" ? "English" : "Español" })), "es");
     fillSelect($("format"), status.options.formats.map((f) => ({ value: f.id, label: f.label })), "portrait");
     fillSelect($("duration"), status.options.durations.map((n) => ({ value: String(n), label: `${n} s` })), "20");

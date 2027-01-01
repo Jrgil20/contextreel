@@ -96,7 +96,7 @@ cd G:\work\contextreel
 pnpm install
 pnpm test
 pnpm doctor
-pnpm create examples/articulo-discord/brief.json `
+pnpm run create examples/articulo-discord/brief.json `
   --script examples/articulo-discord/guion.json `
   --tts kokoro --tts-speed 0.95
 ```

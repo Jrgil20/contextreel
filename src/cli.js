@@ -3,10 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRuntime, detectCapabilities, redactUrlForDisplay, ROOT_DIR, safePublicCapabilities } from "./config.js";
-import { DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
+import { CTA_OPTIONS, MOOD_OPTIONS, MOTION_OPTIONS, TYPE_OPTIONS, THEME_OPTIONS, DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
+import { readSpend, spendFile, summarizeSpend } from "./pipeline/spend.js";
+import { voiceFromFolder } from "./pipeline/tts.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
 
 const FLAGS = new Set([
@@ -19,6 +21,7 @@ const FLAGS = new Set([
   "no-color",
   "extended-duration",
   "debug-safe-zones",
+  "no-music",
 ]);
 
 const VALUE_OPTIONS = new Set([
@@ -35,6 +38,11 @@ const VALUE_OPTIONS = new Set([
   "tone",
   "format",
   "style",
+  "theme",
+  "type",
+  "motion",
+  "mood",
+  "cta-style",
   "voice",
   "language",
   "resolution",
@@ -49,6 +57,8 @@ const VALUE_OPTIONS = new Set([
   "brand-accent",
   "tts",
   "tts-speed",
+  "voice-dir",
+  "media-dir",
   "project-id",
 ]);
 
@@ -119,6 +129,11 @@ function applyBriefOverrides(brief, options) {
     format: "format",
     preset: "preset",
     style: "style",
+    theme: "theme",
+    type: "videoType",
+    motion: "motionProfile",
+    mood: "mood",
+    "cta-style": "ctaStyle",
     voice: "voice",
     language: "language",
     resolution: "resolution",
@@ -129,6 +144,7 @@ function applyBriefOverrides(brief, options) {
   }
   if (options["extended-duration"]) next.extendedDuration = true;
   if (options["debug-safe-zones"]) next.showSafeZones = true;
+  if (options["no-music"]) next.music = false;
   if (options.duration !== undefined) {
     const value = Number(options.duration);
     if (!Number.isFinite(value)) throw new Error("--duration debe ser un número en segundos.");
@@ -200,18 +216,27 @@ COMANDOS
       --language/--resolution/--duration/--points/--context-file/--brand-name/--handle
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
+      --media-dir <carpeta>   Grabaciones e imágenes de las escenas «demo» y «footage»
+      --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
+      --type <tipo>           ${TYPE_OPTIONS.join(" | ")}
+      --motion <perfil>       ${MOTION_OPTIONS.join(" | ")}
+      --theme <id>            ${THEME_OPTIONS.join(" | ")}
+      --mood <tono>           ${MOOD_OPTIONS.join(" | ")}
+      --cta-style <cierre>    ${CTA_OPTIONS.join(" | ")}
+      --no-music              Quita la música y los efectos de sonido
       --project-id <id>       Identificador explícito del proyecto
       --data-dir <dir>        Carpeta de proyectos
       --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
   demo [--dense]              Atajo de create --demo
   doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz, guion y presets
   projects                    Lista los videos creados en la carpeta de datos
+  gastos [--json]             Peticiones, caracteres, tokens y costo por video y proveedor
   help                        Muestra esta ayuda
 
 EJEMPLOS
   pnpm demo
-  pnpm create examples/brief-demo-es.json --preset x-feed-landscape
-  pnpm create --dense --tts kokoro
+  pnpm run create examples/brief-demo-es.json --preset x-feed-landscape
+  pnpm run create --dense --tts kokoro
   pnpm start
 `;
   console.log(text);
@@ -319,6 +344,25 @@ async function main() {
     return;
   }
 
+  if (command === "gastos") {
+    const rows = summarizeSpend(readSpend(baseRuntime));
+    if (argv.flags.json) {
+      console.log(JSON.stringify(rows, null, 2));
+      return;
+    }
+    if (!rows.length) {
+      console.log("Todavía no hay gastos registrados.");
+      return;
+    }
+    for (const row of rows) {
+      const units = row.kind === "voz" ? `${row.chars} caracteres` : `${row.inputTokens} tokens de entrada, ${row.outputTokens} de salida`;
+      const cost = row.unpriced > row.failed ? "costo sin calcular (faltan los precios en .env)" : `US$ ${row.usd.toFixed(4)}`;
+      console.log(`${row.project}  ${row.kind.padEnd(5)}  ${row.provider}${row.model ? ` (${row.model})` : ""}: ${row.requests} petición(es)${row.failed ? `, ${row.failed} rechazada(s)` : ""} · ${units} · ${cost}`);
+    }
+    console.log(`Detalle: ${spendFile(baseRuntime)}`);
+    return;
+  }
+
   if (command === "create" || command === "demo") {
     const jsonMode = Boolean(argv.flags.json);
     const log = (message) => {
@@ -334,9 +378,13 @@ async function main() {
     } else if (argv._[1]) {
       rawBrief = applyBriefOverrides(readBriefJson(argv._[1]), overrides);
     } else {
-      throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm create examples/brief-demo-es.json");
+      throw new Error("Indica un brief.json, o usa `--demo` / `--dense`. Ejemplo: pnpm run create examples/brief-demo-es.json");
     }
     // Validate CLI options early for clearer errors.
+    for (const [field, allowed] of [["videoType", TYPE_OPTIONS], ["motionProfile", MOTION_OPTIONS], ["theme", THEME_OPTIONS], ["mood", MOOD_OPTIONS], ["ctaStyle", CTA_OPTIONS]]) {
+      const value = (rawBrief.brief || rawBrief)[field];
+      if (value !== undefined && !allowed.includes(value)) throw new Error(`«${value}» no es un valor de "${field}". Usa uno de: ${allowed.join(", ")}.`);
+    }
     normalizeBrief(rawBrief);
     if (argv.options["tts-speed"] !== undefined) {
       const speed = Number(argv.options["tts-speed"]);
@@ -348,7 +396,12 @@ async function main() {
     const script = argv.options.script
       ? readBriefJson(argv.options.script)
       : undefined;
+    const voiceDir = argv.options["voice-dir"];
+    if (voiceDir && !script) throw new Error("--voice-dir necesita --script: cada audio corresponde a una escena del guion.");
     const project = await createVideo(baseRuntime, rawBrief, {
+      // Recordings cannot be shortened, so the script has to fit as it is.
+      ...(voiceDir ? { synthesizePlanImpl: voiceFromFolder(path.resolve(voiceDir)), maxPlanPasses: 1, maxVoicePasses: 1 } : {}),
+      mediaDir: argv.options["media-dir"] ? path.resolve(argv.options["media-dir"]) : undefined,
       projectId: argv.options["project-id"] || undefined,
       script,
       scriptSource: argv.options.script ? path.basename(path.resolve(argv.options.script)) : undefined,
@@ -378,6 +431,8 @@ async function main() {
       console.log(`  Guion:       ${paths.scriptFile}`);
       console.log(`  Duración:    ${project.timeline.totalDuration} s (objetivo ${project.brief.duration} s)`);
       console.log(`  Resolución:  ${project.video.width}x${project.video.height} · ${Math.round(project.video.sizeBytes / 1024)} KB`);
+      if (project.look) console.log(`  Tipo:        ${project.look.videoType} · movimiento ${project.look.motionProfile}`);
+      if (project.look) console.log(`  Estilo:      ${project.look.theme} · ${project.look.sceneTypes.join(", ")}`);
       console.log(`  Voz:         ${project.voice.voiceLabel}`);
       console.log(`  Guion por:   ${project.writer.label}`);
       console.log(`  Pasadas QA:  ${project.iterations.length} · correcciones automáticas: ${project.summary.changes}`);

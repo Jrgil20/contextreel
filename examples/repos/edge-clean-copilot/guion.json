@@ -1,0 +1,77 @@
+{
+  "title": "Apaga el wifi",
+  "scenes": [
+    {
+      "headline": "Apaga *el wifi*",
+      "voice": "Apaga el wifi.",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "Este modelo cabe en *941 MB*",
+      "voice": "Este modelo pesa menos de un giga, y corre en una laptop.",
+      "visual": {
+        "type": "split-panel",
+        "value": "941 MB",
+        "label": "en tu laptop"
+      }
+    },
+    {
+      "headline": "Saca Stripe *de la clase*",
+      "voice": "Le das una clase que crea su propio cliente de Stripe, y él lo pasa por el constructor.",
+      "visual": {
+        "type": "code-diff",
+        "title": "SubscriptionManager.ts",
+        "lines": [
+          "-class SubscriptionManager {",
+          "-  private stripe =",
+          "-    new Stripe('sk_test_123')",
+          "+class StripeSubscriptionManager",
+          "+  implements ISubscriptionService {",
+          "+  constructor(",
+          "+    private readonly stripe: Stripe) {}"
+        ]
+      }
+    },
+    {
+      "headline": "De 58 a *74,8*",
+      "voice": "En mi prueba, pasó de cincuenta y ocho a setenta y cuatro coma ocho, sobre cien.",
+      "visual": {
+        "type": "bars",
+        "max": 100,
+        "items": [
+          {
+            "label": "Sin entrenar",
+            "value": 58
+          },
+          {
+            "label": "Entrenado",
+            "value": 74.8
+          }
+        ]
+      }
+    },
+    {
+      "headline": "Pero *ojo*",
+      "voice": "Pero ojo: una respuesta vacía saca cincuenta, y nadie revisa si compila.",
+      "visual": {
+        "type": "line-list",
+        "items": [
+          "Vacío ya saca 50",
+          "No mide si compila",
+          "Es una prueba de concepto"
+        ]
+      }
+    },
+    {
+      "headline": "¿Te convence? *Pruébalo*",
+      "voice": "¿Te convence? Pruébalo tú.",
+      "visual": {
+        "type": "cta",
+        "variant": "minimal-handle",
+        "query": "Jrgil20/edge-clean-copilot"
+      }
+    }
+  ]
+}

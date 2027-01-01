@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 123 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 168 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -42,6 +42,7 @@ Cada ejecución registra una bitácora de **pasadas** (`iterations`) con hallazg
 | **Guion** | Longitud de titulares, cuerpos, etiquetas y locución; duración estimada frente al objetivo; contraste de la paleta de marca. | Recorta textos, ajusta paleta WCAG, elimina conectores hablados, condensa o descarta puntos si no cabe la duración. |
 | **Voz y duración real** | Duraciones reales medidas con `ffprobe`; límite de duración con la voz sintetizada. | Recorta locuciones y regenera la voz (máximo de pasadas configurable). |
 | **Composición** | `hyperframes check --json`: lint, runtime, layout, movimiento, contraste WCAG, craft (legibilidad) y audio. | Amplía tiempo de lectura por escena (`READING_TIME_ADDED`), activa paleta de alto contraste (`CONTRAST_BOOST`), reduce densidad tipográfica o acorta texto visual (`LAYOUT_DENSIFY`, `COPY_SHORTENED`). |
+| **Variedad y tema** | `intra_video_diversity`: al menos 4 arquetipos en videos de más de 15 s y ninguno repetido seguido. `theme_coherence`: ningún color ni fuente ajenos al tema y contraste WCAG AA. | El director de arte varía las escenas antes de grabar la voz. Si aun así falla, el video se detiene. |
 | **Render y verificación** | `ffprobe` sobre el MP4: códec H.264, dimensiones esperadas, duración ±3 %, pista AAC si hay locución y tamaño. | Si la verificación falla, el proyecto queda como `failed` con el detalle; no se entrega un MP4 roto. |
 
 La última pasada debe quedar sin errores (`accepted`) para renderizar. Los avisos menores no bloqueantes quedan visibles en el historial.
@@ -185,11 +186,121 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Modo `longform`**: se activa con `longform: true`, con `duration > 75` s o si alguna locución supera el límite corto. Permite hasta 56 palabras / 340 caracteres por escena (horizontal) y parte cada locución en fragmentos de ~9 palabras que se turnan en la banda de subtítulos con `data-start`/`data-duration` por escena.
 - **Paneles visuales** (`visual.type: "metrics"` con 2–3 tarjetas de dato, `"bars"` con 2–5 barras animadas, o `"terminal"` con `title` y hasta 6 `lines` de 40 caracteres que aparecen una a una; las que empiezan por `$ ` o `> ` se resaltan): en 16:9 van a la derecha del texto y en vertical o cuadrado, debajo. El saneador recorta valores/labels para que no rompan el diseño.
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
-- `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
-- `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm create`.
+- `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm run create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
+- `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el tema `brutalist-signal` (sección 4.3).
+- `docs/PRODUCCION-SERIE-REPOS.md` reúne tiempos, fallas, método y gastos de una serie de seis Reels.
+- `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
 - En la UI web el formulario sigue siendo de video corto; para guiones largos usa la CLI o la API.
+
+### 4.3 Tipo de video, movimiento y tema
+
+Cada video de hasta 180 s combina **tres capas independientes**. Si el brief no dice nada, se eligen según el contenido y evitando lo que usaron los últimos videos.
+
+**1. `videoType`: la estructura.** Cada tipo tiene escenas, música y cierres propios.
+
+| Tipo | Para qué | Escenas |
+| --- | --- | --- |
+| `product-launch` | Lanzar un producto o una herramienta | Gancho de impacto, terminal, `node-flow` y cierre con comando o búsqueda |
+| `storytelling-personal` | Historias, agradecimientos, reflexiones | Solo texto y espacio vacío: `phrase-flow`, `whisper-line`, `breath`, `verses`, `soft-close` |
+| `explainer-breakdown` | Explicar o comparar | `split-panel`, `split-compare`, `line-list`, `card-deck`, `recap` |
+| `editorial-essay` | Opinión y análisis | `cover`, `chapter`, `pull-quote`, `marked-text`, `colophon` |
+
+**2. `motionProfile`: el movimiento.** `snappy` (cortes secos), `smooth-editorial` (máscaras y fundidos), `terminal-rigid` (tecleo, solo ejes X e Y) o `theme` (el propio del tema).
+
+**3. `theme`: colores, fuentes, bordes y subtítulos.**
+
+```json
+{ "videoType": "storytelling-personal", "motionProfile": "smooth-editorial", "theme": "swiss-editorial" }
+```
+
+- **Quién decide:** primero el brief, después lo que proponga el LLM y, por último, un clasificador local que lee el texto.
+- **Un tipo escrito en el brief es un contrato:** las escenas del guion que no le pertenecen se redibujan. En automático ocurre al revés: el tipo se elige para que quepan las escenas del guion.
+- **Composición:** dos escenas seguidas nunca dividen la pantalla de la misma forma.
+- **Subtítulos:** tienen su propia franja o forman parte del diseño. El control `subtitle_integrity` detiene el video si pisan algo.
+- **Ejemplos:** `examples/tipos/` incluye un brief por tipo. `pnpm run preview-themes --types` los dibuja en unos segundos.
+
+```bash
+pnpm run preview-themes                 # los 6 temas con el mismo contenido, en output/preview-themes/
+pnpm run preview-themes --all           # todas las escenas en todos los temas
+pnpm run preview-themes --types         # los 4 tipos de video, con sus briefs de ejemplo
+pnpm run preview-themes --clips         # además, un MP4 de 3 s por tema
+```
+
+Campos opcionales del brief (también `--type`, `--motion`, `--theme`, `--mood` y `--cta-style`):
+
+| Campo | Valores |
+| --- | --- |
+| `videoType` | `auto` (por defecto), `product-launch`, `storytelling-personal`, `explainer-breakdown`, `editorial-essay` |
+| `motionProfile` | `auto` (por defecto), `snappy`, `smooth-editorial`, `terminal-rigid`, `theme` |
+| `theme` | `auto` (por defecto), `brutalist-signal`, `linear-dark`, `swiss-editorial`, `terminal-noir`, `kinetic-minimal`, `blueprint-tech`, `classic` |
+| `mood` | `auto`, `technical`, `editorial`, `hype`, `minimal` |
+| `ctaStyle` | `auto`, `search-bar`, `repo-card`, `command-copy`, `minimal-handle` |
+
+Con guion eliges tú, en `visual.type` de cada escena:
+
+| Arquetipo | Qué hace | Campos |
+| --- | --- | --- |
+| `kinetic-stack` | Titular gigante apilado, palabra por palabra | `exit: "derrumbe"` |
+| `split-compare` | Pantalla partida: una idea contra otra | `left` y `right`, con `label` y `text` |
+| `metric-impact` | Una cifra enorme que cuenta hasta su valor | `value`, `label` |
+| `notification` | Aviso de sistema con el titular dentro | `kind` (`message`, `alert`, `error`), `app`, `time`, `text` |
+| `bento-grid` | Bloques desiguales que se encienden con la voz | `items` (2–4) |
+| `code-diff` | Cambio de código con foco en la línea actual | `title`, `lines` (2–8; empiezan por `+` o `-`) |
+| `timeline-flow` | Pasos conectados | `items` (2–5) |
+| `terminal` | Comandos tecleados | `title`, `lines` (hasta 6) |
+| `waveform` | La onda real de la voz | — |
+| `statement` | Una frase y mucho aire | — |
+| `card-deck` | Tarjetas que se empujan hacia el fondo | `items` (2–5), `label` |
+| `node-flow` | Arquitectura: nodos unidos paso a paso | `items` (2–5) |
+| `split-panel` | Media pantalla muestra y la otra media explica | `value` y `label`, `lines` o `items` |
+| `line-list` | Lista que se ilumina línea por línea | `items` |
+| `recap` | Cierre con los puntos marcados | `items` |
+| `phrase-flow`, `whisper-line`, `breath`, `verses`, `soft-close` | El texto hablado, solo y con aire | — |
+| `cover`, `chapter`, `pull-quote`, `marked-text`, `colophon` | Portada, capítulo, cita, subrayado y cierre de revista | `number` en `chapter` |
+| `demo` | Grabación real de tu producto dentro de un marco | `clip` |
+| `footage` | La grabación llena la pantalla, con el titular encima | `clip` |
+| `cta` | Cierre, con cuatro variantes | `variant`, `query`, `button`, `command`, `text`, `language`, `confetti` |
+| `vacio`, `muro`, `rafaga`, `tunel`, `pila`, `metrics`, `bars` | Efectos anteriores, ahora con los colores del tema | los de siempre |
+
+`golpe`, `onda` y `buscar` siguen funcionando: son `kinetic-stack`, `waveform` y `cta` con barra de búsqueda.
+
+**Cómo decide el modo automático**
+
+- **Tema:** puntúa el texto del brief y del guion en cuatro caracteres y elige el tema más afín. El del último video queda bloqueado y los dos anteriores restan puntos.
+- **Apertura y cierre:** nunca repiten los del video anterior. Los cierres de repositorio y de comando solo aparecen si escribiste una dirección de GitHub.
+- **Escenas:** nunca se repite el mismo arquetipo en dos escenas seguidas, tampoco si lo pide el guion: la segunda cambia de forma y conserva sus datos.
+- **Contenido:** una pantalla partida, una cifra o un comando solo salen si están en tu texto.
+- **Historial:** `data/.contextreel/render-history.json`. Bórralo para empezar de cero. Para mantener el mismo aspecto en una serie, fija `theme`.
+
+**Dos cosas que conviene saber**
+
+- Un brief antiguo con `"style": "nocturno"` pasa a modo automático, con música y cortes al ritmo. Para el aspecto anterior, usa `"theme": "classic"`.
+- Los videos de más de 180 s usan el motor clásico.
+
+**Grabaciones reales**
+
+`"visual": { "type": "demo", "clip": "app.mp4" }` muestra tu producto de verdad. `clip` es el nombre de un MP4, WebM, MOV, PNG, JPG o WebP de la carpeta que indicas con `--media-dir`:
+
+```bash
+pnpm run create examples/repos/gapto10/brief.json --script examples/repos/gapto10/guion.json --media-dir mis-grabaciones
+```
+
+- La grabación se ve entera: se acelera o se frena para durar lo que dura la frase. Graba solo lo que quieres enseñar.
+- El sonido de la grabación no se usa, y no hay caja de subtítulos encima: escribe un titular parecido a lo que dice la voz.
+- Deja lo importante en los dos tercios superiores: abajo van los botones de la red.
+- El modo automático nunca pide una grabación: solo sale si la escribes en el guion.
+- `demo` sirve en lanzamiento y explicativo; `footage`, en los cuatro tipos. El modo aislado y el estudio web todavía no las admiten.
+
+Otras opciones:
+
+- **Resaltar palabras:** `"headline": "Nadie *editó* este video"`.
+- **Combinación de color de una escena:** `"color": "base" | "accent" | "pop" | "invert"`. Los colores de marca del brief se respetan.
+- **Tu propia voz:** `--voice-dir carpeta/` con `s1.wav`, `s2.mp3`… (un audio por escena; requiere `--script`).
+- **Sin música ni efectos:** `--no-music`, o `"music": false` en el brief.
+- **Sincronía:** los motores locales no informan cuándo suena cada palabra. Se estima con las pausas reales del audio; en el ejemplo incluido, el error mediano fue de 0,05 s frente a un transcriptor.
+- **Música:** se genera por código en cada video, sin muestras ni pistas de terceros.
 
 ---
 
@@ -249,7 +360,7 @@ El repositorio incluye el caso de estudio real guardado en `docs/ENCARGO-TEKHNE.
 - **Guion:** `examples/articulo-discord/guion.json` (29 escenas, modo longform, paneles de datos, cierre con divulgación de IA)
 - **Comando de reproducción:**
   ```powershell
-  pnpm create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95
+  pnpm run create examples/articulo-discord/brief.json --script examples/articulo-discord/guion.json --tts kokoro --tts-speed 0.95
   ```
 - **Resultado de la corrida de referencia:** ver `docs/ARTICULO-DISCORD-VIDEO.md` (duración final, QA, rutas del MP4, hallazgos automáticos y el intento posterior con ElevenLabs bloqueado por cuota).
 
@@ -284,9 +395,14 @@ contextreel/
 │       ├── scriptwriter.js    # compositor local, guion explícito, validación LLM
 │       ├── llm.js             # cliente OpenAI-compatible + reparación de JSON
 │       ├── quality.js         # WCAG, evaluación de plan/tiempos, auto-reparaciones
+│       ├── text.js · color.js # utilidades de texto y de contraste, sin dependencias
 │       ├── tts.js             # ElevenLabs, Kokoro (lote/individual), SAPI, loudness
 │       ├── audio.js           # ffprobe, línea de tiempo, verificación, portada
 │       ├── composition.js     # HTML/CSS/GSAP HyperFrames, subtítulos y paneles
+│       ├── options.js         # nombres de temas, caracteres y cierres
+│       ├── themes/            # 6 temas (tokens) y su validador
+│       ├── scenes/            # un archivo por arquetipo de escena
+│       ├── visual/            # director de arte, plan, ajuste de texto, sincronía, música, animación y controles
 │       ├── hyperframes.js     # invocaciones check / render / doctor
 │       ├── proc.js            # ejecución de procesos y parseo de JSON
 │       ├── store.js           # persistencia de proyectos
@@ -301,7 +417,7 @@ contextreel/
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 123 pruebas unitarias/servidor + integración de render
+├── test/                      # 168 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -340,6 +456,18 @@ output/poster.jpg
 
 Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `.gitignore`).
 
+### Registro de gastos
+
+Cada petición de voz o de guion deja una línea en `data/.contextreel/gastos.jsonl`: video, proveedor, modelo, caracteres o tokens, y si fue rechazada. No guarda claves, textos ni direcciones. `node src/cli.js gastos` muestra el total por video; `--json`, para una hoja de cálculo.
+
+Los precios cambian según tu plan, así que los pones tú. Sin ellos se registran las unidades y el costo queda como «sin calcular», nunca como cero. Las voces locales cuestan 0.
+
+| Variable | Precio en dólares de |
+| --- | --- |
+| `CONTEXTREEL_PRICE_VOICE_1K_CHARS` | 1000 caracteres de ElevenLabs |
+| `CONTEXTREEL_PRICE_LLM_1M_INPUT` | 1 millón de tokens de entrada |
+| `CONTEXTREEL_PRICE_LLM_1M_OUTPUT` | 1 millón de tokens de salida |
+
 ### Límites por trabajo
 
 Los valores son enteros positivos; si se dejan en blanco se usa el valor predeterminado. El plazo comienza al salir de la cola del servidor o al iniciar la creación en la CLI, e incluye guion, voz, controles, render y verificación. Los límites individuales de cada operación pueden vencer antes.
@@ -362,7 +490,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 123 pruebas unitarias y de servidor (sin render)
+pnpm test               # 168 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -377,6 +505,8 @@ Cobertura de las pruebas:
 - **`test/security-ola-a.test.js`** y **`test/security-ola-c.test.js`**: cola, textos y guiones hostiles, límites de duración, opciones de la CLI, cierre de procesos y topes de Kokoro.
 - **`test/sandbox.test.js`**: red, claves y archivos inaccesibles desde el modo aislado (se omite sin bubblewrap).
 - **`test/social-quality.test.js`**: voz que explica, cortes de subtítulos, márgenes por red, panel de terminal, pronunciación y videos abandonados.
+- **`test/themes.test.js`**: temas, arquetipos, historial, coherencia, sincronía y banda sonora.
+- **`test/video-types.test.js`**: clasificador, los 4 tipos en todos los temas y formatos, perfiles de movimiento y subtítulos sin solapes.
 - **`test/config.test.js`**: `.env`, resolución de herramientas, proveedores de voz y LLM.
 - **`test/server.test.js`**: API, estáticos, validación, no fuga de secretos, SSE de error, persistencia de proyectos fallidos y streaming con `Range` de un MP4 completado.
 - **`test/render.integration.js`**: pipeline real con render 720p y verificación `ffprobe`.

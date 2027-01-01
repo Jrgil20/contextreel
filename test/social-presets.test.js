@@ -227,7 +227,7 @@ test("quality.js valida duraciones de preset y compacta SAFE_ZONE_OVERFLOW", () 
   };
 
   // YouTube Shorts > 180s fails hard max
-  const ytBriefOver = normalizeBrief({ preset: "youtube-shorts", duration: 200 });
+  const ytBriefOver = normalizeBrief({ theme: "classic", preset: "youtube-shorts", duration: 200 });
   const ytEval = evaluatePlan(shortPlan, ytBriefOver, formatToSpec(ytBriefOver.format, ytBriefOver.preset));
   assert.equal(ytEval.passed, false);
   assert.ok(ytEval.issues.some((i) => i.code === "PRESET_DURATION_OVER_HARD_MAX"));
@@ -267,7 +267,7 @@ test("quality.js valida duraciones de preset y compacta SAFE_ZONE_OVERFLOW", () 
   const repair = planVisualRepairs(
     { findings: [{ section: "layout", code: "SAFE_ZONE_OVERFLOW", severity: "warning", selector: "#scene-s1" }] },
     { density: 0, forceHighContrast: false, trimPass: 0 },
-    { plan: { scenes: [crowdedScene] }, timeline: null, brief: normalizeBrief({ preset: "tiktok" }), format: ttFormat },
+    { plan: { scenes: [crowdedScene] }, timeline: null, brief: normalizeBrief({ theme: "classic", preset: "tiktok" }), format: ttFormat },
   );
   assert.equal(repair.state.density, 1);
   assert.ok(repair.changes.some((c) => c.code === "LAYOUT_DENSIFY"));

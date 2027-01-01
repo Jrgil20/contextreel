@@ -1,0 +1,18 @@
+{
+  "title": "Cómo elegir entre SQL y NoSQL",
+  "bigIdea": "La diferencia está en cómo cambian tus datos, no en cuál es más rápida.",
+  "audience": "estudiantes de informática",
+  "goal": "explicar cuándo usar cada base de datos",
+  "tone": "didactico",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 24,
+  "keyPoints": [
+    "La diferencia | Tablas fijas vs documentos flexibles.",
+    "Cuándo usar SQL | Elige SQL para pagos, inventarios y reportes.",
+    "Cuándo usar NoSQL | Elige NoSQL para catálogos, perfiles y mensajes.",
+    "Pregúntate esto | ¿Tus datos tendrán siempre la misma forma?"
+  ],
+  "cta": "Guarda esta guía para tu próximo proyecto",
+  "brand": { "name": "Notas de clase", "handle": "@jrgil20" }
+}

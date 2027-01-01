@@ -1,0 +1,60 @@
+{
+  "title": "¿Cuál flecha sale primero?",
+  "scenes": [
+    {
+      "headline": "Tócala. Si está libre, *sale*",
+      "voice": "Tócala. Si está libre, sale.",
+      "visual": {
+        "type": "demo",
+        "clip": "arrow-toca.mp4"
+      }
+    },
+    {
+      "headline": "Si algo la tapa, *no se mueve*",
+      "voice": "Si algo la tapa, no se mueve.",
+      "visual": {
+        "type": "kinetic-stack"
+      }
+    },
+    {
+      "headline": "Parece un nudo, pero *siempre hay salida*",
+      "voice": "Parece un nudo, pero cada tablero siempre tiene salida.",
+      "visual": {
+        "type": "demo",
+        "clip": "arrow-resuelve.mp4"
+      }
+    },
+    {
+      "headline": "¿Muy *fácil*?",
+      "voice": "¿Muy fácil?",
+      "visual": {
+        "type": "vacio"
+      }
+    },
+    {
+      "headline": "Ahora *en un cubo*",
+      "voice": "Ahora, en un cubo.",
+      "visual": {
+        "type": "demo",
+        "clip": "arrow-cubo.mp4"
+      }
+    },
+    {
+      "headline": "Lo hicimos *en la universidad*",
+      "voice": "Lo hicimos en equipo, para la universidad.",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "¿Lo sacas *a la primera*?",
+      "voice": "¿Lo sacas a la primera?",
+      "visual": {
+        "type": "cta",
+        "variant": "search-bar",
+        "query": "arrowmazegame.netlify.app",
+        "button": "Jugar"
+      }
+    }
+  ]
+}

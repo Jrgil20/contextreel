@@ -203,7 +203,7 @@ test("modo longform permite locuciones largas y las recorta a su propio límite"
 });
 
 test("evaluateTiming marca sobredesviación real y acepta dentro del margen", () => {
-  const brief = normalizeBrief({ duration: 20 });
+  const brief = normalizeBrief({ theme: "classic", duration: 20 });
   const fmt = FORMATS.portrait;
   const ok = evaluateTiming({ totalDuration: 23, scenes: [] }, brief, fmt);
   assert.equal(ok.passed, true);
@@ -245,7 +245,7 @@ test("normalizeCheckReport resume hallazgos y errores de HyperFrames", () => {
 });
 
 test("planVisualRepairs amplía tiempo de lectura y retima la línea de tiempo", () => {
-  const brief = normalizeBrief({ duration: 20 });
+  const brief = normalizeBrief({ theme: "classic", duration: 20 });
   const fmt = FORMATS.portrait;
   const plan = makePlan({
     scenes: [
@@ -289,7 +289,7 @@ test("planVisualRepairs amplía tiempo de lectura y retima la línea de tiempo",
 });
 
 test("planVisualRepairs entiende el mensaje de última línea (closing line)", () => {
-  const brief = normalizeBrief({ duration: 20 });
+  const brief = normalizeBrief({ theme: "classic", duration: 20 });
   const fmt = FORMATS.portrait;
   const plan = makePlan();
   const timeline = {
@@ -333,7 +333,7 @@ test("retimeWithReadingBoosts recalcula inicios y fin sin perder precisión", ()
 });
 
 test("planVisualRepairs activa alto contraste y reduce densidad solo ante hallazgos reparables", () => {
-  const brief = normalizeBrief({ duration: 20 });
+  const brief = normalizeBrief({ theme: "classic", duration: 20 });
   const fmt = FORMATS.portrait;
   const plan = makePlan();
   const timeline = { totalDuration: 12, scenes: plan.scenes.map((scene, index) => ({ ...scene, index, start: index * 3, duration: 3, end: (index + 1) * 3 })) };
