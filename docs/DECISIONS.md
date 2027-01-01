@@ -76,9 +76,11 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **El ahorro está en leer menos.** En la única medición con DeepSeek, cerca del 97 % de los tokens fueron lecturas de caché y el proceso de video ocupó 72 s de 24 min. Por eso hay una guía de una página y un comando que responde sin voz ni render.
 - **Reglas, no otro modelo.** Son gratis, dan siempre el mismo resultado y dicen qué cambiar.
 - **Solo bloquea lo objetivo.** Lo que el sistema recortaría o cambiaría en silencio es `CORRIGE`. El estilo es `MEJORA`.
-- **No puntúa la historia.** Un número daría una seguridad falsa; se hacen tres preguntas.
+- **No puntúa la historia.** Un número daría una seguridad falsa; se hacen cuatro preguntas. Una prueba con DeepSeek pasó limpia con un guion plano; por eso el mensaje final ya no suena a visto bueno.
 - **`create` no cambia.** La revisión es un paso aparte y los guiones anteriores siguen funcionando.
-- **Umbrales provisionales.** Se ajustaron con nueve guiones del repositorio: los mismos con los que se probaron. Falta medir con guiones nuevos.
+- **Un titular que copia la voz no es un aviso.** Se iba a marcar, pero es lo habitual en los guiones que mejor funcionaron.
+- **«Apuntes» se mide por «:» y «;».** No se analiza si la frase tiene verbo: haría falta un analizador y fallaría con frases cortas que suenan bien.
+- **Umbrales provisionales.** Se ajustaron con nueve guiones del repositorio y uno de DeepSeek: los mismos con los que se probaron. Falta medir con guiones nuevos.
 
 ## Reglas comunes de los respaldos (2027-01-01)
 

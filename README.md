@@ -112,7 +112,7 @@ Pídele que lea solo [`docs/HACER-UN-VIDEO.md`](docs/HACER-UN-VIDEO.md). Antes d
 pnpm run revisar brief.json --script guion.json
 ```
 
-`CORRIGE` señala lo que impediría el video o lo cambiaría sin avisar. `MEJORA` señala lo que suele hacerlo plano o difícil de leer. No juzga si la historia es buena: termina con tres preguntas para quien lo escribe.
+`CORRIGE` señala lo que impediría el video o lo cambiaría sin avisar. `MEJORA` señala lo que suele hacerlo plano o difícil de leer. No juzga si la historia es buena: termina con cuatro preguntas para quien lo escribe.
 
 ---
 

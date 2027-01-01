@@ -26,6 +26,10 @@ const PANELS = new Set(["line-list", "card-deck", "bento-grid", "metrics", "bars
 const SECONDS_PER_CARD = 1.5;
 const WORDS_PER_SECOND = 5;
 const SAME_PANELS = 3;
+// In the scripts that worked, one voice at most used a colon. Spoken Spanish joins with words.
+const NOTE_MARKS = /[:;](?!\d)/g;
+const VOICES_LIKE_NOTES = 3;
+const ADDRESS = /(?:https?:\/\/|www\.)\S+|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/\S+|\b[\w-]+\.(?:com|org|net|io|app|dev|es|ve)\b/i;
 
 const plain = (value) => String(value ?? "").replaceAll("*", "").replace(/\s+/g, " ").trim();
 const root = (word) => word.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").slice(0, 5);
@@ -98,6 +102,25 @@ function reviewScene(scene, brief, known, note) {
   }
 }
 
+/** How it sounds: only patterns that the eye forgives and the ear does not. */
+function reviewVoices(plan, note) {
+  const marks = plan.scenes.map((scene) => (scene.voice.match(NOTE_MARKS) || []).length);
+  const noted = plan.scenes.filter((_, i) => marks[i]);
+  if (noted.length >= VOICES_LIKE_NOTES || marks.some((count) => count > 1)) {
+    const worst = noted.find((scene) => marks[plan.scenes.indexOf(scene)] > 1) || noted[0];
+    const who = noted.length > 1 ? `Las voces de ${noted.map((scene) => scene.id).join(", ")} usan` : "La voz usa";
+    note("improve", "VOICE_LIKE_NOTES", worst.id, `${who} «:» o «;» como en unos apuntes: «${plain(worst.voice).replace(/\.$/, "")}».`, "Di quién hace qué, con la frase completa que usarías al contárselo a alguien.");
+  }
+  for (const scene of plan.scenes) {
+    if (!Array.isArray(scene.visual?.items)) continue;
+    const listed = roots(textsOf(scene.visual).join(" "));
+    const spoken = [...roots(scene.voice)];
+    if (spoken.length >= 3 && spoken.every((word) => listed.has(word))) note("improve", "LIST_READ_ALOUD", scene.id, "La voz solo lee la lista que ya está en pantalla.", "Que la voz cuente para qué sirve o qué pasa con eso.");
+  }
+  const last = plan.scenes.at(-1);
+  if (last.visual?.type === "cta" && ADDRESS.test(plain(last.headline))) note("improve", "ADDRESS_TWICE", last.id, "El titular del cierre lleva la dirección, que ya se muestra debajo.", 'Pon la dirección en "query" y deja en el titular lo que quieres que haga.');
+}
+
 function reviewWhole(plan, note) {
   const [first] = plan.scenes;
   if (EMPTY_OPENINGS.test(plain(first.voice)) || EMPTY_OPENINGS.test(plain(first.headline))) note("improve", "EMPTY_OPENING", first.id, "El inicio sirve para cualquier video.", "Empieza con una situación, una pregunta o un dato propio de este tema.");
@@ -113,12 +136,14 @@ function reviewWhole(plan, note) {
     else close();
   }
   close();
+  reviewVoices(plan, note);
 }
 
 export const REVIEW_QUESTIONS = [
   "Lee solo las voces, seguidas. ¿Se entiende la historia sin ver la pantalla?",
   "¿La primera frase serviría para otro producto? Si es así, cámbiala por algo que solo pase en este.",
   "¿Quien mira ve qué entra, qué pasa y qué sale, o solo una lista de características?",
+  "¿Alguna frase, al acortarla, dice más que tus datos? «No inventa imágenes con IA» no es lo mismo que «sin IA».",
 ];
 
 export function reviewScript(rawBrief, rawScript) {
@@ -166,7 +191,7 @@ export function formatReview({ ok, notes, voices, questions }) {
     fix.length ? `CORRIGE (obligatorio)\n${fix.join("\n")}` : "",
     improve.length ? `MEJORA (recomendado)\n${improve.join("\n")}` : "",
     voices.length ? `ASÍ SUENA\n${voices.map((voice) => `- ${voice}`).join("\n")}` : "",
-    ok && questions.length ? `ANTES DE CREAR EL VIDEO\n${questions.map((question) => `- ${question}`).join("\n")}` : "",
-    ok ? (improve.length ? "Se puede crear, pero conviene mejorarlo antes." : "Sin problemas medibles.") : "Todavía no lo crees.",
+    ok && questions.length ? `ANTES DE CREAR EL VIDEO, CONTESTA POR ESCRITO\n${questions.map((question) => `- ${question}`).join("\n")}` : "",
+    ok ? (improve.length ? "Se puede crear, pero conviene mejorarlo antes." : "No encontré problemas medibles. Eso no dice que el guion sea bueno: si una respuesta no te convence, reescríbelo.") : "Todavía no lo crees.",
   ].filter(Boolean).join("\n\n");
 }

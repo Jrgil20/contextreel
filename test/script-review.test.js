@@ -13,7 +13,7 @@ test("un guion cuidado pasa sin avisos", () => {
   for (const name of ["repos/arrow-maze", "repos/perspectiva-horaria", "repos/animated-readme-kit"]) {
     const review = reviewScript(...example(name));
     assert.deepEqual(review.notes, [], name);
-    assert.match(formatReview(review), /Sin problemas medibles/);
+    assert.match(formatReview(review), /Eso no dice que el guion sea bueno/);
   }
 });
 
@@ -21,6 +21,32 @@ test("señala por qué un guion correcto puede resultar plano", () => {
   const review = reviewScript(...example("como-funciona-contextreel"));
   assert.equal(review.ok, true);
   for (const code of ["OPENING_SPLIT", "PANELS_IN_A_ROW", "CARDS_TOO_FAST", "TOO_MUCH_TEXT", "FIGURE_WITHOUT_SOURCE"]) assert.ok(codes(review).includes(code), code);
+});
+
+test("el ejemplo completo de la guía pasa sin avisos", () => {
+  const guide = fs.readFileSync(new URL("../docs/HACER-UN-VIDEO.md", import.meta.url), "utf8");
+  const [brief, script] = [...guide.slice(guide.indexOf("## Ejemplo completo")).matchAll(/```json\n([\s\S]*?)```/g)].map((match) => JSON.parse(match[1]));
+  assert.deepEqual(reviewScript(brief, script).notes, []);
+  const words = script.scenes.map((scene) => scene.voice.split(/\s+/).length);
+  assert.ok(Math.max(...words) <= 12);
+  assert.ok(words.reduce((sum, count) => sum + count, 0) <= brief.duration * 2);
+});
+
+test("señala voces de apuntes, listas leídas y direcciones repetidas", () => {
+  const brief = { title: "Tu brief se vuelve video", videoType: "explainer-breakdown", theme: "linear-dark", duration: 30, preset: "x-vertical" };
+  const scenes = [
+    { headline: "Tu *brief* ya es video", voice: "Dejas de editar: tu brief se vuelve video.", visual: { type: "split-panel", items: ["Tú escribes", "El video sale"] } },
+    { headline: "Lo que escribes", voice: "Tema, audiencia, objetivo y claves.", visual: { type: "line-list", items: ["Tema", "Audiencia", "Objetivo", "Puntos clave"] } },
+    { headline: "Se corrige", voice: "Texto rápido: alarga. Voz larga: recorta y regraba.", visual: { type: "statement" } },
+    { headline: "Prueba en *github.com/Jrgil20/contextreel*", voice: "Prueba ContextReel hoy.", visual: { type: "cta", variant: "minimal-handle" } },
+  ];
+  const found = codes(reviewScript(brief, { scenes }));
+  for (const code of ["VOICE_LIKE_NOTES", "LIST_READ_ALOUD", "ADDRESS_TWICE"]) assert.ok(found.includes(code), code);
+  scenes[0].voice = "Escribes un brief, y a las 10:45 ya es video.";
+  scenes[1].voice = "Le cuentas el tema, la audiencia y lo que quieres lograr.";
+  scenes[2].voice = "Esto es así: si un texto pasa muy rápido, alarga la escena.";
+  scenes[3].headline = "Pruébalo con *tu idea*";
+  assert.deepEqual(codes(reviewScript(brief, { scenes })).filter((code) => /VOICE|LIST|ADDRESS/.test(code)), []);
 });
 
 test("avisa de lo que el sistema cambiaría en silencio", () => {

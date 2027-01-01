@@ -5,16 +5,20 @@ Si tu tarea es **hacer un video**, lee solo esta página. No leas `src/`, los ot
 ## Pasos
 
 1. **Datos.** Usa solo lo que te dieron. Si falta qué contar, para quién o algún dato real, pregunta una vez, con tres preguntas como máximo. No inventes cifras, clientes ni funciones.
-2. **Escribe `brief.json` y `guion.json`** en una carpeta nueva dentro de `data/`.
-3. **Revisa.** Tarda un segundo y no crea voz ni video:
+2. **Escribe la historia en tres frases normales**, como se la contarías a un amigo: qué le pasa a alguien, qué hace con esto y qué cambia. Si no interesa así, no lo arreglarán las escenas.
+3. **Divide esa historia en escenas** y escribe `brief.json` y `guion.json`** en una carpeta nueva dentro de `data/`. Lo que no quepa en la historia se queda fuera: no hay que usar todos los datos.
+4. **Revisa.** Tarda un segundo y no crea voz ni video:
    ```bash
    pnpm run revisar data/mi-video/brief.json --script data/mi-video/guion.json
    ```
    - `CORRIGE`: es obligatorio.
    - `MEJORA`: arréglalo, salvo que tengas una razón; dila al final.
+   - Contesta las preguntas del final. Que no haya avisos no significa que el guion sea bueno.
    - Corrige todo de una vez y repite. Máximo tres revisiones.
-4. **Crea el video una sola vez**, con el mismo comando cambiando `revisar` por `create`. Espera a que termine sin lanzar otro. Con grabaciones, añade `--media-dir` y su carpeta.
-5. **Para.** Di dónde quedó el MP4, qué avisos dio y qué elegiste por tu cuenta. No hagas otra versión si no te la piden.
+5. **Crea el video una sola vez**, con el mismo comando cambiando `revisar` por `create`. Espera a que termine sin lanzar otro. Con grabaciones, añade `--media-dir` y su carpeta.
+6. **Para.** Di dónde quedó el MP4, qué avisos dio y qué elegiste por tu cuenta. No hagas otra versión si no te la piden.
+
+Si termina con un MP4, está aprobado, aunque una pasada diga «con hallazgos»: son avisos que no bloquean. El detalle queda en `iterations.json`, en la carpeta del proyecto; míralo solo si te lo piden.
 
 Si `create` falla, lee el mensaje y corrige eso. Si falla dos veces por lo mismo, detente y cuéntalo.
 
@@ -28,9 +32,10 @@ Si `create` falla, lee el mensaje y corrige eso. Si falla dos veces por lo mismo
 
 | Flojo | Mejor | Por qué |
 |---|---|---|
-| Deja de encadenar prompts | Dos materias, la misma hora | Pone a quien mira en una situación |
-| −16 LUFS, ±3 %, 30 fps | 7 de cada 10 estudiantes | La cifra le importa a quien mira (solo si es real) |
-| Revisa, corrige y comprueba | Si un texto se corta, lo acorta y vuelve a medir | Cuenta qué pasa |
+| Divide gastos sin esfuerzo | Van a dividir entre seis, y tú solo pediste agua | Pone a quien mira en una situación |
+| Foto: detecta. Platos: reparte. | Le tomas una foto a la cuenta, y aparece cada plato | Suena a persona, no a apuntes |
+| Precisión del 99 % | Pagas dos dólares, no veinte | La cifra le importa a quien mira (solo si es real) |
+| Sin errores | Si queda un plato sin marcar, no cierra | Al acortar, no promete más que los datos |
 
 ## Brief
 
@@ -65,16 +70,16 @@ Temas: `brutalist-signal` contundente · `linear-dark` software, oscuro · `swis
 ```
 
 - De 5 a 8 escenas. Palabras habladas en total: como máximo, la duración por 2.
-- `voice`: hasta 12 palabras y 75 caracteres, con punto final, como habla una persona. Números en letras.
-- `headline`: hasta 45 caracteres. Resume la voz sin copiarla; lo importante va entre asteriscos.
+- `voice`: hasta 12 palabras y 75 caracteres, con punto final. Frases completas, con quién hace qué y unidas con palabras («y», «pero», «si»), no con «:» ni «;». Números en letras.
+- `headline`: hasta 45 caracteres. Puede repetir la voz si es corta; si no, la resume. Lo importante va entre asteriscos.
 - No más de dos paneles de texto seguidos (`line-list`, `card-deck`, `bento-grid`, `metrics`, `bars`, `timeline-flow`, `node-flow`, `split-panel`). Nunca el mismo tipo dos veces seguidas.
 
-| `videoType` | Primera escena | Centro | Última |
+| `videoType` | Primera escena | Centro | Última (elige una) |
 |---|---|---|---|
-| `product-launch` | kinetic-stack, metric-impact, notification | terminal, node-flow, metric-impact, kinetic-stack, waveform, statement, metrics, bars, demo, footage | cta: search-bar, repo-card, command-copy, minimal-handle |
-| `explainer-breakdown` | split-panel, split-compare, line-list | split-panel, split-compare, line-list, card-deck, timeline-flow, bento-grid, code-diff, statement, metrics, bars, demo, footage | recap; cta: minimal-handle |
-| `storytelling-personal` | phrase-flow, breath, whisper-line | phrase-flow, whisper-line, breath, verses, footage | soft-close; cta: minimal-handle |
-| `editorial-essay` | cover, pull-quote, marked-text | chapter, pull-quote, marked-text, footage | colophon; cta: minimal-handle |
+| `product-launch` | kinetic-stack, metric-impact, notification | terminal, node-flow, metric-impact, kinetic-stack, waveform, statement, metrics, bars, demo, footage | cta con `variant` search-bar, repo-card, command-copy o minimal-handle |
+| `explainer-breakdown` | split-panel, split-compare, line-list | split-panel, split-compare, line-list, card-deck, timeline-flow, bento-grid, code-diff, statement, metrics, bars, demo, footage | recap, o cta con `variant` minimal-handle |
+| `storytelling-personal` | phrase-flow, breath, whisper-line | phrase-flow, whisper-line, breath, verses, footage | soft-close, o cta con `variant` minimal-handle |
+| `editorial-essay` | cover, pull-quote, marked-text | chapter, pull-quote, marked-text, footage | colophon, o cta con `variant` minimal-handle |
 
 Campos de `visual`, con su máximo de caracteres. Los tipos que no aparecen no llevan campos.
 
@@ -95,6 +100,48 @@ Campos de `visual`, con su máximo de caracteres. Los tipos que no aparecen no l
 | bars | `items` (2 a 5) con `label` (22), `value` (mayor que 0) y `display` (14) |
 | recap | `items` (2 a 5, de 40) |
 | demo, footage | `clip`: nombre exacto de una grabación que exista |
-| cta | `variant`, `query` (40), `button` (22), `command` (90, solo con command-copy) |
+| cta | `variant`; `query` (40): la dirección o el usuario, que se muestra debajo del titular, así que no la repitas en él; `button` (22), solo con search-bar o repo-card; `command` (90), solo con command-copy |
 
 En line-list, card-deck, timeline-flow, node-flow, bento-grid y recap, `items` es una lista de textos simples. Código y comandos, solo si te los dieron.
+
+## Ejemplo completo
+
+Producto inventado. Copia la forma de contar, no las frases.
+
+**Historia:** Seis amigos van a dividir la cena en partes iguales, y tú solo pediste agua. Le tomas una foto a la cuenta y cada quien marca lo suyo. Pagas dos dólares en vez de veinte.
+
+```json
+{
+  "title": "Tú solo pediste agua",
+  "bigIdea": "Cada quien paga lo que pidió.",
+  "audience": "grupos de amigos que comen fuera",
+  "goal": "que la prueben en su próxima cena",
+  "context": "La app lee los platos de una foto de la cuenta. Cada persona marca los suyos en su teléfono. Si queda un plato sin marcar, la cuenta no se cierra. Ejemplo: en partes iguales serían 20 dólares; el agua cuesta 2.",
+  "tone": "cercano",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 28,
+  "resolution": "1080p",
+  "videoType": "product-launch",
+  "theme": "brutalist-signal",
+  "cta": "Pruébala en tu próxima cena",
+  "brand": { "name": "Mitad y mitad", "handle": "@mitadymitad" }
+}
+```
+
+```json
+{ "title": "Tú solo pediste agua", "scenes": [
+  { "headline": "Tú solo *pediste agua*", "voice": "Van a dividir la cena entre seis, y tú solo pediste agua.",
+    "visual": { "type": "notification", "kind": "message", "app": "Grupo de la cena", "time": "ahora", "text": "¿Dividimos entre seis y ya?" } },
+  { "headline": "Le tomas *una foto* a la cuenta", "voice": "Le tomas una foto a la cuenta, y aparece cada plato.",
+    "visual": { "type": "statement" } },
+  { "headline": "Cada quien *marca lo suyo*", "voice": "Cada quien marca lo suyo desde su teléfono.",
+    "visual": { "type": "node-flow", "items": ["Foto de la cuenta", "Lista de platos", "Cada quien marca"] } },
+  { "headline": "Pagas 2, *no 20*", "voice": "Y tú pagas dos dólares, no veinte.",
+    "visual": { "type": "metric-impact", "value": "$2", "label": "por tu agua" } },
+  { "headline": "Si falta un plato, *no cierra*", "voice": "Si queda un plato sin marcar, la cuenta no se cierra.",
+    "visual": { "type": "kinetic-stack" } },
+  { "headline": "Pruébala en *tu próxima cena*", "voice": "Pruébala en tu próxima cena.",
+    "visual": { "type": "cta", "variant": "search-bar", "query": "mitadymitad.example", "button": "Probar" } }
+] }
+```
