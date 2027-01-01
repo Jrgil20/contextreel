@@ -1,0 +1,23 @@
+{
+  "title": "Un brief entra, un MP4 listo sale",
+  "bigIdea": "ContextReel convierte un brief en un MP4 local: la voz real marca el ritmo, las escenas se sincronizan a ese audio y el sistema se revisa solo antes de renderizar.",
+  "audience": "creadores y desarrolladores que quieren videos cortos sin editar",
+  "goal": "entender cómo funciona el sistema y probar ContextReel",
+  "tone": "didactico",
+  "language": "es",
+  "preset": "x-vertical",
+  "duration": 30,
+  "resolution": "1080p",
+  "videoType": "explainer-breakdown",
+  "theme": "blueprint-tech",
+  "motionProfile": "auto",
+  "cta": "Prueba ContextReel con tu próxima idea.",
+  "brand": {
+    "name": "ContextReel",
+    "handle": "@jrgil20"
+  },
+  "pronunciation": {
+    "brief": "brif",
+    "MP4": "eme pe cuatro"
+  }
+}

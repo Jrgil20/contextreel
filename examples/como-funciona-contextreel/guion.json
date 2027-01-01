@@ -1,0 +1,96 @@
+{
+  "title": "Un brief entra, un MP4 listo sale",
+  "scenes": [
+    {
+      "headline": "Deja de *encadenar prompts*",
+      "voice": "Escribes un brief. El video se arma, se corrige y sale.",
+      "visual": {
+        "type": "split-compare",
+        "left": {
+          "label": "A mano",
+          "text": "Editar escena por escena"
+        },
+        "right": {
+          "label": "Con ContextReel",
+          "text": "Un brief y el sistema hace el resto"
+        }
+      }
+    },
+    {
+      "headline": "Del brief *nace* el guion",
+      "voice": "Tema, audiencia y puntos clave se vuelven guion.",
+      "visual": {
+        "type": "card-deck",
+        "label": "En el brief",
+        "items": [
+          "Tema y audiencia",
+          "Objetivo y CTA",
+          "Puntos clave",
+          "Marca"
+        ]
+      }
+    },
+    {
+      "headline": "La voz *marca el ritmo*",
+      "voice": "Primero suena la voz. Su duración real manda.",
+      "visual": {
+        "type": "metrics",
+        "items": [
+          {
+            "value": "−16 LUFS",
+            "label": "volumen normalizado de la voz"
+          },
+          {
+            "value": "±3 %",
+            "label": "tolerancia de duración del MP4"
+          },
+          {
+            "value": "30 fps",
+            "label": "fotogramas por segundo del render"
+          }
+        ]
+      }
+    },
+    {
+      "headline": "Todo se sincroniza al *audio*",
+      "voice": "Escenas, subtítulos y música se construyen contra ese audio.",
+      "visual": {
+        "type": "bento-grid",
+        "items": [
+          "Escenas HTML, CSS y GSAP",
+          "Subtítulos por fragmentos",
+          "Música generada por código"
+        ]
+      }
+    },
+    {
+      "headline": "Se *revisa y corrige* solo",
+      "voice": "Revisa, corrige y comprueba en la misma ejecución.",
+      "visual": {
+        "type": "line-list",
+        "items": [
+          "Mide la duración real",
+          "Revisa contraste y layout",
+          "Corrige y repite la pasada"
+        ]
+      }
+    },
+    {
+      "headline": "Render *local*, sin nube",
+      "voice": "El MP4 se renderiza en tu máquina, sin subir nada.",
+      "visual": {
+        "type": "statement"
+      }
+    },
+    {
+      "headline": "Prueba *ContextReel*",
+      "voice": "Prueba ContextReel con tu próxima idea.",
+      "visual": {
+        "type": "cta",
+        "variant": "minimal-handle",
+        "query": "github.com/Jrgil20/contextreel",
+        "button": "Abrir repositorio"
+      }
+    }
+  ]
+}
