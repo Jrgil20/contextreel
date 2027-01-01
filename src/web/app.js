@@ -98,16 +98,21 @@ function showToast(message, isError = false) {
 
 /* ------------------------------------------------------------------ Status + form */
 
+/** Name of a renderer as shown to the user. */
+function rendererName(renderer, version = "") {
+  return renderer === "browser" ? "navegador local (respaldo)" : `HyperFrames ${version}`.trim();
+}
+
 function renderStatusChips(status) {
   const caps = status.capabilities;
   const chips = [];
   const engine = caps.engine || {};
   chips.push({
     cls: engine.ready ? "ok" : "warn",
-    text: engine.ready ? `Motor listo · HyperFrames ${engine.hyperframesVersion || ""}` : "Motor incompleto · ejecuta pnpm run doctor",
+    text: engine.ready ? `Motor listo · ${rendererName(engine.renderer, engine.hyperframesVersion || "")}` : "Motor incompleto · ejecuta pnpm run doctor",
     title: engine.ready
-      ? `HyperFrames ${engine.hyperframesVersion || ""} + FFmpeg (${engine.ffmpeg || "ffmpeg"})`
-      : "Falta HyperFrames, FFmpeg o FFprobe. Ejecuta `pnpm run doctor` para ver el detalle.",
+      ? `${rendererName(engine.renderer, engine.hyperframesVersion || "")} + FFmpeg (${engine.ffmpeg || "ffmpeg"})`
+      : "Falta un motor de render, FFmpeg o FFprobe. Ejecuta `pnpm run doctor` para ver el detalle.",
   });
   const voiceNames = {
     elevenlabs: "Voz: ElevenLabs (API key)",
@@ -460,7 +465,7 @@ function iterationMeta(entry) {
     return `Duración real ${formatNumber(m.totalDuration)} s (límite ${formatNumber(m.allowedDuration)} s) · ${m.providerLabel || m.provider || "voz"} · ${m.voiceLabel || ""}.`;
   }
   if (entry.stage === "composicion") {
-    return `${m.errors ?? 0} error(es), ${m.warnings ?? 0} aviso(s) · HyperFrames check en ${((Number(m.checkMs) || 0) / 1000).toFixed(1)} s (pasada ${m.attempt ?? "?"}).`;
+    return `${m.errors ?? 0} error(es), ${m.warnings ?? 0} aviso(s) · ${m.checker === "browser" ? "control básico" : "HyperFrames check"} en ${((Number(m.checkMs) || 0) / 1000).toFixed(1)} s (pasada ${m.attempt ?? "?"}).`;
   }
   return "";
 }
@@ -572,7 +577,7 @@ function showResult(project) {
   const fixesText = summary.changes
     ? `La auto-revisión aplicó ${summary.changes} corrección(es) en ${summary.iterations} pasadas; la comprobación final quedó ${summary.cleanCheck ? "limpia" : summary.checkPassed ? "apta con avisos menores" : "con hallazgos"}.`
     : `La auto-revisión completó ${summary.iterations} pasadas; la comprobación final quedó ${summary.cleanCheck ? "limpia, sin hallazgos" : "apta"}.`;
-  $("voiceNote").textContent = `Generado en local con HyperFrames ${engineVersion} + FFmpeg, voz ${project.voice?.providerLabel || "sin locución"} y guion por ${project.writer?.label || "compositor local"}. ${fixesText}`;
+  $("voiceNote").textContent = `Generado en local con ${rendererName(project.render?.renderer, engineVersion)} + FFmpeg, voz ${project.voice?.providerLabel || "sin locución"} y guion por ${project.writer?.label || "compositor local"}. ${fixesText}`;
 
   $("iterationCount").textContent = `${summary.iterations ?? 0} pasadas · ${summary.changes ?? 0} ${summary.changes === 1 ? "corrección" : "correcciones"}`;
   $("iterationTimeline").innerHTML = (project.iterations || []).map(renderIterationCard).join("") || '<p class="live-empty">Sin pasadas registradas.</p>';

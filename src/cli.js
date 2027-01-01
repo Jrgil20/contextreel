@@ -2,13 +2,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRuntime, detectCapabilities, redactUrlForDisplay, ROOT_DIR, safePublicCapabilities } from "./config.js";
+import { createRuntime, detectCapabilities, redactUrlForDisplay, resolveRenderer, ROOT_DIR, safePublicCapabilities } from "./config.js";
 import { CTA_OPTIONS, MOOD_OPTIONS, MOTION_OPTIONS, TYPE_OPTIONS, THEME_OPTIONS, DEMO_BRIEF, DEMO_BRIEF_DENSE, normalizeBrief, normalizeHexColor, FORMATS } from "./pipeline/brief.js";
 import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets.js";
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
 import { readSpend, spendFile, summarizeSpend } from "./pipeline/spend.js";
 import { voiceFromFolder } from "./pipeline/tts.js";
+import { RENDERER_LABELS } from "./pipeline/renderer.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
 
 const FLAGS = new Set([
@@ -59,6 +60,7 @@ const VALUE_OPTIONS = new Set([
   "tts-speed",
   "voice-dir",
   "media-dir",
+  "renderer",
   "project-id",
 ]);
 
@@ -215,6 +217,7 @@ COMANDOS
       --title/--big-idea/--audience/--goal/--cta/--tone/--format/--style/--voice/
       --language/--resolution/--duration/--points/--context-file/--brand-name/--handle
       --tts <motor>           auto | elevenlabs | kokoro | sapi | silent
+      --renderer <motor>      auto | hyperframes | browser (respaldo con Chrome y FFmpeg)
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
       --media-dir <carpeta>   Grabaciones e imágenes de las escenas «demo» y «footage»
       --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
@@ -248,6 +251,8 @@ function printDoctor(runtime, result, rawBaseUrl = "") {
   console.log(`ContextReel ${runtime.version}`);
   line("Node.js", process.version);
   line("HyperFrames", tools.hyperframesCli ? `${tools.hyperframesVersion} · ${tools.hyperframesCli}` : "NO ENCONTRADO (pnpm install)");
+  line("Render", capabilities.engine.ready ? `${RENDERER_LABELS[capabilities.engine.renderer]} (${capabilities.engine.rendererPreference})` : "NO DISPONIBLE");
+  line("  Respaldo", capabilities.engine.renderers.browser ? `navegador local · ${tools.chromePath}` : "no disponible (falta Chrome o GSAP; define CONTEXTREEL_CHROME_PATH)");
   line("GSAP local", tools.gsapPath || "NO ENCONTRADO");
   line("FFmpeg", tools.ffmpegPath || "NO ENCONTRADO — instala FFmpeg o define HYPERFRAMES_FFMPEG_PATH");
   line("FFprobe", tools.ffprobePath || "NO ENCONTRADO — define HYPERFRAMES_FFPROBE_PATH");
@@ -370,6 +375,10 @@ async function main() {
       else console.log(message);
     };
     setTtsOverride(baseRuntime, argv.options.tts);
+    if (argv.options.renderer !== undefined) {
+      baseRuntime.rendererPreference = resolveRenderer(argv.options.renderer);
+      baseRuntime._capabilities = null;
+    }
     let rawBrief;
     const overrides = { ...argv.options, ...argv.flags };
     if (command === "demo" || argv.flags.demo || argv.flags.dense) {

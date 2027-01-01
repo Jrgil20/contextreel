@@ -91,15 +91,6 @@ export const KOKORO_VOICE_LABELS = {
 
 const PROVIDER_PRIORITY = ["elevenlabs", "kokoro", "sapi", "silent"];
 
-export function requireEngine(runtime) {
-  requireFfmpeg(runtime);
-  if (!runtime.tools.hyperframesCli) {
-    throw new Error(
-      "No se encontró el motor HyperFrames. Ejecuta `pnpm install` en la raíz del proyecto (dependencia hyperframes).",
-    );
-  }
-}
-
 export function resolveKokoroVoice(brief) {
   const lang = brief.language === "en" ? "en" : "es";
   const allowed = KOKORO_VOICES[lang];
@@ -341,7 +332,7 @@ function checkLocalResult(result, budget, batch = false) {
 }
 
 async function synthesizeWithKokoro(runtime, originalPlan, brief, audioDir, { onEvent, budget }) {
-  requireEngine(runtime);
+  requireFfmpeg(runtime);
   // Respelled before charging the budget: it is the text the voice really reads.
   const plan = {
     ...originalPlan,
@@ -444,6 +435,7 @@ async function synthesizeWithKokoro(runtime, originalPlan, brief, audioDir, { on
   }
 
   // Portable path: HyperFrames CLI per scene (it also downloads the model on first use if needed).
+  if (!runtime.tools.hyperframesCli) throw new Error("El modelo de Kokoro no está listo y HyperFrames, que lo descarga, no está instalado.");
   chargeLocalVoice(plan, budget, runtime, "Kokoro");
   const perScene = [];
   let index = 0;

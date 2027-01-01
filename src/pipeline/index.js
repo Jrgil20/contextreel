@@ -18,7 +18,7 @@ import {
   usesThemes,
 } from "./quality.js";
 import { recordSpend, summarizeSpend } from "./spend.js";
-import { synthesizePlan, requireEngine } from "./tts.js";
+import { synthesizePlan } from "./tts.js";
 import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
 import { writeComposition } from "./composition.js";
 import { assignScenes, chooseLook, lookRecord } from "./visual/art-director.js";
@@ -27,7 +27,7 @@ import { historyFile, readHistory, recordRender } from "./visual/render-history.
 import { withThemeControls } from "./visual/theme-coherence.js";
 import { withMotion } from "./visual/motion-profiles.js";
 import { resolveTheme } from "./themes/index.js";
-import { runCheck, renderComposition } from "./hyperframes.js";
+import { checkVideo, renderVideo, RENDERER_LABELS, requireRenderer } from "./renderer.js";
 import { createJobBudget } from "./job.js";
 import {
   newProjectId,
@@ -157,8 +157,8 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
       durationTarget: brief.duration,
       resolution: brief.resolution,
     });
-    requireEngine(runtime);
     requireFfmpeg(runtime);
+    requireRenderer(runtime);
     const caps = await detectCapabilities(runtime);
     budget.check();
     const preference = runtime.ttsPreference || "auto";
@@ -346,13 +346,18 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     let theme = null;
     const voices = themed ? await loadVoices(runtime, timeline, budget.limit(60000)) : {};
     let hasAudioTrack = timeline.hasAudio;
+    const warned = new Set();
+    const onWarning = (message) => {
+      if (!warned.has(message)) emit("warning", { message });
+      warned.add(message);
+    };
     for (let attempt = 0; attempt < maxVisualPasses; attempt += 1) {
       budget.check();
       progress(
         "composicion",
         45 + attempt * 5,
         attempt === 0
-          ? "Montando escenas HyperFrames sincronizadas con la voz…"
+          ? "Montando escenas sincronizadas con la voz…"
           : `Aplicando correcciones y re-verificando la composición (pasada ${attempt + 1}/${maxVisualPasses})…`,
       );
       if (themed) theme = withMotion(resolveTheme(look.theme, { brief, highContrast: state.forceHighContrast }), look.motionProfile);
@@ -367,9 +372,9 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
       progress(
         "composicion",
         48 + attempt * 5,
-        `Ejecutando control de calidad HyperFrames (lint, runtime, layout, contraste, craft${themed ? ", variedad, coherencia del tema y subtítulos" : ""}) · pasada ${attempt + 1}…`,
+        `Ejecutando control de calidad${themed ? " (composición, variedad, coherencia del tema y subtítulos)" : ""} · pasada ${attempt + 1}…`,
       );
-      latestCheck = await runCheck(runtime, paths.compositionDir, budget.limit(240000));
+      latestCheck = await checkVideo(runtime, paths.compositionDir, budget.limit(240000), { onWarning });
       budget.check();
       if (written) latestCheck.report = withThemeControls(latestCheck.report, { theme, board: written.board, css: written.css, code: `${written.code}\n${RUNTIME_CODE}` });
       writeJsonFile(path.join(paths.reportsDir, `check-${attempt + 1}.json`), latestCheck.report);
@@ -394,6 +399,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
           totalFindings: visualEval.totalFindings,
           sections: visualEval.sections,
           checkMs: latestCheck.elapsedMs,
+          checker: latestCheck.renderer,
           attempt: attempt + 1,
         },
         at: new Date().toISOString(),
@@ -407,8 +413,8 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     }
     if (!visualEval?.accepted) {
       const failure = visualEval
-        ? `${visualEval.errors} error(es) y ${visualEval.warnings} aviso(s) en HyperFrames check tras ${maxVisualPasses} pasada(s).`
-        : "HyperFrames check no se ejecutó.";
+        ? `${visualEval.errors} error(es) y ${visualEval.warnings} aviso(s) en el control de calidad tras ${maxVisualPasses} pasada(s).`
+        : "el check no se ejecutó.";
       throw new Error(`Control de calidad de composición falló: ${failure}`);
     }
 
@@ -439,17 +445,17 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     progress(
       "render",
       70,
-      `Renderizando MP4 ${brief.resolution === "1080p" ? "Full HD 1080p" : "ligero 720p"} con HyperFrames + FFmpeg (${timeline.totalDuration.toFixed(1)} s, ${timeline.scenes.length} escenas)…`,
+      `Renderizando MP4 ${brief.resolution === "1080p" ? "Full HD 1080p" : "ligero 720p"} (${timeline.totalDuration.toFixed(1)} s, ${timeline.scenes.length} escenas)…`,
     );
-    const renderResult = await renderComposition(runtime, paths.compositionDir, paths.videoFile, {
+    const renderResult = await renderVideo(runtime, paths.compositionDir, paths.videoFile, {
       ...budget.limit(900000),
       format,
       resolution: brief.resolution,
       fps: timeline.fps,
       quality: "looks",
-    });
+    }, { onWarning });
     emit("info", {
-      message: `Render completado en ${(renderResult.elapsedMs / 1000).toFixed(1)} s. Verificando archivo con ffprobe…`,
+      message: `Render completado en ${(renderResult.elapsedMs / 1000).toFixed(1)} s con ${RENDERER_LABELS[renderResult.renderer]}. Verificando archivo con ffprobe…`,
     });
     progress("verificacion", 90, "Verificando códecs, resolución, duración y audio del MP4…");
     const verification = await verifyRenderedVideo(runtime, paths.videoFile, {
@@ -566,6 +572,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
           changes: (entry.changes || []).length,
         })),
       },
+      render: { renderer: renderResult.renderer, label: RENDERER_LABELS[renderResult.renderer], checker: latestCheck.renderer, elapsedMs: renderResult.elapsedMs },
       video: verification,
       outputs: {
         video: "output/video.mp4",

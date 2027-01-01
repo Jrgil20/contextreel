@@ -71,6 +71,15 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **La voz local se anota al empezar cada pasada.** Si el guion se acorta y se vuelve a leer, cuentan las dos lecturas, porque con una voz de pago se cobrarían las dos.
 - **Una petición rechazada se anota con 0 caracteres.** Se supone que el proveedor no la cobra; [NO VERIFICADO] para cada plan.
 
+## Render de respaldo (2027-01-01)
+
+- **HyperFrames sigue por defecto.** El respaldo entra solo si falta o falla, con un aviso. Forzar `hyperframes` o `browser` desactiva el cambio automático.
+- **Mismas composiciones, no otra plantilla.** El respaldo mueve las líneas de tiempo de GSAP al instante de cada fotograma y captura la página. Así un tema nuevo sirve para los dos.
+- **Sin Puppeteer ni Remotion.** Chrome se controla por una tubería privada con las funciones de Node. Solo se añade `gsap`, la misma versión que trae HyperFrames, para que el respaldo funcione sin él.
+- **El navegador solo lee la carpeta de la composición.** Cualquier otra petición se rechaza y detiene el render. Si el sistema no permite el aislamiento propio de Chrome, se abre sin él.
+- **El control básico no equivale al completo.** Cuando HyperFrames no puede revisar, el video sale con un aviso que dice qué no se midió.
+- **Un rechazo del control no activa el respaldo.** Una composición con errores debe corregirse, no dibujarse con otro motor.
+
 ## Límites conocidos
 
 - **Borrar la carpeta de datos durante un trabajo aislado:** la creación recursiva de carpetas de Node entra en bucle porque el punto de montaje ya no existe. No afecta al modo normal; al detener el comando se cierra todo.

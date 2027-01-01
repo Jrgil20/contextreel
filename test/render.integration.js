@@ -67,3 +67,17 @@ test("integración: tema automático, historial y los nueve controles", { timeou
   const { sections } = project.iterations.filter((entry) => entry.stage === "composicion").at(-1).metrics;
   assert.ok(sections.intra_video_diversity.ok && sections.theme_coherence.ok);
 });
+
+test("integración: sin HyperFrames, el respaldo crea los dos tipos de composición", { timeout: 240000 }, async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "contextreel-integration-"));
+  const runtime = createRuntime({ dataDir, useDotEnv: true, env: { CONTEXTREEL_TTS: "silent", CONTEXTREEL_RENDERER: "auto" } });
+  runtime.tools = { ...runtime.tools, hyperframesCli: null };
+  const warnings = [];
+  for (const theme of ["classic", "brutalist-signal"]) {
+    const brief = { title: "Render de respaldo", duration: 12, theme, format: "square", keyPoints: ["Navegador | Dibuja cada fotograma.", "FFmpeg | Une imagen y sonido."] };
+    const project = await createVideo(runtime, brief, { projectId: `respaldo-${theme}`, onEvent: (event) => event.type === "warning" && warnings.push(event.message) });
+    assert.deepEqual([project.render.renderer, project.render.checker], ["browser", "browser"]);
+    assert.equal(project.video.ok, true);
+  }
+  assert.ok(warnings.some((message) => /HyperFrames no está instalado/.test(message)));
+});
