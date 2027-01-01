@@ -48,7 +48,7 @@ Ninguna todavía. El humano pidió este primer corte y dejó el segundo video co
 - `examples/como-funciona-contextreel/brief.json`
 - `examples/como-funciona-contextreel/guion.json`
 - MP4 local (ignorado por Git): `data/projects/como-funciona-deepseek-01/output/video.mp4` (28,50 s, 1080×1920, 2.894.851 bytes, SHA-256 `b06fa86b…bd6c`), portada `poster.jpg`.
-- `ai-usage/2027-01-01-video-como-funciona-contextreel.md`, `ai-usage/INDEX.md`, `ai-usage/data/2027-01-01-video-como-funciona-contextreel-cost.json`.
+- `ai-usage/2027-01-01-video-como-funciona-contextreel.md`, `ai-usage/INDEX.md`, `ai-usage/2027-01-01-video-como-funciona-contextreel-cost.json`.
 
 Comando de reproducción:
 

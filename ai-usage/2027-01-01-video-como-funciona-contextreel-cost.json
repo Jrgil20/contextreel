@@ -1,0 +1,72 @@
+{
+  "schema": "contextreel/ai-usage-cost/v1",
+  "date": "2027-01-01",
+  "task": "video-como-funciona-contextreel",
+  "tool": "OpenCode v2.7.0",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "variant": "max",
+  "session": {
+    "cutoff_utc": "2027-01-01T14:51:30Z",
+    "window_utc": {
+      "from": "2027-01-01T14:25:38Z",
+      "to": "2027-01-01T14:51:30Z"
+    },
+    "tokens": {
+      "input_cache_miss": 372547,
+      "cache_read": 14161152,
+      "cache_write": 2525,
+      "output_visible": 25950,
+      "reasoning": 78579,
+      "total": 14640753
+    }
+  },
+  "pricing": {
+    "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "checked_on": "2027-01-01",
+    "model": "DeepSeek-V4.1-Flash-1214 (deepseek-flash)",
+    "period": "off-peak",
+    "peak_hours_utc_weekdays": [
+      "01:00-04:00",
+      "06:00-10:00"
+    ],
+    "rates_usd_per_million_tokens": {
+      "input_cache_miss": 0.15,
+      "cache_read": 0.003,
+      "cache_write": 0,
+      "output": 0.6
+    }
+  },
+  "cost_usd": {
+    "input_cache_miss": 0.05588205,
+    "cache_read": 0.042483456,
+    "cache_write": 0,
+    "output_including_reasoning": 0.0627174,
+    "total_off_peak": 0.161082906,
+    "total_peak_equivalent": 0.322165812
+  },
+  "opencode_reported_cost_usd": 0,
+  "contextreel": {
+    "project_id": "como-funciona-deepseek-01",
+    "title": "Un brief entra, un MP4 listo sale",
+    "duration_seconds": 28.5,
+    "target_duration_seconds": 30,
+    "resolution": "1080x1920",
+    "video_bytes": 2894851,
+    "video_sha256": "b06fa86b5cf6dfd96925135d018ca9d70f1aba61c56ce33b38c5c4bf12d0bd6c",
+    "scenes": 7,
+    "spoken_words": 60,
+    "qa_passes": 3,
+    "check_errors": 0,
+    "check_warnings": 4,
+    "auto_corrections": 0,
+    "pipeline_wall_ms": 71851,
+    "local_voice_spend_usd": 0,
+    "look": {
+      "videoType": "explainer-breakdown",
+      "theme": "blueprint-tech",
+      "motionProfile": "terminal-rigid",
+      "hookType": "split-compare",
+      "ctaType": "minimal-handle"
+    }
+  }
+}
