@@ -103,6 +103,8 @@ function instruments(rand) {
 }
 
 const FX_LEVEL = { impacto: 0.55, golpe: 0.32, toque: 0.3, paso: 0.2, caida: 0.24, tecla: 0.2, clic: 0.4, burbuja: 0.2, campana: 0.12, subida: 0.5 };
+/** Names of the effects, for whoever composes them by hand. */
+export const FX_TYPES = Object.freeze(Object.keys(FX_LEVEL));
 const ROOTS = [[55, 55, 65.41, 49], [55, 43.65, 65.41, 49], [49, 58.27, 43.65, 58.27]];
 const SCALE = [1, 1.2, 1.5, 1.782, 2, 2.4, 3];
 
@@ -176,7 +178,7 @@ const SCORES = {
  * Original soundtrack synthesized from scratch (no samples, nothing to license): tension until the
  * drop, a 120 BPM beat, one sound per on-screen hit, and the music ducking under the voice.
  */
-export function renderSoundtrack({ total, drop, sounds, seed, voice = null, music = true, score = "beat" }) {
+export function renderSoundtrack({ total, drop, sounds, seed, voice = null, music = true, score = "beat", mutes = [] }) {
   const rand = seeded(seed);
   const length = Math.round(total * SR);
   const bed = [new Float32Array(length), new Float32Array(length)];
@@ -227,6 +229,9 @@ export function renderSoundtrack({ total, drop, sounds, seed, voice = null, musi
     const clip = item.type === "subida" ? kit.riser(Math.max(0.3, item.length || 1)) : kit.fx[item.type];
     if (clip) add(fx, clip, item.t, item.gain * FX_LEVEL[item.type], item.type === "tecla" ? (i % 2 ? 0.3 : -0.3) : 0);
   });
+
+  // A silence on purpose: the music stops dead and comes back with the next scene.
+  for (const [from, to] of mutes) for (const side of bed) side.fill(0, Math.round(from * SR), Math.round(to * SR));
 
   // Sidechain: fast attack, slow release, so words stay clear without audible pumping.
   let level = 0;

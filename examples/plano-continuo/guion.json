@@ -1,0 +1,27 @@
+{
+  "title": "Tu fila siempre es la lenta",
+  "scenes": [
+    { "headline": "Tu fila *siempre* es la lenta", "voice": "Tu fila siempre es la lenta, y no es mala suerte." },
+    { "headline": "Tres cajas iguales", "voice": "Hay tres cajas, y las tres son igual de rápidas." },
+    { "headline": "Alguien se traba", "voice": "En cualquiera, alguien se traba buscando monedas." },
+    { "headline": "Dos contra una", "voice": "Gana una sola, y las otras dos no son la tuya." },
+    { "headline": "Pierdes dos de cada tres", "voice": "Por eso pierdes dos de cada tres veces." }
+  ],
+  "sound": {
+    "score": "pulse",
+    "drop": { "scene": "s2" },
+    "hits": [
+      { "scene": "s1", "type": "impacto", "gain": 0.7 },
+      { "scene": "s1", "word": "lenta", "type": "golpe", "gain": 0.6 },
+      { "scene": "s2", "type": "subida", "length": 0.8, "gain": 0.5 },
+      { "scene": "s2", "word": "tres", "type": "golpe", "gain": 0.8 },
+      { "scene": "s3", "word": "traba", "type": "impacto", "gain": 0.7 },
+      { "scene": "s3", "word": "monedas", "type": "campana", "gain": 0.8 },
+      { "scene": "s4", "word": "una", "type": "golpe", "gain": 0.9 },
+      { "scene": "s4", "word": "tuya", "type": "caida", "gain": 0.8 },
+      { "scene": "s5", "type": "paso", "gain": 0.8 },
+      { "scene": "s5", "word": "dos", "type": "impacto", "gain": 0.8 }
+    ],
+    "mute": [{ "scene": "s3", "word": "traba" }]
+  }
+}

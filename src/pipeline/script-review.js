@@ -14,6 +14,7 @@ import { normalizeScriptPlan } from "./scriptwriter.js";
 import { PRESET_IDS } from "./social-presets.js";
 import { wordCount } from "./text.js";
 import { assignScenes, chooseLook } from "./visual/art-director.js";
+import { undress } from "./visual/shot.js";
 import { VIDEO_TYPES } from "./visual/video-types.js";
 
 const BRIEF_FIELDS = new Set(["title", "topic", "bigIdea", "idea", "audience", "goal", "tone", "language", "keyPoints", "points", "context", "contextText", "cta", "format", "preset", "extendedDuration", "showSafeZones", "duration", "style", "videoType", "motionProfile", "theme", "mood", "ctaStyle", "voice", "resolution", "adjustment", "brand", "music", "pronunciation"]);
@@ -26,6 +27,8 @@ const PANELS = new Set(["line-list", "card-deck", "bento-grid", "metrics", "bars
 const SECONDS_PER_CARD = 1.5;
 const WORDS_PER_SECOND = 5;
 const SAME_PANELS = 3;
+// Real recordings every other scene worked up to three times; the series that felt repeated did it four or more.
+const SAME_ALTERNATION = 4;
 // In the scripts that worked, one voice at most used a colon. Spoken Spanish joins with words.
 const NOTE_MARKS = /[:;](?!\d)/g;
 const VOICES_LIKE_NOTES = 3;
@@ -136,6 +139,13 @@ function reviewWhole(plan, note) {
     else close();
   }
   close();
+  for (const [i, scene] of plan.scenes.entries()) {
+    const type = scene.visual?.type;
+    if (!type || plan.scenes[i - 2]?.visual?.type === type) continue;
+    let times = 1;
+    while (plan.scenes[i + times * 2]?.visual?.type === type) times += 1;
+    if (times >= SAME_ALTERNATION) note("improve", "FIXED_ALTERNATION", scene.id, `«${type}» vuelve cada dos escenas, ${times} veces: todo el video tiene el mismo compás.`, "Une dos en una escena más larga donde la acción avance, o quita la pantalla de texto que las separa.");
+  }
   reviewVoices(plan, note);
 }
 
@@ -146,7 +156,8 @@ export const REVIEW_QUESTIONS = [
   "¿Alguna frase, al acortarla, dice más que tus datos? «No inventa imágenes con IA» no es lo mismo que «sin IA».",
 ];
 
-export function reviewScript(rawBrief, rawScript) {
+/** `shot`: the picture comes from plano.js, so only what is said and how it starts is reviewed. */
+export function reviewScript(rawBrief, rawScript, { shot = false } = {}) {
   const notes = [];
   const note = (level, code, scene, message, hint) => notes.push({ level, code, scene, message, hint });
   const source = rawBrief?.brief && typeof rawBrief.brief === "object" ? rawBrief.brief : rawBrief;
@@ -166,7 +177,8 @@ export function reviewScript(rawBrief, rawScript) {
       if (issue.severity === "error") note("fix", issue.code, issue.sceneId, issue.message, "Acórtalo.");
       else if (issue.severity === "warning") note("improve", issue.code, issue.sceneId, issue.message, "");
     }
-    if (usesThemes(brief)) {
+    if (shot) reviewWhole(undress(plan), note);
+    else if (usesThemes(brief)) {
       const look = chooseLook({ brief, plan, history: [] });
       const { plan: dressed } = assignScenes(plan, look, brief);
       const rawScenes = (Array.isArray(rawScript) ? rawScript : rawScript.scenes).filter((scene) => scene && typeof scene === "object");

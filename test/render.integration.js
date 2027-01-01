@@ -82,3 +82,22 @@ test("integración: sin HyperFrames, el respaldo crea los dos tipos de composici
   }
   assert.ok(warnings.some((message) => /HyperFrames no está instalado/.test(message)));
 });
+
+test("integración: el plano continuo se dibuja igual con los dos motores", { timeout: 400000 }, async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "contextreel-integration-"));
+  const shotDir = path.join(dataDir, "plano");
+  fs.mkdirSync(shotDir);
+  fs.writeFileSync(path.join(shotDir, "plano.js"), "export default async (kit) => { await new Promise((done) => setTimeout(done, 300)); return (x, t) => { x.fillStyle = kit.palette.bg; x.fillRect(0, 0, kit.W, kit.H); x.fillStyle = kit.palette.accent; x.fillRect((t / kit.total) * kit.W * 0.8, kit.H * 0.3, kit.W * 0.2, kit.H * 0.4); }; };");
+  const brief = { title: "Plano de prueba", duration: 8, theme: "linear-dark", preset: "instagram-reels" };
+  const script = { scenes: [{ headline: "Uno", voice: "Una caja cruza." }, { headline: "Dos", voice: "Y llega al final." }] };
+  const positions = [];
+  for (const renderer of ["hyperframes", "browser"]) {
+    const runtime = createRuntime({ dataDir, useDotEnv: true, env: { CONTEXTREEL_TTS: "silent", CONTEXTREEL_RENDERER: renderer } });
+    const project = await createVideo(runtime, brief, { projectId: `plano-${renderer}`, script, shotDir });
+    assert.deepEqual([project.shot, project.render.renderer, project.video.ok, project.motion.pauses.length], [true, renderer, true, 0]);
+    assert.equal(project.look, undefined);
+    positions.push(project.motion.movement);
+  }
+  assert.ok(Math.abs(positions[0] - positions[1]) < 0.5, positions.join(" y "));
+  assert.deepEqual(readHistory(createRuntime({ dataDir, env: {} })), []);
+});

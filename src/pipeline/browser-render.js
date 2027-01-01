@@ -19,7 +19,7 @@ const FONTS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "visua
 // The classic engine names these families and expects the renderer to provide them.
 const FALLBACK_FONTS = { Inter: "interClassic.woff2", "JetBrains Mono": "monoText.woff2" };
 const MIME = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
   ".woff2": "font/woff2", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml",
 };
 const MAX_WORKERS = 4;
@@ -171,6 +171,8 @@ async function preparePage(fallbackFonts) {
     const start = Number(host.dataset.start);
     scenes.push({ host, id: host.dataset.compositionId, start, end: start + Number(host.dataset.duration) });
   }
+  // A continuous shot may load images or a 3D library before its timeline exists.
+  await window.__ready;
   const root = document.querySelector("#root[data-composition-id]");
   const timeline = (id) => {
     const found = window.__timelines?.[id];

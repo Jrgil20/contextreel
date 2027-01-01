@@ -6,7 +6,7 @@ Si tu tarea es **hacer un video**, lee solo esta página. No leas `src/`, los ot
 
 1. **Datos.** Usa solo lo que te dieron. Si falta qué contar, para quién o algún dato real, pregunta una vez, con tres preguntas como máximo. No inventes cifras, clientes ni funciones.
 2. **Escribe la historia en tres frases normales**, como se la contarías a un amigo: qué le pasa a alguien, qué hace con esto y qué cambia. Si no interesa así, no lo arreglarán las escenas.
-3. **Divide esa historia en escenas** y escribe `brief.json` y `guion.json`** en una carpeta nueva dentro de `data/`. Lo que no quepa en la historia se queda fuera: no hay que usar todos los datos.
+3. **Divide esa historia en escenas** y escribe `brief.json` y `guion.json` en una carpeta nueva dentro de `data/`. Lo que no quepa en la historia se queda fuera: no hay que usar todos los datos.
 4. **Revisa.** Tarda un segundo y no crea voz ni video:
    ```bash
    pnpm run revisar data/mi-video/brief.json --script data/mi-video/guion.json
@@ -18,7 +18,7 @@ Si tu tarea es **hacer un video**, lee solo esta página. No leas `src/`, los ot
 5. **Crea el video una sola vez**, con el mismo comando cambiando `revisar` por `create`. Espera a que termine sin lanzar otro. Con grabaciones, añade `--media-dir` y su carpeta.
 6. **Para.** Di dónde quedó el MP4, qué avisos dio y qué elegiste por tu cuenta. No hagas otra versión si no te la piden.
 
-Si termina con un MP4, está aprobado, aunque una pasada diga «con hallazgos»: son avisos que no bloquean. El detalle queda en `iterations.json`, en la carpeta del proyecto; míralo solo si te lo piden.
+Si termina con un MP4, está aprobado, aunque una pasada diga «con hallazgos»: son avisos que no bloquean. Un aviso sí importa: **«La imagen se detiene»**. Dilo al final, con el segundo; suele ser un inicio que se para o un cierre demasiado largo. El detalle queda en `iterations.json`, en la carpeta del proyecto; míralo solo si te lo piden.
 
 Si `create` falla, lee el mensaje y corrige eso. Si falla dos veces por lo mismo, detente y cuéntalo.
 
@@ -28,7 +28,10 @@ Si `create` falla, lee el mensaje y corrige eso. Si falla dos veces por lo mismo
 - **Gancho:** una situación, una pregunta o un dato que solo pueda ser de este tema. Titular y voz dicen lo mismo. Escribe tres y elige uno.
 - **Centro:** la acción real: qué entra, qué pasa y qué sale. Una lista de características no es una historia.
 - **Tensión:** un problema al principio y su solución después. Si hay un límite real, dilo.
-- **Final:** una sola acción.
+- **Final:** una sola acción, en una frase corta. Un cierre largo se queda congelado.
+- **Una idea por video.** Si necesitas «además», son dos videos.
+
+¿Te pidieron explícitamente un video más dinámico, con una sola acción que no se corta? Eso no se hace con escenas: lee `docs/PLANO-CONTINUO.md`. Requiere programar el dibujo.
 
 | Flojo | Mejor | Por qué |
 |---|---|---|
@@ -72,7 +75,7 @@ Temas: `brutalist-signal` contundente · `linear-dark` software, oscuro · `swis
 - De 5 a 8 escenas. Palabras habladas en total: como máximo, la duración por 2.
 - `voice`: hasta 12 palabras y 75 caracteres, con punto final. Frases completas, con quién hace qué y unidas con palabras («y», «pero», «si»), no con «:» ni «;». Números en letras.
 - `headline`: hasta 45 caracteres. Puede repetir la voz si es corta; si no, la resume. Lo importante va entre asteriscos.
-- No más de dos paneles de texto seguidos (`line-list`, `card-deck`, `bento-grid`, `metrics`, `bars`, `timeline-flow`, `node-flow`, `split-panel`). Nunca el mismo tipo dos veces seguidas.
+- No más de dos paneles de texto seguidos (`line-list`, `card-deck`, `bento-grid`, `metrics`, `bars`, `timeline-flow`, `node-flow`, `split-panel`). Nunca el mismo tipo dos veces seguidas, ni una grabación cada dos escenas durante todo el video.
 
 | `videoType` | Primera escena | Centro | Última (elige una) |
 |---|---|---|---|

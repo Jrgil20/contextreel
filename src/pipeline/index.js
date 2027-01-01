@@ -24,9 +24,11 @@ import { writeComposition } from "./composition.js";
 import { assignScenes, chooseLook, lookRecord } from "./visual/art-director.js";
 import { loadVoices, RUNTIME_CODE, writeThemed } from "./visual/compose.js";
 import { historyFile, readHistory, recordRender } from "./visual/render-history.js";
+import { shotFiles, undress, writeShot } from "./visual/shot.js";
 import { withThemeControls } from "./visual/theme-coherence.js";
 import { withMotion } from "./visual/motion-profiles.js";
 import { resolveTheme } from "./themes/index.js";
+import { measureMotion, motionIssues } from "./motion-check.js";
 import { checkVideo, renderVideo, RENDERER_LABELS, requireRenderer } from "./renderer.js";
 import { createJobBudget } from "./job.js";
 import {
@@ -99,6 +101,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     fetchImpl = fetch,
     synthesizePlanImpl = synthesizePlan,
     mediaDir,
+    shotDir = null,
     projectId = newProjectId(),
     script = null,
     scriptSource = "script",
@@ -117,6 +120,11 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
   const preset = resolvePreset(brief.preset);
   const format = formatToSpec(brief.format, brief.preset);
   const paths = projectPaths(runtime, projectId);
+  if (shotDir) {
+    // Before deleting or paying for anything.
+    shotFiles(shotDir);
+    if (!usesThemes(brief)) throw new Error("El plano continuo usa la paleta y el ritmo de los temas: quita theme «classic» o baja de 180 s.");
+  }
   if (fs.existsSync(paths.dir)) {
     if (overwrite) fs.rmSync(paths.dir, { recursive: true, force: true });
     else throw new Error(`El proyecto ${projectId} ya existe.`);
@@ -198,12 +206,14 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     let artChanges = [];
     const dress = (value) => {
       if (!themed) return value;
+      if (shotDir) return undress(value);
       const dressed = assignScenes(value, look, brief);
       artChanges = dressed.changes;
       return dressed.plan;
     };
     plan = dress(plan);
-    if (themed) {
+    if (shotDir) emit("info", { message: `Plano continuo: la imagen sale de plano.js. Paleta del tema ${look.theme}.` });
+    else if (themed) {
       emit("info", { message: `Dirección de arte: ${look.videoType} (${look.typeForced ? "elegido en el brief" : "según el texto"}), movimiento ${look.motionProfile}, tema ${look.theme} (${look.automatic ? `automático, tono ${look.mood}` : "elegido en el brief"}), apertura ${look.hookType}, cierre ${look.ctaType}, subtítulos ${look.subtitleStyle}.` });
       for (const message of look.notes) emit("warning", { message });
     }
@@ -362,35 +372,39 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
       if (!warned.has(message)) emit("warning", { message });
       warned.add(message);
     };
-    for (let attempt = 0; attempt < maxVisualPasses; attempt += 1) {
+    // Only its author can correct a drawing made by hand.
+    const visualPasses = shotDir ? 1 : maxVisualPasses;
+    for (let attempt = 0; attempt < visualPasses; attempt += 1) {
       budget.check();
       progress(
         "composicion",
         45 + attempt * 5,
         attempt === 0
           ? "Montando escenas sincronizadas con la voz…"
-          : `Aplicando correcciones y re-verificando la composición (pasada ${attempt + 1}/${maxVisualPasses})…`,
+          : `Aplicando correcciones y re-verificando la composición (pasada ${attempt + 1}/${visualPasses})…`,
       );
       if (themed) theme = withMotion(resolveTheme(look.theme, { brief, highContrast: state.forceHighContrast }), look.motionProfile);
       else palette = computePalette(brief, { highContrast: state.forceHighContrast });
       syncTimelineVisuals(timeline, plan);
       const parts = { brief, plan, timeline, palette, format, preset, state, projectId };
       let written = null;
-      if (themed) {
+      if (shotDir) {
+        hasAudioTrack = (await writeShot(runtime, paths.compositionDir, { brief, timeline, theme, format, projectId, voices, shotDir, sound: script?.sound }, budget.limit(120000))).hasMix;
+      } else if (themed) {
         written = await writeThemed(runtime, paths.compositionDir, { brief, timeline, theme, subtitleStyle: look.subtitleStyle, videoType: look.videoType, format, preset, projectId, voices, mediaDir }, budget.limit(120000));
         hasAudioTrack = written.hasMix;
       } else writeComposition(runtime, paths.compositionDir, parts);
       progress(
         "composicion",
         48 + attempt * 5,
-        `Ejecutando control de calidad${themed ? " (composición, variedad, coherencia del tema y subtítulos)" : ""} · pasada ${attempt + 1}…`,
+        `Ejecutando control de calidad${themed && !shotDir ? " (composición, variedad, coherencia del tema y subtítulos)" : ""} · pasada ${attempt + 1}…`,
       );
       latestCheck = await checkVideo(runtime, paths.compositionDir, budget.limit(240000), { onWarning });
       budget.check();
       if (written) latestCheck.report = withThemeControls(latestCheck.report, { theme, board: written.board, css: written.css, code: `${written.code}\n${RUNTIME_CODE}` });
       writeJsonFile(path.join(paths.reportsDir, `check-${attempt + 1}.json`), latestCheck.report);
       visualEval = normalizeCheckReport(latestCheck.report, preset);
-      const canRetry = attempt < maxVisualPasses - 1;
+      const canRetry = attempt < visualPasses - 1;
       let repair = { state, plan, timeline, changes: [] };
       if (visualEval.totalFindings > 0 && canRetry) {
         repair = planVisualRepairs(visualEval, state, { plan, timeline, brief, format });
@@ -424,7 +438,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     }
     if (!visualEval?.accepted) {
       const failure = visualEval
-        ? `${visualEval.errors} error(es) y ${visualEval.warnings} aviso(s) en el control de calidad tras ${maxVisualPasses} pasada(s).`
+        ? `${visualEval.errors} error(es) y ${visualEval.warnings} aviso(s) en el control de calidad tras ${visualPasses} pasada(s)${shotDir ? `: ${visualEval.findings[0]?.message || "sin detalle"}` : ""}.`
         : "el check no se ejecutó.";
       throw new Error(`Control de calidad de composición falló: ${failure}`);
     }
@@ -479,6 +493,19 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     if (!verification.ok) {
       throw new Error(`El MP4 renderizado no superó la verificación: ${verification.problems.join("; ")}`);
     }
+    let motion = null;
+    try {
+      motion = await measureMotion(runtime, paths.videoFile, { ...budget.limit(120000), scenes: timeline.scenes });
+      const issues = motionIssues(motion);
+      recordIteration({
+        n: iterations.length + 1, stage: "movimiento", stageLabel: "Movimiento del video terminado", passed: issues.length === 0, accepted: true,
+        issues, changes: [], metrics: { movement: motion.movement, still: motion.still, longestStill: motion.longestStill }, at: new Date().toISOString(),
+      });
+      for (const issue of issues) emit("warning", { message: issue.message });
+    } catch (error) {
+      budget.check();
+      emit("warning", { message: cleanError(error) });
+    }
     const posterAt = Math.min(1.1, Math.max(0.25, timeline.totalDuration * 0.25));
     const posterOk = await extractPoster(runtime, paths.videoFile, paths.posterFile, posterAt, budget.limit(60000));
     budget.check();
@@ -532,7 +559,9 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
         llmConfigured: Boolean(runtime.llm.configured),
         label: plan.meta?.writerLabel || runtime.llm.label,
       },
-      ...(look ? { look: { ...lookRecord(look, plan), automatic: look.automatic, mood: look.mood } } : {}),
+      ...(shotDir ? { shot: true } : {}),
+      ...(motion ? { motion } : {}),
+      ...(look && !shotDir ? { look: { ...lookRecord(look, plan), automatic: look.automatic, mood: look.mood } } : {}),
       style: themed ? { id: theme.id, label: theme.label, palette: theme.palette } : {
         id: palette.styleId,
         label: palette.label,
@@ -605,7 +634,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     };
     budget.check();
     writeJsonFile(paths.projectFile, project);
-    if (look) {
+    if (look && !shotDir) {
       try {
         recordRender(runtime, lookRecord(look, plan));
       } catch (error) {

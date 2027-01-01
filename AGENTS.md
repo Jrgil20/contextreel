@@ -3,7 +3,7 @@
 > **¿Solo vas a hacer un video?** Lee `docs/HACER-UN-VIDEO.md` y nada más: ni el resto de este archivo ni `src/`. Lo que sigue es para cambiar el código.
 
 - **Gestor de paquetes:** `pnpm` exclusivamente (no `npm`, `npx` ni `yarn`). El motor es `hyperframes@0.10.46` (pineado).
-- **Pruebas:** `pnpm test` (189 pruebas rápidas) y `pnpm test:integration` (tres renders reales cortos, ~3 min; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
+- **Pruebas:** `pnpm test` (197 pruebas rápidas) y `pnpm test:integration` (renders reales cortos, unos 6 min; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
 - **Diagnóstico:** `pnpm run doctor` comprueba HyperFrames, FFmpeg/FFprobe, Python, Kokoro, SAPI, LLM y rutas. En Windows, FFmpeg/FFprobe suelen definirse en `.env` (`HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH`); `.env` no se versiona.
 - **Arquitectura:** `src/pipeline/index.js` orquesta guion → voz → línea de tiempo → composición → `hyperframes check` → reparación → render → verificación. Los módulos de `src/pipeline/` son funciones puras cuando es posible (especialmente `quality.js`, `composition.js`, `scriptwriter.js`) para poder probarlos sin render.
 - **HiperFrames:**
@@ -17,6 +17,8 @@
 - **Escenas** (`src/pipeline/scenes/`): un archivo por arquetipo con `sanitize`, `derive`, `plan` y `draw` (contrato en `define.js`). `plan` corre en Node y decide posiciones y tiempos. `draw` se copia como texto a la composición: solo puede usar `scene`, `box` y `kit`, sin importar nada. Ningún color ni fuente a mano: `theme_coherence` detiene el video. `derive` solo usa texto del autor; no inventes datos.
 - **Motor visual** (`src/pipeline/visual/`): `art-director.js` elige tema, apertura, cierre y escenas; `director.js` prepara el plan que leen `browser.js` y `music.js`, por eso imagen y sonido coinciden. No midas texto en el navegador: usa `layout.js`, con las medidas reales de las fuentes. Sin `Math.random`.
 - **Tres capas:** `visual/video-types.js` (estructura), `visual/motion-profiles.js` (movimiento) y `themes/` (aspecto). Ninguna conoce a las otras. Una escena nueva declara su `composition` y se añade al menos a un tipo. Después de tocarlas, ejecuta `pnpm run preview-themes --types`, mira las imágenes y pasa `pnpm run check-types` (control real del navegador en las 24 combinaciones, unos 4 min).
+- **Plano continuo** (`visual/shot.js`, `visual/shot-kit.js`): `plano.js` del autor dibuja todo el video. Es código: solo puede llegar por `--shot-dir`, nunca desde brief, guion o API. `shot-kit.js` corre en el navegador como texto; si cambias sus funciones, actualiza la tabla de `docs/PLANO-CONTINUO.md`.
+- **Ritmo** (`motion-check.js`): mide el MP4 terminado y avisa de pausas de 2 s o más; no bloquea.
 - **Motor clásico** (`composition.js`): `theme: "classic"` o más de 180 s.
 - **`pnpm run create`, con `run`:** `pnpm create X` es un comando de pnpm que descarga `create-X` de internet.
 - **Voz:** Kokoro se usa en lote con `scripts/kokoro-batch.py` si el modelo está en `~/.cache/hyperframes/tts/`; si no, se cae a `hyperframes tts` por escena. Después cada clip se normaliza con `loudnorm` a −16 LUFS antes de medir su duración con `ffprobe`.
