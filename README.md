@@ -555,4 +555,4 @@ Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 
 ## 12. Licencia
 
-MIT © 2026 Jesús Gil (Jrgil20) y colaboradores. Ver [`LICENSE`](LICENSE).
+MIT © 2026-2027 Jesús Gil (Jrgil20) y colaboradores. Ver [`LICENSE`](LICENSE).
