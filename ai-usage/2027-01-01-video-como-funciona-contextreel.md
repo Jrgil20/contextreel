@@ -1,7 +1,7 @@
 # AI Usage Report: Primer video "Cómo funciona ContextReel" y costo DeepSeek
 
 - **Fecha**: 2027-01-01
-- **Autor humano responsable**: @Jrgil20 (Jesús Gil)
+- **Autor humano responsable**: @Jrgil20
 - **Herramienta(s)**: OpenCode v2.7.0 (agente `build`) + ContextReel 0.1.0 (HyperFrames 0.10.46, FFmpeg 7.0.2, Kokoro local `ef_dora`)
 - **Modelo(s)**: `opencode-go/deepseek-v4.1-flash` (variante `max`) para guion, configuración, revisión y documentación; voz local Kokoro; sin llamadas a la API de DeepSeek
 - **Proyecto/Contexto**: `contextreel` — video 1 sobre cómo funciona el sistema y registro de costo equivalente de DeepSeek API
@@ -95,7 +95,7 @@ node src/cli.js create examples/como-funciona-contextreel/brief.json \
 El render tardó 1,32× la duración del video (28,50 s).
 
 ### Consumo de la PC
-Telemetría local de BlackBox (`blackboxd`, host `pop-os`, 1 muestra/s, **todo el host**; incluye Chrome, FFmpeg, Node y el resto del sistema, no atribución por proceso). Ventana del pipeline: **14:49:18,836–14:50:30,687 UTC** (72 muestras). Equipo: 8 hilos Intel i5-10310U, 15,2 GB de RAM.
+Telemetría local de BlackBox (`blackboxd`, 1 muestra/s, **todo el host**; incluye Chrome, FFmpeg, Node y el resto del sistema, no atribución por proceso; nombre del host y modelo de CPU omitidos al sanitizar). Ventana del pipeline: **14:49:18,836–14:50:30,687 UTC** (72 muestras). Equipo: 8 hilos, 15,2 GB de RAM.
 
 | Métrica | Pipeline (71,9 s) | Solo render (37,7 s) | 10 min previos (referencia) |
 |---|---:|---:|---:|
@@ -128,7 +128,7 @@ Telemetría local de BlackBox (`blackboxd`, host `pop-os`, 1 muestra/s, **todo e
 | Video | H.264 High, yuv420p, 609.344 bps |
 | Audio | AAC LC estéreo, 48 kHz, 195.698 bps; bitrate total 812.589 bps |
 | Volumen | medio −17,3 dB, pico −1,8 dB |
-| Inicio / fin | 14:49:18,836 → 14:50:30,687 UTC (10:49–10:50 hora local) |
+| Inicio / fin | 14:49:18,836 → 14:50:30,687 UTC |
 | Aspecto | `explainer-breakdown` · `blueprint-tech` · movimiento `terminal-rigid` (automático) · mood `technical` |
 | Apertura / cierre / subtítulos | `split-compare` · `cta` `minimal-handle` · `documentary-bar` |
 | Arquetipos | `split-compare → card-deck → metrics → bento-grid → line-list → statement → cta` (7 distintos) |
