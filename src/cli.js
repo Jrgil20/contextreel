@@ -9,6 +9,7 @@ import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
 import { readSpend, spendFile, summarizeSpend } from "./pipeline/spend.js";
 import { voiceFromFolder } from "./pipeline/tts.js";
+import { formatReview, reviewScript } from "./pipeline/script-review.js";
 import { RENDERER_LABELS } from "./pipeline/renderer.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
 
@@ -111,11 +112,11 @@ export function parseArgv(argv) {
 
 function readBriefJson(file) {
   const abs = path.resolve(file);
-  if (!fs.existsSync(abs)) throw new Error(`No existe el archivo de brief: ${abs}`);
+  if (!fs.existsSync(abs)) throw new Error(`No existe el archivo: ${abs}`);
   try {
     return JSON.parse(fs.readFileSync(abs, "utf8"));
   } catch (error) {
-    throw new Error(`El brief ${abs} no es JSON válido: ${error.message}`);
+    throw new Error(`El archivo ${abs} no es JSON válido: ${error.message}`);
   }
 }
 
@@ -231,6 +232,8 @@ COMANDOS
       --data-dir <dir>        Carpeta de proyectos
       --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
   demo [--dense]              Atajo de create --demo
+  revisar <brief.json> --script <guion.json> [--json]
+                              Revisa el guion en un segundo, sin crear voz ni video
   doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz, guion y presets
   projects                    Lista los videos creados en la carpeta de datos
   gastos [--json]             Peticiones, caracteres, tokens y costo por video y proveedor
@@ -319,6 +322,14 @@ async function main() {
     if (argv.flags.json) console.log(JSON.stringify(result, null, 2));
     else printDoctor(baseRuntime, result, caps.llm.baseUrl);
     if (!caps.engine.ready) process.exitCode = 1;
+    return;
+  }
+
+  if (command === "revisar") {
+    if (!argv._[1] || !argv.options.script) throw new Error("Indica los dos archivos: contextreel revisar brief.json --script guion.json");
+    const review = reviewScript(readBriefJson(argv._[1]), readBriefJson(argv.options.script));
+    console.log(argv.flags.json ? JSON.stringify(review, null, 2) : formatReview(review));
+    if (!review.ok) process.exitCode = 1;
     return;
   }
 

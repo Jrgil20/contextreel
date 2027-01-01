@@ -104,6 +104,16 @@ El modo aislado reduce el alcance de un fallo; no es una máquina virtual. En Wi
 
 `pnpm demo` usa el brief de ejemplo (4 puntos, 20 s, 720×1280, voz Kokoro en español). En una máquina con 4 núcleos el proceso completo tarda ≈ 80 s: guion, voz, dos pasadas de `hyperframes check`, render y verificación.
 
+### Con un agente o un modelo económico
+
+Pídele que lea solo [`docs/HACER-UN-VIDEO.md`](docs/HACER-UN-VIDEO.md). Antes de crear el video, revisa el guion en un segundo, sin gastar voz ni render:
+
+```bash
+pnpm run revisar brief.json --script guion.json
+```
+
+`CORRIGE` señala lo que impediría el video o lo cambiaría sin avisar. `MEJORA` señala lo que suele hacerlo plano o difícil de leer. No juzga si la historia es buena: termina con tres preguntas para quien lo escribe.
+
 ---
 
 ## 3. El estudio web
@@ -401,7 +411,7 @@ Criterios de la rúbrica: Introducción (1,5), Materiales y métodos (8), Result
 ```text
 contextreel/
 ├── src/
-│   ├── cli.js                 # serve · create · demo · doctor · projects
+│   ├── cli.js                 # serve · create · revisar · demo · doctor · projects
 │   ├── server.js              # servidor HTTP local, API, SSE, cola de trabajos, Range
 │   ├── config.js              # .env, rutas de herramientas, detección de capacidades
 │   ├── web/                   # UI sin build: index.html, styles.css, app.js, favicon.svg

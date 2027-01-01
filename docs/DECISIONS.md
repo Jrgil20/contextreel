@@ -71,6 +71,15 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **La voz local se anota al empezar cada pasada.** Si el guion se acorta y se vuelve a leer, cuentan las dos lecturas, porque con una voz de pago se cobrarían las dos.
 - **Una petición rechazada se anota con 0 caracteres.** Se supone que el proveedor no la cobra; [NO VERIFICADO] para cada plan.
 
+## Revisión del guion para modelos económicos (2027-01-01)
+
+- **El ahorro está en leer menos.** En la única medición con DeepSeek, cerca del 97 % de los tokens fueron lecturas de caché y el proceso de video ocupó 72 s de 24 min. Por eso hay una guía de una página y un comando que responde sin voz ni render.
+- **Reglas, no otro modelo.** Son gratis, dan siempre el mismo resultado y dicen qué cambiar.
+- **Solo bloquea lo objetivo.** Lo que el sistema recortaría o cambiaría en silencio es `CORRIGE`. El estilo es `MEJORA`.
+- **No puntúa la historia.** Un número daría una seguridad falsa; se hacen tres preguntas.
+- **`create` no cambia.** La revisión es un paso aparte y los guiones anteriores siguen funcionando.
+- **Umbrales provisionales.** Se ajustaron con nueve guiones del repositorio: los mismos con los que se probaron. Falta medir con guiones nuevos.
+
 ## Reglas comunes de los respaldos (2027-01-01)
 
 - **Lo forzado no se cambia.** Ya valía para voz y render; el guion con LLM forzado usaba el compositor local sin detenerse.
