@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -80,6 +81,28 @@ function resolveExecutable({ envValues = [], names = [], extraCandidates = [], e
   return null;
 }
 
+/** Newest Chrome that HyperFrames downloaded, or the one installed in the system. */
+function resolveChrome(env) {
+  const isWin = process.platform === "win32";
+  const cached = [];
+  const cacheDir = path.join(os.homedir(), ".cache", "hyperframes", "chrome", "chrome-headless-shell");
+  const list = (dir) => {
+    try {
+      return fs.readdirSync(dir).sort((a, b) => b.localeCompare(a, "en", { numeric: true })).map((name) => path.join(dir, name));
+    } catch {
+      return [];
+    }
+  };
+  for (const version of list(cacheDir)) for (const build of list(version)) cached.push(path.join(build, isWin ? "chrome-headless-shell.exe" : "chrome-headless-shell"));
+  const programs = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].filter(Boolean);
+  const installed = isWin
+    ? ["Google\\Chrome\\Application\\chrome.exe", "Microsoft\\Edge\\Application\\msedge.exe"].flatMap((exe) => programs.map((dir) => path.join(dir, exe)))
+    : ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", "/Applications/Chromium.app/Contents/MacOS/Chromium"];
+  const forced = resolveExecutable({ envValues: [env.CONTEXTREEL_CHROME_PATH], names: [], exeNames: [], env });
+  if (forced || cleanPathValue(env.CONTEXTREEL_CHROME_PATH)) return forced;
+  return cached.find(isFile) || resolveExecutable({ envValues: [], names: isWin ? [] : ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"], exeNames: [], extraCandidates: installed, env });
+}
+
 export function resolveTools(env = process.env, options = {}) {
   const isWin = process.platform === "win32";
   const ffmpegExe = isWin ? "ffmpeg.exe" : "ffmpeg";
@@ -152,6 +175,13 @@ export function resolveTools(env = process.env, options = {}) {
   } catch {
     // HyperFrames missing: doctor reports it.
   }
+  if (!gsapPath) {
+    try {
+      gsapPath = require.resolve("gsap/dist/gsap.min.js");
+    } catch {
+      // doctor reports it.
+    }
+  }
 
   return {
     ffmpegPath,
@@ -162,6 +192,7 @@ export function resolveTools(env = process.env, options = {}) {
     hyperframesCli,
     hyperframesVersion,
     gsapPath,
+    chromePath: resolveChrome(env),
   };
 }
 
@@ -194,6 +225,13 @@ export function resolveLlmConfig(env = process.env) {
   };
 }
 
+/** A typo must not pick a different renderer without saying so. */
+export function resolveRenderer(value) {
+  const clean = cleanPathValue(value).toLowerCase() || "auto";
+  if (!["auto", "hyperframes", "browser"].includes(clean)) throw new Error("El motor de render debe ser auto, hyperframes o browser (CONTEXTREEL_RENDERER o --renderer).");
+  return clean;
+}
+
 export function createRuntime({ dataDir, env = {}, useDotEnv = true, tools } = {}) {
   const mergedEnv = { ...process.env };
   if (useDotEnv) loadEnvFile(path.join(ROOT_DIR, ".env"), mergedEnv);
@@ -211,6 +249,7 @@ export function createRuntime({ dataDir, env = {}, useDotEnv = true, tools } = {
     dataDir: resolvedDataDir,
     tools: resolvedTools,
     llm: resolveLlmConfig(mergedEnv),
+    rendererPreference: resolveRenderer(mergedEnv.CONTEXTREEL_RENDERER),
     ttsPreference: String(mergedEnv.CONTEXTREEL_TTS || "auto").toLowerCase(),
     version: pkg.version || "0.0.0",
     _capabilities: null,
@@ -311,13 +350,19 @@ export async function detectCapabilities(runtime, { refresh = false, probeTts = 
   if (runtime._capabilities && !refresh) return runtime._capabilities;
   const env = runtime.env;
   const tools = runtime.tools;
+  const renderers = { hyperframes: Boolean(tools.hyperframesCli), browser: Boolean(tools.chromePath && tools.gsapPath) };
+  const rendererPreference = runtime.rendererPreference || "auto";
+  const renderer = rendererPreference !== "auto" ? rendererPreference : renderers.hyperframes || !renderers.browser ? "hyperframes" : "browser";
   const engine = {
+    renderer,
+    rendererPreference,
+    renderers,
     hyperframes: Boolean(tools.hyperframesCli),
     hyperframesVersion: tools.hyperframesVersion,
     gsap: Boolean(tools.gsapPath),
     ffmpeg: tools.ffmpegPath,
     ffprobe: tools.ffprobePath,
-    ready: Boolean(tools.hyperframesCli && tools.ffmpegPath && tools.ffprobePath),
+    ready: Boolean(renderers[renderer] && tools.ffmpegPath && tools.ffprobePath),
   };
 
   const elevenlabsKey = cleanPathValue(env.ELEVENLABS_API_KEY);

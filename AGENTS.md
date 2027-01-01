@@ -1,7 +1,7 @@
 # ContextReel — notas para agentes
 
 - **Gestor de paquetes:** `pnpm` exclusivamente (no `npm`, `npx` ni `yarn`). El motor es `hyperframes@0.10.46` (pineado).
-- **Pruebas:** `pnpm test` (168 pruebas rápidas) y `pnpm test:integration` (dos renders reales cortos, ~2 min; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
+- **Pruebas:** `pnpm test` (180 pruebas rápidas) y `pnpm test:integration` (tres renders reales cortos, ~3 min; no lo ejecutes en paralelo con otro render porque HyperFrames serializa los renders con un lock). Antes de afirmar que algo funciona, ejecuta la prueba o el comando y muestra la salida.
 - **Diagnóstico:** `pnpm run doctor` comprueba HyperFrames, FFmpeg/FFprobe, Python, Kokoro, SAPI, LLM y rutas. En Windows, FFmpeg/FFprobe suelen definirse en `.env` (`HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH`); `.env` no se versiona.
 - **Arquitectura:** `src/pipeline/index.js` orquesta guion → voz → línea de tiempo → composición → `hyperframes check` → reparación → render → verificación. Los módulos de `src/pipeline/` son funciones puras cuando es posible (especialmente `quality.js`, `composition.js`, `scriptwriter.js`) para poder probarlos sin render.
 - **HiperFrames:**
@@ -10,6 +10,7 @@
   - GSAP se copia de `node_modules/hyperframes/dist/vendor/npm/gsap@*/dist/gsap.min.js` a `assets/gsap.min.js`; no se usa CDN ni Google Fonts.
   - `check --json --no-cache --samples 9` devuelve `lint`, `runtime`, `layout`, `motion`, `contrast`, `craft`, `audio`. Los warnings de `craft/line_unread` se corrigen ampliando la permanencia de la escena (no cambiando la voz).
   - En subtítulos por fragmentos se usa `tl.set(..., {visibility, opacity}, t)` para ocultar/mostrar sin solapar dos fragmentos; el layout ignora los ocultos.
+- **Render** (`renderer.js`): HyperFrames por defecto; `browser-render.js` es el respaldo y lee las mismas composiciones. Si cambias cómo se monta una composición, compara los dos motores fotograma a fotograma. GSAP ignora `seek(0)` cuando ya está en 0: por eso el respaldo nunca pide menos de 0,001 s.
 - **Temas** (`src/pipeline/themes/`): un archivo por tema. `defineTheme` rechaza al arrancar cualquier token que falte, sobre o no cumpla WCAG AA. Para añadir uno, créalo, regístralo en `index.js` y mira `pnpm run preview-themes --all --theme <id>`. Fuentes nuevas: `scripts/build-fonts.py`.
 - **Escenas** (`src/pipeline/scenes/`): un archivo por arquetipo con `sanitize`, `derive`, `plan` y `draw` (contrato en `define.js`). `plan` corre en Node y decide posiciones y tiempos. `draw` se copia como texto a la composición: solo puede usar `scene`, `box` y `kit`, sin importar nada. Ningún color ni fuente a mano: `theme_coherence` detiene el video. `derive` solo usa texto del autor; no inventes datos.
 - **Motor visual** (`src/pipeline/visual/`): `art-director.js` elige tema, apertura, cierre y escenas; `director.js` prepara el plan que leen `browser.js` y `music.js`, por eso imagen y sonido coinciden. No midas texto en el navegador: usa `layout.js`, con las medidas reales de las fuentes. Sin `Math.random`.

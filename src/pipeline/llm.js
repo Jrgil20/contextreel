@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { MOTION_IDS, THEME_IDS, VIDEO_TYPE_IDS } from "./options.js";
 import { readCappedBody, readErrorDetail, readLimit, remoteError } from "./http.js";
 
@@ -141,17 +142,25 @@ async function callChatCompletions(runtime, messages, fetchImpl, signal, maxToke
   return content;
 }
 
-export async function requestLlmPlan(runtime, brief, format, { fetchImpl = fetch, onEvent, signal } = {}) {
+export async function requestLlmPlan(runtime, brief, format, { fetchImpl = fetch, onEvent, signal, retryDelayMs = 1500 } = {}) {
   const timeout = AbortSignal.timeout(60000);
   const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const maxTokens = readLimit(runtime, "CONTEXTREEL_LLM_MAX_TOKENS", 2048, 8192);
   const baseMessages = buildLlmMessages(brief, format);
   let messages = baseMessages;
+  let retried = false;
   // Reserve one equally bounded completion for a possible JSON correction.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let content;
     try {
-      content = await callChatCompletions(runtime, messages, fetchImpl, deadline, maxTokens);
+      const ask = () => callChatCompletions(runtime, messages, fetchImpl, deadline, maxTokens);
+      content = await ask().catch(async (error) => {
+        // A busy server often answers a moment later. Anything else would fail the same way again.
+        if (retried || !(error.status === 429 || error.status >= 500)) throw error;
+        retried = true;
+        await delay(retryDelayMs, undefined, { signal: deadline });
+        return ask();
+      });
     } catch (error) {
       // Network/auth/quota errors are not fixed by retrying with a different prompt.
       throw remoteError(runtime, error);

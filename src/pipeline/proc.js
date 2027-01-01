@@ -242,6 +242,49 @@ export function runCommand(command, args = [], options = {}) {
   });
 }
 
+/**
+ * Long-lived child whose pipes the caller uses directly. It gets the same process-group cleanup as
+ * `runCommand`; aborting `signal` kills the whole tree. `done` resolves with the exit code.
+ */
+export function startProcess(command, args, { env, stdio, signal } = {}) {
+  const child = spawn(command, args, { env, stdio, windowsHide: true, detached: !IS_WINDOWS });
+  if (child.pid) track(child);
+  let stderr = "";
+  child.stderr?.on("data", (data) => {
+    stderr = (stderr + data).slice(-8192);
+  });
+  const kill = () => {
+    signalTree(child, "SIGKILL");
+    if (IS_WINDOWS) child.kill("SIGKILL");
+  };
+  const done = new Promise((resolve) => {
+    const finish = (code) => {
+      signal?.removeEventListener("abort", kill);
+      untrack(child);
+      resolve(code);
+    };
+    child.on("error", (error) => {
+      stderr ||= String(error.message || error);
+      if (!child.pid) finish(-1);
+    });
+    child.on("exit", (code) => {
+      signalTree(child, "SIGKILL"); // helpers left behind in the group
+      finish(code ?? -1);
+    });
+  });
+  if (signal?.aborted) kill();
+  else signal?.addEventListener("abort", kill, { once: true });
+  return {
+    child,
+    done,
+    stderr: () => stderr,
+    stop() {
+      if (child.exitCode === null && child.signalCode === null) kill();
+      return done;
+    },
+  };
+}
+
 /** Extract the last JSON object/array printed somewhere in text (handles log lines before JSON). */
 export function extractLastJson(text) {
   const source = String(text || "");

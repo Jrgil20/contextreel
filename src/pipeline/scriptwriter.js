@@ -666,12 +666,17 @@ export async function writePlan(brief, runtime, options = {}) {
       source: options.scriptSource || "script",
     });
   }
+  const forced = runtime.llm?.scriptwriterMode === "llm" && options.useLlm !== false;
+  if (forced && !runtime.llm.configured) {
+    throw new Error("El guion con LLM está forzado (CONTEXTREEL_SCRIPTWRITER=llm), pero falta su dirección, modelo o clave.");
+  }
   if (runtime.llm?.configured && options.useLlm !== false) {
     try {
       const raw = await requestLlmPlan(runtime, brief, fmt, {
         fetchImpl: options.fetchImpl,
         onEvent: options.onEvent,
         signal: options.signal,
+        retryDelayMs: options.retryDelayMs,
       });
       const plan = normalizeLlmPlan(raw, brief, fmt);
       plan.meta.model = runtime.llm.model;
@@ -679,6 +684,7 @@ export async function writePlan(brief, runtime, options = {}) {
       return plan;
     } catch (error) {
       options.signal?.throwIfAborted();
+      if (forced) throw new Error(`El guion con LLM está forzado (CONTEXTREEL_SCRIPTWRITER=llm) y falló: ${error.message}`);
       if (typeof options.onEvent === "function") {
         options.onEvent({
           type: "warning",

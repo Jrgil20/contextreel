@@ -66,6 +66,7 @@ export async function probeMedia(runtime, file, { signal, timeoutMs = 30000 } = 
     fps,
     videoCodec: videoStream?.codec_name ?? null,
     audioCodec: audioStream?.codec_name ?? null,
+    audioChannels: audioStream?.channels ?? null,
     hasVideo: Boolean(videoStream),
     hasAudio: Boolean(audioStream),
   };

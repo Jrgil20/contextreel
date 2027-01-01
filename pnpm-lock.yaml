@@ -188,6 +188,9 @@ importers:
 
   .:
     dependencies:
+      gsap:
+        specifier: 3.15.0
+        version: 3.15.0
       hyperframes:
         specifier: 0.10.46
         version: 0.10.46
@@ -661,6 +664,9 @@ packages:
   giget@3.3.2:
     resolution: {integrity: sha512-QvDrtEcSjwEUx0vzeY8TINwz3PVwAKs0xHYtHGSZfQ3V3ZMtUFFzW+ecUB4zB6a2ffHbXclNDafr/p/Z/kMUag==}
     hasBin: true
+
+  gsap@3.15.0:
+    resolution: {integrity: sha512-dMW4CWBTUK1AEEDeZc1g4xpPGIrSf9fJF960qbTZmN/QwZIWY5wgliS6JWl9/25fpTGJrMRtSjGtOmPnfjZB+A==}
 
   hono@4.13.27:
     resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
@@ -1151,6 +1157,8 @@ snapshots:
   get-east-asian-width@1.7.0: {}
 
   giget@3.3.2: {}
+
+  gsap@3.15.0: {}
 
   hono@4.13.27: {}
 

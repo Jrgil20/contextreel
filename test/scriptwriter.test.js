@@ -247,6 +247,25 @@ test("writePlan cae al compositor local si el LLM falla", async () => {
   assert.ok(events.some((event) => event.type === "warning"));
 });
 
+test("writePlan: un LLM forzado se detiene en vez de usar el compositor local", async () => {
+  const brief = normalizeBrief(DEMO_BRIEF);
+  const llm = { configured: true, scriptwriterMode: "llm", label: "LLM (mock)", model: "m", baseUrl: "https://example.test/v1", apiKey: "k" };
+  const fetchImpl = async () => new Response("no", { status: 401 });
+  await assert.rejects(writePlan(brief, { llm, env: {}, tools: {} }, { fetchImpl }), /forzado.*401/);
+  await assert.rejects(writePlan(brief, { llm: { ...llm, configured: false }, env: {}, tools: {} }, { fetchImpl }), /falta su dirección/);
+  assert.equal((await writePlan(brief, { llm, env: {}, tools: {} }, { fetchImpl, useLlm: false })).meta.writer, "offline");
+});
+
+test("writePlan: un servidor ocupado se reintenta una vez; una clave incorrecta, ninguna", async () => {
+  const brief = normalizeBrief(DEMO_BRIEF);
+  const runtime = { llm: { configured: true, scriptwriterMode: "auto", label: "LLM (mock)", model: "m", baseUrl: "https://example.test/v1", apiKey: "k" }, env: {}, tools: {} };
+  for (const [status, expected] of [[503, 2], [429, 2], [401, 1]]) {
+    let calls = 0;
+    const plan = await writePlan(brief, runtime, { retryDelayMs: 1, fetchImpl: async () => { calls += 1; return new Response("no", { status }); } });
+    assert.deepEqual([calls, plan.meta.writer], [expected, "offline"], String(status));
+  }
+});
+
 test("normalizeLlmPlan rechaza planes incompletos", () => {
   const brief = normalizeBrief(DEMO_BRIEF);
   assert.throws(() => normalizeLlmPlan({ scenes: [] }, brief, fmtPortrait), /al menos 3 escenas/);

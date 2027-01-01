@@ -29,6 +29,8 @@ FONTS = {
     "plexMono": ("ibmplexmono/IBMPlexMono-Medium.ttf", {}),
     "saira": ("sairasemicondensed/SairaSemiCondensed-SemiBold.ttf", {}),
 }
+# The classic engine uses every weight of Inter. HyperFrames brings its own; the backup renderer uses this one.
+VARIABLE = {"interClassic": ("inter/Inter[opsz,wght].ttf", {"opsz": 14, "wght": (400, 900)})}
 CHARS = [*range(0x20, 0x7F), *range(0xA0, 0x180), *map(ord, "–—‘’“”•…€™←↑→↓✓×−")]
 
 
@@ -39,10 +41,14 @@ def fetch(path):
 
 metrics = {}
 OUT.mkdir(parents=True, exist_ok=True)
-for name, (path, axes) in FONTS.items():
+for name, (path, axes) in {**FONTS, **VARIABLE}.items():
     font = TTFont(io.BytesIO(fetch(path)))
     if "fvar" in font:
         font = instancer.instantiateVariableFont(font, axes)
+        # Reload it: the subsetter needs the remaining variations already packed.
+        packed = io.BytesIO()
+        font.save(packed)
+        font = TTFont(io.BytesIO(packed.getvalue()))
     options = subset.Options(layout_features=[], flavor="woff2", notdef_outline=True)
     tool = subset.Subsetter(options)
     tool.populate(unicodes=CHARS)
@@ -50,6 +56,8 @@ for name, (path, axes) in FONTS.items():
     font.flavor = "woff2"
     font.save(OUT / f"{name}.woff2")
     (OUT / f"{path.split(chr(47))[0]}-OFL.txt").write_bytes(fetch(path.split("/")[0] + "/OFL.txt"))
+    if name in VARIABLE:
+        continue  # laid out by the browser, never measured
     upm = font["head"].unitsPerEm
     typo = font["OS/2"].fsSelection & 128
     asc = (font["OS/2"].sTypoAscender if typo else font["hhea"].ascent) / upm

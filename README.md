@@ -324,12 +324,27 @@ Tras sintetizar, **cada clip se normaliza con FFmpeg a −16 LUFS y −1.5 dBTP*
 ### 5.2 Composición HyperFrames
 
 - Composición raíz `index.html` + una **sub-composición por escena** (`compositions/sN.html`), con `data-start`, `data-duration` y línea de tiempo GSAP pausada registrada en `window.__timelines`. Esto mantiene el `lint` de HyperFrames limpio y permite editar/inspeccionar cada escena por separado.
-- **GSAP se copia del paquete HyperFrames** a `assets/gsap.min.js`: cero CDN, cero peticiones de red durante el render.
+- **GSAP se copia del paquete HyperFrames** (o del paquete `gsap`, si HyperFrames falta) a `assets/gsap.min.js`: cero CDN, cero peticiones de red durante el render.
 - Fuentes del sistema (`Inter` empaquetada por HyperFrames como respaldo), sin `@import` remoto.
 - Zonas seguras para TikTok/Reels/Shorts en 9:16; `data-layout-ignore` solo en el fondo decorativo.
 - Subtítulo único cuando la locución es corta; subtítulos por fragmentos con `visibility`/`opacity` controladas por GSAP cuando es larga.
 - **Render:** `hyperframes render --format mp4 --fps 30 --quality looks`; en 1080p añade `--resolution` según el formato (portrait / 1080p / 1080p-square). La salida es H.264 + AAC.
+- **Render de respaldo:** si HyperFrames falta o falla, las mismas composiciones se dibujan con un Chrome local y FFmpeg (ver 5.2.1).
 - **Verificación:** `ffprobe` comprueba tamaño, códec de video, dimensiones, duración (±3 %) y pista de audio; se extrae una portada JPG del primer tramo.
+
+#### 5.2.1 Motores de render
+
+Orden automático (`CONTEXTREEL_RENDERER=auto`): **HyperFrames → navegador local**. El cambio deja un aviso y `project.json` guarda en `render` qué motor se usó.
+
+| Motor | Requisitos | Notas |
+| --- | --- | --- |
+| `hyperframes` | `pnpm install` | Por defecto. Si se fuerza, no se cambia por otro. |
+| `browser` | Chrome, Edge o Chromium, y FFmpeg | Respaldo. Usa primero el Chrome que descargó HyperFrames y después el del sistema; `CONTEXTREEL_CHROME_PATH` indica otro. No abre puertos y solo puede leer los archivos de la composición. |
+
+- Cada video anota en `fallbacks` de `project.json` qué partes usaron un respaldo y por qué; la terminal y el estudio también lo muestran.
+- Para un video: `pnpm run create brief.json --renderer browser`. Para todos: `CONTEXTREEL_RENDERER=browser` en `.env`.
+- **El control de calidad completo sigue siendo de HyperFrames**, también al forzar `browser`. Si HyperFrames no está o no logra ejecutarlo, queda uno básico: errores de la página y textos cortados por el borde, más los controles propios de los temas. No mide contraste, tiempo de lectura ni márgenes.
+- Los dos motores no dan archivos idénticos. El motor clásico se ve algo distinto porque cada uno trae su propia versión de Inter.
 
 ### 5.3 Presets de redes sociales con Safe Zones (`2026-Q4`)
 
@@ -403,7 +418,9 @@ contextreel/
 │       ├── themes/            # 6 temas (tokens) y su validador
 │       ├── scenes/            # un archivo por arquetipo de escena
 │       ├── visual/            # director de arte, plan, ajuste de texto, sincronía, música, animación y controles
+│       ├── renderer.js        # elige motor de render y pasa al respaldo
 │       ├── hyperframes.js     # invocaciones check / render / doctor
+│       ├── browser-render.js  # respaldo: Chrome + FFmpeg
 │       ├── proc.js            # ejecución de procesos y parseo de JSON
 │       ├── store.js           # persistencia de proyectos
 │       └── index.js           # orquestador del pipeline y bucle de auto-revisión
@@ -446,9 +463,11 @@ output/poster.jpg
 | `HYPERFRAMES_FFMPEG_PATH`, `HYPERFRAMES_FFPROBE_PATH` | Rutas explícitas de FFmpeg/FFprobe. |
 | `CONTEXTREEL_DATA_DIR` | Carpeta de proyectos (por defecto `./data`). |
 | `CONTEXTREEL_PORT`, `CONTEXTREEL_HOST` | Puerto (4317) e interfaz (127.0.0.1) del servidor. |
+| `CONTEXTREEL_RENDERER` | `auto` (defecto), `hyperframes` o `browser`. |
+| `CONTEXTREEL_CHROME_PATH` | Chrome, Edge o Chromium para el render de respaldo. |
 | `CONTEXTREEL_TTS` | `auto` (defecto), `elevenlabs`, `kokoro`, `sapi` o `silent`. Si se fuerza un motor no disponible, el pipeline falla con mensaje claro. |
 | `CONTEXTREEL_TTS_SPEED` | Velocidad de Kokoro, 0.7–1.25 (1.0 por defecto; 0.95 usada en el video académico). |
-| `CONTEXTREEL_SCRIPTWRITER` | `auto` (defecto), `llm` u `offline`. |
+| `CONTEXTREEL_SCRIPTWRITER` | `auto` (defecto), `llm` u `offline`. Con `llm`, si el modelo falta o falla, el video se detiene en vez de usar el compositor local. |
 | `CONTEXTREEL_LLM_BASE_URL`, `CONTEXTREEL_LLM_MODEL`, `CONTEXTREEL_LLM_API_KEY` | Endpoint compatible con OpenAI para el guion. |
 | `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` | Atajos para configurar el LLM; `DEEPSEEK_API_KEY` asume `https://api.deepseek.com/v1` y `deepseek-chat`. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID` | Voz ElevenLabs. |

@@ -68,7 +68,7 @@ site="$(python3 -c 'import site; print(site.getusersitepackages())' 2>/dev/null 
 if [ -n "$site" ] && [ -d "$site" ]; then args+=(--ro-bind "$site" "$BOX${site#"$HOME"}"); fi
 
 # Settings that are not secrets.
-for name in CONTEXTREEL_TTS CONTEXTREEL_TTS_SPEED CONTEXTREEL_JOB_TIMEOUT_MS CONTEXTREEL_LOCAL_TTS_MAX_CHARS CONTEXTREEL_PORT; do
+for name in CONTEXTREEL_RENDERER CONTEXTREEL_TTS CONTEXTREEL_TTS_SPEED CONTEXTREEL_JOB_TIMEOUT_MS CONTEXTREEL_LOCAL_TTS_MAX_CHARS CONTEXTREEL_PORT; do
   if [ -n "${!name:-}" ]; then args+=(--setenv "$name" "${!name}"); fi
 done
 if [ "$RED" = 1 ]; then
