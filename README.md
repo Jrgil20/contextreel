@@ -188,6 +188,7 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
 - `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm run create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
 - `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el tema `brutalist-signal` (sección 4.3).
+- `docs/PRODUCCION-SERIE-REPOS.md` reúne tiempos, fallas, método y gastos de una serie de seis Reels.
 - `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
 - `examples/articulo-discord/` contiene el brief y el guion reales del video académico del caso Tekhné (ver sección 6).
