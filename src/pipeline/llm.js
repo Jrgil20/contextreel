@@ -124,14 +124,18 @@ async function callChatCompletions(runtime, messages, fetchImpl, signal, maxToke
     error.status = res.status;
     throw error;
   }
-  const bytes = await readCappedBody(res, maxBytes, signal);
   let data;
   try {
-    data = JSON.parse(bytes.toString("utf8"));
-  } catch {
-    throw new Error("El LLM no devolvió una respuesta JSON válida.");
+    const bytes = await readCappedBody(res, maxBytes, signal);
+    try {
+      data = JSON.parse(bytes.toString("utf8"));
+    } catch {
+      throw new Error("El LLM no devolvió una respuesta JSON válida.");
+    }
+  } finally {
+    // Answered with status 200, so it may be billed even if it cannot be used.
+    runtime.onSpend?.({ kind: "guion", provider: runtime.llm.label, model, inputTokens: data?.usage?.prompt_tokens, outputTokens: data?.usage?.completion_tokens });
   }
-  runtime.onSpend?.({ kind: "guion", provider: runtime.llm.label, model, inputTokens: data?.usage?.prompt_tokens, outputTokens: data?.usage?.completion_tokens });
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content) throw new Error("El LLM devolvió una respuesta vacía.");
   return content;

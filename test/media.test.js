@@ -25,6 +25,14 @@ test("grabaciones: sin carpeta o sin archivo, el error dice qué falta", async (
   assert.deepEqual(await prepareMedia({}, folder(), { timeline: { scenes: [{ id: "s1", visual: { type: "statement" } }] }, format: {} }), {});
 });
 
+test("grabaciones: un enlace hacia fuera de la carpeta no se sigue", { skip: process.platform === "win32" }, async () => {
+  const dir = folder();
+  const secret = path.join(folder(), "privado.mp4");
+  fs.writeFileSync(secret, "x");
+  fs.symlinkSync(secret, path.join(dir, "app.mp4"));
+  await assert.rejects(prepareMedia({ tools: {}, env: {} }, folder(), { timeline, mediaDir: dir, format: { width: 1080, height: 1920 } }), /los enlaces a otras rutas no se siguen/);
+});
+
 test("grabaciones: el modo automático nunca las propone", () => {
   for (const id of ["demo", "footage"]) {
     assert.equal(SCENES[id].derive({ headline: "Demo de la app", voice: "Mira la demo." }, {}), null);

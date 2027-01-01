@@ -19,8 +19,11 @@ export async function prepareMedia(runtime, compositionDir, { timeline, mediaDir
     const clip = scene.visual?.clip;
     if (!clip) continue;
     if (!mediaDir) throw new Error(`La escena ${scene.id} usa la grabación «${clip}»: indica su carpeta con --media-dir.`);
-    const file = path.join(mediaDir, path.basename(clip));
-    if (!fs.existsSync(file)) throw new Error(`No existe la grabación «${clip}» en ${mediaDir}.`);
+    const link = path.join(mediaDir, path.basename(clip));
+    if (!fs.existsSync(link)) throw new Error(`No existe la grabación «${clip}» en ${mediaDir}.`);
+    // A folder received from someone else may hold links to private files.
+    const file = fs.realpathSync(link);
+    if (path.dirname(file) !== fs.realpathSync(mediaDir) || !fs.statSync(file).isFile()) throw new Error(`La grabación «${clip}» no es un archivo de la carpeta indicada: los enlaces a otras rutas no se siguen.`);
     const run = (tool, args) => runCommand(tool, ["-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe", ...args], { env: childEnv(runtime), timeoutMs: 120000, ...limits });
     const probe = await run(runtime.tools.ffprobePath, ["-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file]);
     let info = null;

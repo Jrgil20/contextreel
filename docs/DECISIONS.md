@@ -63,11 +63,12 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 ## Grabaciones reales y registro de gastos
 
 - **Las grabaciones se convierten en imágenes antes del render** (15 por segundo). Así cada fotograma depende solo del tiempo y el navegador no tiene que buscar dentro de un video.
-- **La carpeta se indica con `--media-dir` y el guion solo lleva el nombre del archivo:** un guion ajeno no puede leer otras rutas.
+- **La carpeta se indica con `--media-dir` y el guion solo lleva el nombre del archivo:** un guion ajeno no puede leer otras rutas. Tampoco se siguen enlaces simbólicos hacia fuera de la carpeta.
 - **Las escenas con grabación no llevan caja de subtítulos.** Taparía lo que se muestra; el titular lleva el mensaje, así que conviene que diga casi lo mismo que la voz.
 - **`demo` puede bajar hasta la zona de los botones de Instagram.** Con el margen completo la grabación quedaba ilegible. Lo importante debe ir en sus dos tercios superiores.
 - **No se inventan grabaciones.** El modo automático no las propone; sin la carpeta, el video se detiene con un mensaje.
 - **El costo se calcula con precios del usuario.** Un precio fijo en el código quedaría viejo sin avisar. Lo desconocido es `null`, no cero.
+- **La voz local se anota al empezar cada pasada.** Si el guion se acorta y se vuelve a leer, cuentan las dos lecturas, porque con una voz de pago se cobrarían las dos.
 - **Una petición rechazada se anota con 0 caracteres.** Se supone que el proveedor no la cobra; [NO VERIFICADO] para cada plan.
 
 ## Límites conocidos

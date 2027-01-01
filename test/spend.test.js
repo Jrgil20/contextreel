@@ -3,6 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { formatToSpec, normalizeBrief } from "../src/pipeline/brief.js";
+import { requestLlmPlan } from "../src/pipeline/llm.js";
 import { readSpend, recordSpend, spendFile, summarizeSpend } from "../src/pipeline/spend.js";
 
 const sandbox = (env = {}) => ({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "cr-gastos-")), env: { ELEVENLABS_API_KEY: "sk_secreta", ...env } });
@@ -32,6 +34,14 @@ test("gastos: no guarda claves ni textos y una línea dañada no impide leer el 
   recordSpend(runtime, { project: "b", kind: "voz", provider: "ElevenLabs", chars: 10 });
   assert.doesNotMatch(fs.readFileSync(spendFile(runtime), "utf8"), /secreta|hola/);
   assert.equal(readSpend(runtime).length, 2);
+});
+
+test("gastos: una respuesta 200 que no es JSON queda anotada una vez", async () => {
+  const spent = [];
+  const runtime = { env: {}, llm: { baseUrl: "http://127.0.0.1:1", model: "m", label: "LLM" }, onSpend: (entry) => spent.push(entry) };
+  const brief = normalizeBrief({ title: "Prueba" });
+  await assert.rejects(requestLlmPlan(runtime, brief, formatToSpec(brief.format, brief.preset), { fetchImpl: async () => new Response("<html>") }), /JSON válida/);
+  assert.equal(spent.length, 1);
 });
 
 test("gastos: si no se puede escribir, el video sigue", () => {
