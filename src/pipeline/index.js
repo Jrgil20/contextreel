@@ -374,7 +374,8 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
       if (!warned.has(message)) emit("warning", { message });
       warned.add(message);
     };
-    if (listen && Object.keys(voices).length) {
+    if (listen && !Object.keys(voices).length) onWarning("--listen no se aplicó: hace falta voz y un video con tema o plano continuo.");
+    else if (listen) {
       emit("info", { message: "Escuchando la voz para medir cada palabra…" });
       const measured = await listenVoices(runtime, timeline, voices, { language: brief.language === "en" ? "en" : "es", onWarning, budget });
       if (measured) emit("info", { message: `Palabras medidas en ${measured} de ${timeline.scenes.length} escenas.` });

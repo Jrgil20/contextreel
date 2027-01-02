@@ -2,26 +2,39 @@ import fs from "node:fs";
 import path from "node:path";
 import { childEnv } from "../../config.js";
 import { runCommand } from "../proc.js";
-import { plain, voiceOnsets } from "./voice-sync.js";
+import { plain, voicePauses } from "./voice-sync.js";
 
-const SNAP = 0.3; // Seconds. Whisper often starts a word inside the pause before it.
+const MODELS = ["small", "medium"]; // The ones tried and credited.
+const EARLY = 0.08; // Seconds. A word heard this little before a pause belongs after it.
+const LATE = 0.3; // Seconds. A word heard later than this after the sound returns is another word.
+const SHORTEST = 0.05; // Seconds between the starts of two words.
 
-/** Longest common sequence: the index of the heard word for each written word, or -1. */
+/**
+ * The heard word for each written word, or -1: the pairing with more words, and between equal ones the
+ * one with more words in a row. «Ese lo tumba. El que» heard as «es el otumba, el que» keeps «el que».
+ */
 function matchWords(written, heard) {
-  const size = Array.from({ length: written.length + 1 }, () => new Uint16Array(heard.length + 1));
+  const table = () => Array.from({ length: written.length + 2 }, () => new Float32Array(heard.length + 2));
+  const best = table();
+  const pair = table();
   for (let i = written.length - 1; i >= 0; i -= 1) {
     for (let j = heard.length - 1; j >= 0; j -= 1) {
-      size[i][j] = written[i] === heard[j] ? size[i + 1][j + 1] + 1 : Math.max(size[i + 1][j], size[i][j + 1]);
+      if (written[i] === heard[j]) pair[i][j] = 1 + Math.max(best[i + 1][j + 1], pair[i + 1][j + 1] ? pair[i + 1][j + 1] + 0.01 : 0);
+      best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], pair[i][j]);
     }
   }
   const out = written.map(() => -1);
-  for (let i = 0, j = 0; i < written.length && j < heard.length; ) {
-    if (written[i] === heard[j]) {
+  for (let i = 0, j = 0, row = false; i < written.length && j < heard.length; ) {
+    if (pair[i][j] && (pair[i][j] >= best[i][j] || (row && pair[i][j] + 0.01 > best[i][j]))) {
       out[i] = j;
       i += 1;
       j += 1;
-    } else if (size[i + 1][j] >= size[i][j + 1]) i += 1;
-    else j += 1;
+      row = true;
+    } else {
+      row = false;
+      if (best[i + 1][j] >= best[i][j + 1]) i += 1;
+      else j += 1;
+    }
   }
   return out;
 }
@@ -45,24 +58,36 @@ export function heardWords(text, heard, { duration, envelope = null }) {
     const before = i ? match[i - 1] : -1;
     const after = end < words.length ? match[end] : clean.length;
     const between = clean.slice(before + 1, after);
-    const from = between[0]?.[1] ?? (i ? clean[before][2] : 0);
+    const count = end - i;
     const to = end < words.length ? clean[after][1] : duration;
+    let from = between[0]?.[1] ?? (i ? clean[before][2] : 0);
+    // Nothing was heard and there is no room: share the time of the word before.
+    if (i && to - from < count * SHORTEST) from = clean[before][1] + (to - clean[before][1]) / (count + 1);
     for (let k = i; k < end; k += 1) {
-      starts[k] = between.length === end - i ? between[k - i][1] : from + ((to - from) * (k - i)) / (end - i);
+      starts[k] = between.length === count ? between[k - i][1] : from + ((to - from) * (k - i)) / count;
     }
-    if (!between.some(([word]) => /\d/.test(word))) {
+    if (!(between.length && between.every(([word]) => /^\D*\d[\d.,%]*\D*$/.test(word)))) {
       doubts.push({ written: words.slice(i, end).join(" "), heard: between.map(([word]) => word).join(" ") });
     }
     i = end - 1;
   }
-  for (const onset of envelope ? voiceOnsets(envelope) : []) {
-    let near = -1;
-    starts.forEach((start, i) => {
-      if (Math.abs(start - onset) <= SNAP && (near < 0 || Math.abs(start - onset) < Math.abs(starts[near] - onset))) near = i;
-    });
-    if (near >= 0) starts[near] = onset;
-  }
-  for (let i = 0; i < starts.length; i += 1) starts[i] = Math.min(duration, Math.max(i ? starts[i - 1] : 0, starts[i]));
+  // Words heard between two written words that follow each other.
+  let last = -1;
+  match.forEach((j, i) => {
+    if (j < 0) return;
+    const extra = i === 0 || match[i - 1] >= 0 ? clean.slice(last + 1, j) : [];
+    if (extra.length) doubts.push({ written: "", heard: extra.map(([word]) => word).join(" ") });
+    last = j;
+  });
+  if (match.at(-1) >= 0 && last < clean.length - 1) doubts.push({ written: "", heard: clean.slice(last + 1).map(([word]) => word).join(" ") });
+
+  (envelope ? voicePauses(envelope) : []).forEach((pause, n) => {
+    const at = n ? starts.findIndex((start) => start >= pause.start - EARLY) : 0;
+    if (at >= 0 && starts[at] <= pause.end + LATE) starts[at] = pause.end;
+  });
+  const gap = Math.min(SHORTEST, duration / (words.length + 1));
+  for (let i = 0; i < starts.length; i += 1) starts[i] = Math.max(i ? starts[i - 1] + gap : 0, starts[i]);
+  for (let i = starts.length - 1; i >= 0; i -= 1) starts[i] = Math.min(starts[i + 1] ?? duration, starts[i] + gap) - gap;
   return {
     doubts,
     words: words.map((t, i) => {
@@ -77,9 +102,12 @@ export function heardWords(text, heard, { duration, envelope = null }) {
 export async function listenVoices(runtime, timeline, voices, { language = "es", onWarning = () => {}, budget }) {
   const scenes = timeline.scenes.filter((scene) => voices[scene.id] && scene.audioFile);
   if (!scenes.length) return 0;
-  const folder = fs.mkdtempSync(path.join(path.dirname(scenes[0].audioFile), ".listen-"));
+  let folder = null;
   try {
+    folder = fs.mkdtempSync(path.join(path.dirname(scenes[0].audioFile), ".listen-"));
     if (!runtime.tools.pythonPath) throw new Error("no se encontró Python");
+    const model = runtime.env.CONTEXTREEL_WHISPER_MODEL || "small";
+    if (!MODELS.includes(model)) throw new Error(`CONTEXTREEL_WHISPER_MODEL debe ser ${MODELS.join(" o ")}`);
     const items = [];
     for (const scene of scenes) {
       const file = path.join(folder, `${scene.id}.wav`);
@@ -93,7 +121,7 @@ export async function listenVoices(runtime, timeline, voices, { language = "es",
     }
     const manifest = path.join(folder, "manifest.json");
     const results = path.join(folder, "results.json");
-    fs.writeFileSync(manifest, JSON.stringify({ model: runtime.env.CONTEXTREEL_WHISPER_MODEL || "small", language, items }), "utf8");
+    fs.writeFileSync(manifest, JSON.stringify({ model, language, items }), "utf8");
     const res = await runCommand(
       runtime.tools.pythonPath,
       [path.join(runtime.rootDir, "scripts", "listen.py"), manifest, results],
@@ -112,7 +140,8 @@ export async function listenVoices(runtime, timeline, voices, { language = "es",
       voice.words = found.words;
       measured += 1;
       for (const { written, heard: sound } of found.doubts) {
-        onWarning(`${scene.id}: el guion dice «${written}» y se oye ${sound ? `«${sound}»` : "otra cosa"}. Escúchalo: puede ser mala pronunciación o un nombre que Whisper no conoce.`);
+        const difference = written ? `el guion dice «${written}» y ${sound ? `se oye «${sound}»` : "no se oye"}` : `se oye «${sound}», que no está en el guion`;
+        onWarning(`${scene.id}: ${difference}. Escúchalo: puede ser la voz o un error de Whisper.`);
       }
     }
     return measured;
@@ -121,6 +150,10 @@ export async function listenVoices(runtime, timeline, voices, { language = "es",
     onWarning(`No se pudieron medir las palabras (${error.message}); se estiman con las pausas. Requisitos en docs/HERRAMIENTAS.md.`);
     return 0;
   } finally {
-    fs.rmSync(folder, { recursive: true, force: true });
+    try {
+      if (folder) fs.rmSync(folder, { recursive: true, force: true });
+    } catch {
+      // A leftover copy of the voice must not hide the real result.
+    }
   }
 }

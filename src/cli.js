@@ -25,6 +25,7 @@ const FLAGS = new Set([
   "extended-duration",
   "debug-safe-zones",
   "no-music",
+  "listen",
 ]);
 
 const VALUE_OPTIONS = new Set([
@@ -450,6 +451,8 @@ async function main() {
           const it = event.iteration;
           const fixes = (it.changes || []).length;
           log(`   · Pasada ${it.n} [${it.stage}] ${it.passed ? "OK" : "con hallazgos"}${fixes ? ` · ${fixes} corrección(es) automática(s)` : ""}`);
+        } else if (event.type === "info") {
+          log(`   · ${event.message}`);
         } else if (event.type === "warning") {
           log(`   ! ${event.message}`);
         } else if (event.type === "error") {

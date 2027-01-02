@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { parseArgv } from "../src/cli.js";
 import { heardWords, listenVoices } from "../src/pipeline/visual/listen.js";
 import { spokenWords } from "../src/pipeline/visual/voice-sync.js";
 
@@ -21,6 +22,8 @@ test("escuchar: avisa de la palabra que suena distinta, no de una cifra", () => 
   assert.deepEqual(starts(wrong), [0, 0.2, 0.5, 0.7]);
   const figure = heardWords("Son treinta y nueve pruebas que pasan", [["Son", 0, 0.3], ["39", 0.3, 1.2], ["pruebas", 1.2, 1.6], ["que", 1.6, 1.8], ["pasan", 1.8, 2]], { duration: 2 });
   assert.deepEqual(figure.doubts, []);
+  const other = heardWords("hoy hay dos malas noticias", [["hoy", 0, 0.3], ["hay", 0.3, 0.6], ["3", 0.6, 0.9], ["buenas", 0.9, 1.3], ["noticias", 1.3, 2]], { duration: 2 });
+  assert.deepEqual(other.doubts, [{ written: "dos malas", heard: "3 buenas" }]);
   assert.deepEqual(starts(figure), [0, 0.3, 0.6, 0.9, 1.2, 1.6, 1.8]);
 });
 
@@ -41,4 +44,22 @@ test("escuchar: sin Python avisa, limpia y deja la estimación de siempre", asyn
   assert.equal(voices.s1.words, undefined);
   assert.equal(spokenWords("Uno dos", 1, voices.s1).length, 2);
   fs.rmSync(folder, { recursive: true });
+});
+
+test("escuchar: --listen es una opción de la línea de comandos", () => {
+  assert.equal(parseArgv(["create", "brief.json", "--listen"]).flags.listen, true);
+  assert.equal(parseArgv(["create", "brief.json"]).flags.listen, undefined);
+  assert.throws(() => parseArgv(["create", "--listen=1"]), /no acepta un valor/);
+});
+
+test("escuchar: silencio inicial, palabras repetidas, omitidas y añadidas", () => {
+  const late = Float32Array.from({ length: 120 }, (_, i) => (i < 21 ? 0 : 0.8));
+  assert.deepEqual(starts(heardWords("Le di algo", [["Le", 0, 0.18], ["di", 0.18, 0.5], ["algo", 0.5, 1]], { duration: 1.2, envelope: late })), [0.21, 0.26, 0.5]);
+  const twice = heardWords("Ese lo tumba. El que no", [["es", 0, 0.2], ["el", 0.2, 0.3], ["otumba,", 0.3, 0.8], ["el", 0.92, 1], ["que", 1, 1.2], ["no", 1.2, 1.5]], { duration: 1.6 });
+  assert.deepEqual(starts(twice).slice(3), [0.92, 1, 1.2]);
+  const skipped = heardWords("uno dos tres", [["uno", 0, 0.25], ["tres", 0.25, 1]], { duration: 1 });
+  assert.ok(skipped.words.every((word) => word.end - word.start >= 0.05), JSON.stringify(skipped.words));
+  assert.deepEqual(skipped.doubts, [{ written: "dos", heard: "" }]);
+  const added = heardWords("soy bueno", [["soy", 0, 0.3], ["no", 0.3, 0.5], ["bueno", 0.5, 1]], { duration: 1 });
+  assert.deepEqual(added.doubts, [{ written: "", heard: "no" }]);
 });

@@ -63,12 +63,15 @@ done
 for dir in fonts tts; do
   if [ -d "$CACHE/$dir" ]; then args+=(--ro-bind "$CACHE/$dir" "$BOX/.cache/hyperframes/$dir"); fi
 done
+# Whisper models already downloaded (create --listen). Only the models: the access token stays out.
+hub="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
+if [ -d "$hub" ]; then args+=(--ro-bind "$hub" "$BOX/.cache/huggingface/hub"); fi
 # Python packages installed with `pip install --user` (Kokoro).
 site="$(python3 -c 'import site; print(site.getusersitepackages())' 2>/dev/null || true)"
 if [ -n "$site" ] && [ -d "$site" ]; then args+=(--ro-bind "$site" "$BOX${site#"$HOME"}"); fi
 
 # Settings that are not secrets.
-for name in CONTEXTREEL_RENDERER CONTEXTREEL_TTS CONTEXTREEL_TTS_SPEED CONTEXTREEL_JOB_TIMEOUT_MS CONTEXTREEL_LOCAL_TTS_MAX_CHARS CONTEXTREEL_PORT; do
+for name in CONTEXTREEL_RENDERER CONTEXTREEL_TTS CONTEXTREEL_TTS_SPEED CONTEXTREEL_WHISPER_MODEL CONTEXTREEL_JOB_TIMEOUT_MS CONTEXTREEL_LOCAL_TTS_MAX_CHARS CONTEXTREEL_PORT; do
   if [ -n "${!name:-}" ]; then args+=(--setenv "$name" "${!name}"); fi
 done
 if [ "$RED" = 1 ]; then
@@ -77,6 +80,7 @@ if [ "$RED" = 1 ]; then
     if [ -e "$path" ]; then args+=(--ro-bind "$(readlink -f "$path")" "$path"); fi
   done
 else
+  args+=(--setenv HF_HUB_OFFLINE 1)
   # Hide .env behind an empty file. A link that leaves the repository is already unreachable.
   env_file="$(readlink -m "$ROOT/.env")"
   if [ -f "$env_file" ] && within "$env_file" "$ROOT"; then

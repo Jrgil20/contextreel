@@ -66,10 +66,11 @@ function silences(envelope) {
   return { first, last: last + 1, gaps };
 }
 
-/** Seconds where the voice starts again after a pause of 180 ms or more. */
-export function voiceOnsets(envelope) {
+/** Pauses of 180 ms or more, in seconds, and where the voice first sounds. */
+export function voicePauses(envelope) {
   const found = silences(envelope);
-  return found ? [found.first, ...found.gaps.filter((gap) => gap.end - gap.start >= 18).map((gap) => gap.end)].map((f) => f / 100) : [];
+  if (!found) return [];
+  return [{ start: 0, end: found.first / 100 }, ...found.gaps.filter((gap) => gap.end - gap.start >= 18).map((gap) => ({ start: gap.start / 100, end: gap.end / 100 }))];
 }
 
 const weight = (word) => {
