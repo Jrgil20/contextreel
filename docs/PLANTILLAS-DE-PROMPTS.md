@@ -20,6 +20,7 @@ Prompts para repetir lo que funcionó en los [33 videos del registro](videos/REA
 - **Da datos reales.** Con «haz un video de mi app» sale un anuncio genérico. Con «si queda un plato sin marcar, la cuenta no cierra» sale una historia.
 - **Di qué no quieres repetir.** Describe tus últimos videos o pega sus títulos.
 - **Revisa la idea antes que el video.** Cambiar una frase es gratis; cambiar un render, no.
+- **Mira si hay una skill que encaje.** [`HERRAMIENTAS.md`](HERRAMIENTAS.md#consultar-según-el-video) dice cuál consultar según el tipo de video. Es opcional.
 
 ## 1. Prompt maestro
 
