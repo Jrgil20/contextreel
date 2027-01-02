@@ -225,6 +225,7 @@ COMANDOS
       --media-dir <carpeta>   Grabaciones e imágenes de las escenas «demo» y «footage»
       --shot-dir <carpeta>    Plano continuo: tu plano.js dibuja todo el video (docs/PLANO-CONTINUO.md)
       --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
+      --listen                Mide cada palabra con Whisper y avisa si se oye otra (docs/HERRAMIENTAS.md)
       --type <tipo>           ${TYPE_OPTIONS.join(" | ")}
       --motion <perfil>       ${MOTION_OPTIONS.join(" | ")}
       --theme <id>            ${THEME_OPTIONS.join(" | ")}
@@ -435,6 +436,7 @@ async function main() {
     if (shotDir && !script) throw new Error("--shot-dir necesita --script: el plano se dibuja sobre un guion concreto.");
     const project = await createVideo(baseRuntime, rawBrief, {
       shotDir,
+      listen: Boolean(argv.flags.listen),
       // Recordings cannot be shortened, so the script has to fit as it is.
       ...(voiceDir ? { synthesizePlanImpl: voiceFromFolder(path.resolve(voiceDir)), maxPlanPasses: 1, maxVoicePasses: 1 } : {}),
       mediaDir: argv.options["media-dir"] ? path.resolve(argv.options["media-dir"]) : undefined,

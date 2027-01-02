@@ -12,7 +12,7 @@ import { escapeHtml } from "../composition.js";
 import { shortenText } from "../quality.js";
 import { fontsOf, writeSound } from "./compose.js";
 import { FX_TYPES, seeded } from "./music.js";
-import { alignWords, plain } from "./voice-sync.js";
+import { spokenWords, plain } from "./voice-sync.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KIT = fs.readFileSync(path.join(HERE, "shot-kit.js"), "utf8");
@@ -62,7 +62,7 @@ export function undress(plan) {
 export function shotScenes(timeline, voices = {}) {
   return timeline.scenes.map((scene) => {
     const speech = scene.audioDuration || scene.end - scene.start - VOICE_LEAD - 0.12;
-    const words = alignWords(scene.voice, speech, voices[scene.id]?.envelope).map((word) => ({
+    const words = spokenWords(scene.voice, speech, voices[scene.id]).map((word) => ({
       t: word.t, key: plain(word.t), start: Number((scene.start + VOICE_LEAD + word.start).toFixed(3)), end: Number((scene.start + VOICE_LEAD + word.end).toFixed(3)),
     }));
     return { id: scene.id, start: scene.start, end: scene.end, headline: scene.headline.replaceAll("*", ""), words };

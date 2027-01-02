@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 197 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 201 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -200,6 +200,8 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el tema `brutalist-signal` (sección 4.3).
 - [`docs/videos/`](docs/videos/README.md) registra los 33 videos hechos hasta ahora, también los flojos: qué fallaba, cómo se corrigió y cuánto se detiene cada uno.
 - [`docs/PLANTILLAS-DE-PROMPTS.md`](docs/PLANTILLAS-DE-PROMPTS.md) trae ocho prompts para copiar: un video, una serie, una presentación, un diagnóstico y los textos.
+- [`docs/HERRAMIENTAS.md`](docs/HERRAMIENTAS.md) dice qué herramientas externas se usan, cuáles se descartaron y por qué, con sus licencias y créditos.
+- Con `--listen`, Whisper mide cuándo se dice cada palabra y avisa si se oye otra. Es opcional; requisitos en el mismo documento.
 - `examples/arquitectura/` es una serie de siete videos en plano continuo, con su código, sus voces y las pruebas de las que salió.
 - `docs/PRODUCCION-SERIE-REPOS.md` reúne tiempos, fallas, método y gastos de una serie de seis Reels.
 - `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
@@ -452,6 +454,7 @@ contextreel/
 │       └── index.js           # orquestador del pipeline y bucle de auto-revisión
 ├── scripts/
 │   ├── kokoro-batch.py        # síntesis Kokoro en lote (carga el modelo una vez)
+│   ├── listen.py              # mide las palabras con Whisper (opcional)
 │   └── sapi-tts.ps1           # respaldo de voz Windows SAPI
 ├── examples/
 │   ├── brief-demo-es.json
@@ -460,10 +463,11 @@ contextreel/
 ├── docs/
 │   ├── videos/                # registro de todos los videos, con medidas e imágenes
 │   ├── PLANTILLAS-DE-PROMPTS.md
+│   ├── HERRAMIENTAS.md         # herramientas externas: uso, licencias y créditos
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 197 pruebas unitarias/servidor + integración de render
+├── test/                      # 201 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -500,6 +504,7 @@ output/poster.jpg
 | `CONTEXTREEL_LLM_BASE_URL`, `CONTEXTREEL_LLM_MODEL`, `CONTEXTREEL_LLM_API_KEY` | Endpoint compatible con OpenAI para el guion. |
 | `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` | Atajos para configurar el LLM; `DEEPSEEK_API_KEY` asume `https://api.deepseek.com/v1` y `deepseek-chat`. |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID` | Voz ElevenLabs. |
+| `CONTEXTREEL_WHISPER_MODEL` | Modelo de `--listen`: `small` (defecto), `medium`… |
 | `CONTEXTREEL_PYTHON`, `CONTEXTREEL_POWERSHELL`, `CONTEXTREEL_SAPI_RATE` | Rutas/ajustes de los motores locales. |
 
 Copia `.env.example` a `.env` y nunca subas `.env` al repositorio (ya está en `.gitignore`).
@@ -538,7 +543,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 197 pruebas unitarias y de servidor (sin render)
+pnpm test               # 201 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```
@@ -584,4 +589,4 @@ Evidencia de la corrida de referencia en este nodo (16-dic-2026):
 
 ## 12. Licencia
 
-MIT © 2026-2027 Jesús Gil (Jrgil20) y colaboradores. Ver [`LICENSE`](LICENSE).
+MIT © 2026-2027 Jesús Gil (Jrgil20) y colaboradores. Ver [`LICENSE`](LICENSE). Créditos de las herramientas externas: [`docs/HERRAMIENTAS.md`](docs/HERRAMIENTAS.md).

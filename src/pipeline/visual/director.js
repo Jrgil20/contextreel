@@ -4,7 +4,7 @@ import { scaleSafeZone } from "../social-presets.js";
 import { ACCENT_GAP, ACCENTED, createType, FONT_METRICS, frameBoxes } from "./layout.js";
 import { contentBoxes } from "./caption-check.js";
 import { VIDEO_TYPES } from "./video-types.js";
-import { alignWords, plain, syncToVoice } from "./voice-sync.js";
+import { spokenWords, plain, syncToVoice } from "./voice-sync.js";
 
 /** Background names used before themes existed. */
 const LEGACY_COLORS = { noche: "base", acento: "accent", pop: "pop", claro: "invert" };
@@ -135,7 +135,7 @@ export function direct({ timeline, theme, format, preset = null, brief, voices =
     const tone = theme.tones[toneName];
     const voice = voices[scene.id];
     const speech = scene.audioDuration || E - S - VOICE_LEAD - 0.12;
-    const spoken = alignWords(scene.voice, speech, voice?.envelope).map((word) => ({ ...word, start: S + VOICE_LEAD + word.start, end: S + VOICE_LEAD + word.end }));
+    const spoken = spokenWords(scene.voice, speech, voice).map((word) => ({ ...word, start: S + VOICE_LEAD + word.start, end: S + VOICE_LEAD + word.end }));
     const { words: shown, hot } = parseEmphasis(scene.headline);
     const sync = syncToVoice(shown, spoken, { from: S + 0.04, until: S + (E - S) * 0.45 });
     const listed = splitWords(archetype.reads(visual));

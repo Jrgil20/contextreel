@@ -51,7 +51,7 @@ La función recibe `kit` una vez y devuelve otra que dibuja el instante `t`, en 
 
 Para 3D, guarda `three.module.min.js` en la carpeta, impórtalo con `import * as THREE from "./three.module.min.js"`, dibuja en su propio lienzo con `preserveDrawingBuffer: true` y cópialo con `x.drawImage`.
 
-El momento de cada palabra se estima con las pausas del audio: suele acertar por menos de una décima, pero comprueba las palabras clave.
+El momento de cada palabra se estima con las pausas del audio: suele acertar por una décima, pero a veces falla por más de medio segundo. Con `--listen` se mide (`docs/HERRAMIENTAS.md`). Comprueba siempre las palabras clave.
 
 ## El sonido
 

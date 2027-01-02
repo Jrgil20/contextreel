@@ -22,6 +22,7 @@ import { synthesizePlan } from "./tts.js";
 import { buildTimeline, extractPoster, verifyRenderedVideo, outputDimensions, requireFfmpeg } from "./audio.js";
 import { writeComposition } from "./composition.js";
 import { assignScenes, chooseLook, lookRecord } from "./visual/art-director.js";
+import { listenVoices } from "./visual/listen.js";
 import { loadVoices, RUNTIME_CODE, writeThemed } from "./visual/compose.js";
 import { historyFile, readHistory, recordRender } from "./visual/render-history.js";
 import { shotFiles, undress, writeShot } from "./visual/shot.js";
@@ -102,6 +103,7 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
     synthesizePlanImpl = synthesizePlan,
     mediaDir,
     shotDir = null,
+    listen = false,
     projectId = newProjectId(),
     script = null,
     scriptSource = "script",
@@ -372,6 +374,11 @@ export async function createVideo(baseRuntime, briefInput, options = {}) {
       if (!warned.has(message)) emit("warning", { message });
       warned.add(message);
     };
+    if (listen && Object.keys(voices).length) {
+      emit("info", { message: "Escuchando la voz para medir cada palabra…" });
+      const measured = await listenVoices(runtime, timeline, voices, { language: brief.language === "en" ? "en" : "es", onWarning, budget });
+      if (measured) emit("info", { message: `Palabras medidas en ${measured} de ${timeline.scenes.length} escenas.` });
+    }
     // Only its author can correct a drawing made by hand.
     const visualPasses = shotDir ? 1 : maxVisualPasses;
     for (let attempt = 0; attempt < visualPasses; attempt += 1) {

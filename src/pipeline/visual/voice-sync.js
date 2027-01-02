@@ -66,6 +66,12 @@ function silences(envelope) {
   return { first, last: last + 1, gaps };
 }
 
+/** Seconds where the voice starts again after a pause of 180 ms or more. */
+export function voiceOnsets(envelope) {
+  const found = silences(envelope);
+  return found ? [found.first, ...found.gaps.filter((gap) => gap.end - gap.start >= 18).map((gap) => gap.end)].map((f) => f / 100) : [];
+}
+
 const weight = (word) => {
   const letters = word.replace(/[^\p{L}\p{N}]/gu, "");
   const digits = (letters.match(/\p{N}/gu) || []).length;
@@ -125,6 +131,9 @@ export function alignWords(text, duration, envelope = null) {
   });
   return out;
 }
+
+/** Words of a clip: measured with `--listen`, or estimated. */
+export const spokenWords = (text, duration, voice) => voice?.words || alignWords(text, duration, voice?.envelope);
 
 export const plain = (word) =>
   word.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
