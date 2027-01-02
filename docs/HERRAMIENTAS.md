@@ -12,7 +12,7 @@ Revisión de doce proyectos, hecha el 2 de enero de 2027 leyendo su licencia y s
 | [iart-ai/motion-skills](https://github.com/iart-ai/motion-skills) | [MIT](https://github.com/iart-ai/motion-skills/blob/master/LICENSE) | No se integra. Su guía coincide con lo que ya medimos: evitar el pase de diapositivas. Su motor local usa Remotion |
 | [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills) | [MIT](https://github.com/CloudAI-X/threejs-skills/blob/main/LICENSE) | Probado, no se integra: no mejoró nuestro 3D sin perder calidad |
 | [kajisho5/ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) | [MIT](https://github.com/kajisho5/ffmpeg-skill/blob/main/LICENSE), con partes de terceros | No hace falta: edita grabaciones y ya usamos FFmpeg directamente |
-| [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) | [Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE); [sus ejecutables, GPLv3+](https://github.com/yt-dlp/yt-dlp#licensing) | No hace falta: no usamos videos ajenos. La licencia del programa no da derechos sobre lo descargado |
+| [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp) | [Unlicense](https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE); [los ejecutables hechos con PyInstaller, GPLv3+](https://github.com/yt-dlp/yt-dlp#licensing) | No hace falta: no usamos videos ajenos. La licencia del programa no da derechos sobre lo descargado |
 | [kurbaitaev/ghost-editor](https://github.com/kurbaitaev/ghost-editor) | [MIT](https://github.com/kurbaitaev/ghost-editor/blob/main/LICENSE) | No sirve para nuestro equipo: está hecho para Mac con Apple silicon y no se ha probado en Linux |
 | [zhuyansen/awesome-claude-video-skills](https://github.com/zhuyansen/awesome-claude-video-skills) | [CC0](https://github.com/zhuyansen/awesome-claude-video-skills/blob/main/LICENSE) | Es una lista. Sirve para buscar; cada proyecto tiene su licencia |
 | [AgriciDaniel/claude-shorts](https://github.com/AgriciDaniel/claude-shorts) | [MIT](https://github.com/AgriciDaniel/claude-shorts/blob/main/LICENSE), pero necesita Remotion | **Descartado por su dependencia:** [Remotion](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md) solo es gratis en ciertos casos |
@@ -23,7 +23,7 @@ Un repositorio público sin licencia se puede leer, pero no da permiso para copi
 
 ## Whisper: cuándo se dice cada palabra
 
-Sin `--listen`, el momento de cada palabra se estima con las pausas del audio. Acierta casi siempre, pero a veces toma la pausa equivocada. Con `--listen`, Whisper oye cada escena y ContextReel:
+Sin `--listen`, el momento de cada palabra se estima con las pausas del audio. A veces toma la pausa equivocada y se desvía más de un segundo. Con `--listen`, Whisper oye cada escena y ContextReel:
 
 1. empareja lo oído con el guion;
 2. tras una pausa, ajusta la primera palabra al instante en que vuelve el sonido;
@@ -36,7 +36,7 @@ pnpm run create brief.json --script guion.json --listen
 
 Solo está en la línea de comandos, con voz en español o inglés y un video con tema o plano continuo. Si no se puede aplicar, avisa y sigue con la estimación.
 
-El modelo `small` se descarga la primera vez. `CONTEXTREEL_WHISPER_MODEL=medium` usa el otro modelo probado: tarda más y dio menos avisos en tres episodios. El modo aislado no descarga nada, pero usa los modelos que ya tengas: ejecútalo antes una vez fuera de él.
+El modelo `small` se descarga la primera vez. `CONTEXTREEL_WHISPER_MODEL=medium` usa el otro modelo probado: tarda más y dio menos avisos en tres episodios. El modo aislado sin red no puede descargarlo, pero usa el que ya tengas: ejecuta `--listen` una vez fuera de él.
 
 ### Lo medido
 

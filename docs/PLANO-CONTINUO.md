@@ -39,7 +39,7 @@ La función recibe `kit` una vez y devuelve otra que dibuja el instante `t`, en 
 
 | `kit` | Para qué |
 |---|---|
-| `word("s2", "tres", 1)` | Segundo en que la voz dice esa palabra. Si no la dice, el video se detiene con un aviso |
+| `word("s2", "tres", 1)` | Segundo en que la voz dice esa palabra. Si el guion no la tiene, el video se detiene con un aviso |
 | `scene("s2")` | `start`, `end`, `headline` y `words` de una escena |
 | `total`, `beat` | Duración, y separación del pulso: 0,5 s. Las escenas empiezan en un pulso |
 | `palette`, `fonts` | Colores y fuentes del tema |
@@ -51,7 +51,7 @@ La función recibe `kit` una vez y devuelve otra que dibuja el instante `t`, en 
 
 Para 3D, guarda `three.module.min.js` en la carpeta, impórtalo con `import * as THREE from "./three.module.min.js"`, dibuja en su propio lienzo con `preserveDrawingBuffer: true` y cópialo con `x.drawImage`.
 
-El momento de cada palabra se estima con las pausas del audio: suele acertar por una décima, pero a veces falla por más de medio segundo. Con `--listen` se mide (`docs/HERRAMIENTAS.md`). Comprueba siempre las palabras clave.
+El momento de cada palabra se estima con las pausas del audio y a veces falla por más de medio segundo. Con `--listen`, Whisper lo mide (`docs/HERRAMIENTAS.md`). Comprueba siempre las palabras clave de oído.
 
 ## El sonido
 

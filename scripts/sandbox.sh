@@ -63,9 +63,22 @@ done
 for dir in fonts tts; do
   if [ -d "$CACHE/$dir" ]; then args+=(--ro-bind "$CACHE/$dir" "$BOX/.cache/hyperframes/$dir"); fi
 done
-# Whisper models already downloaded (create --listen). Only the models: the access token stays out.
-hub="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
-if [ -d "$hub" ]; then args+=(--ro-bind "$hub" "$BOX/.cache/huggingface/hub"); fi
+# Whisper models already downloaded, only for --listen. Nothing else of that cache is visible.
+case " $* " in *" --listen "*)
+  hub="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
+  hub="$(readlink -m "$hub")"
+  for model in small medium; do
+    dir="$hub/models--Systran--faster-whisper-$model"
+    [ -d "$dir" ] || continue
+    args+=(--ro-bind "$dir" "$BOX/.cache/huggingface/hub/${dir#"$hub"/}")
+    # Some versions keep the files in a folder shared by every model.
+    while IFS= read -r link; do
+      real="$(readlink -f "$link")"
+      if [ -f "$real" ] && within "$real" "$hub" && ! within "$real" "$dir"; then args+=(--ro-bind "$real" "$BOX/.cache/huggingface/hub/${real#"$hub"/}"); fi
+    done < <(find "$dir" -type l)
+    if [ "$model" = "${CONTEXTREEL_WHISPER_MODEL:-small}" ]; then args+=(--setenv HF_HUB_OFFLINE 1); fi
+  done ;;
+esac
 # Python packages installed with `pip install --user` (Kokoro).
 site="$(python3 -c 'import site; print(site.getusersitepackages())' 2>/dev/null || true)"
 if [ -n "$site" ] && [ -d "$site" ]; then args+=(--ro-bind "$site" "$BOX${site#"$HOME"}"); fi
@@ -80,7 +93,6 @@ if [ "$RED" = 1 ]; then
     if [ -e "$path" ]; then args+=(--ro-bind "$(readlink -f "$path")" "$path"); fi
   done
 else
-  args+=(--setenv HF_HUB_OFFLINE 1)
   # Hide .env behind an empty file. A link that leaves the repository is already unreachable.
   env_file="$(readlink -m "$ROOT/.env")"
   if [ -f "$env_file" ] && within "$env_file" "$ROOT"; then

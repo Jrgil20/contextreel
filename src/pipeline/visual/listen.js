@@ -9,6 +9,33 @@ const EARLY = 0.08; // Seconds. A word heard this little before a pause belongs 
 const LATE = 0.3; // Seconds. A word heard later than this after the sound returns is another word.
 const SHORTEST = 0.05; // Seconds between the starts of two words.
 
+const NUMBERS = new Map(Object.entries({
+  cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29,
+  treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, doscientas: 200, trescientos: 300, trescientas: 300, cuatrocientos: 400, cuatrocientas: 400, quinientos: 500, quinientas: 500,
+  seiscientos: 600, seiscientas: 600, setecientos: 700, setecientas: 700, ochocientos: 800, ochocientas: 800, novecientos: 900, novecientas: 900,
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+}));
+
+/** «treinta y nueve» heard as «39» is the same figure; anything that cannot be confirmed is a doubt. */
+function sameFigure(written, heard) {
+  const digits = heard.map(([word]) => word.replace(/[.,;:!?¿¡]/g, "")).join("");
+  if (!/^\d{1,9}$/.test(digits)) return false;
+  let total = 0;
+  let part = 0;
+  for (const word of written.flatMap((item) => item.split("-")).map(plain)) {
+    if (word === "y" || word === "and") continue;
+    if (word === "mil" || word === "thousand") {
+      total += (part || 1) * 1000;
+      part = 0;
+    } else if (word === "hundred") part = (part || 1) * 100;
+    else if (NUMBERS.has(word)) part += NUMBERS.get(word);
+    else return false;
+  }
+  return total + part === Number(digits);
+}
+
 /**
  * The heard word for each written word, or -1: the pairing with more words, and between equal ones the
  * one with more words in a row. «Ese lo tumba. El que» heard as «es el otumba, el que» keeps «el que».
@@ -66,7 +93,7 @@ export function heardWords(text, heard, { duration, envelope = null }) {
     for (let k = i; k < end; k += 1) {
       starts[k] = between.length === count ? between[k - i][1] : from + ((to - from) * (k - i)) / count;
     }
-    if (!(between.length && between.every(([word]) => /^\D*\d[\d.,%]*\D*$/.test(word)))) {
+    if (!sameFigure(words.slice(i, end), between)) {
       doubts.push({ written: words.slice(i, end).join(" "), heard: between.map(([word]) => word).join(" ") });
     }
     i = end - 1;
@@ -92,7 +119,7 @@ export function heardWords(text, heard, { duration, envelope = null }) {
     doubts,
     words: words.map((t, i) => {
       const next = starts[i + 1] ?? duration;
-      const end = match[i] < 0 ? next : Math.min(next, Math.max(starts[i], clean[match[i]][2]));
+      const end = match[i] < 0 ? next : Math.min(next, Math.max(starts[i] + gap, clean[match[i]][2]));
       return { t, start: Number(starts[i].toFixed(3)), end: Number(end.toFixed(3)) };
     }),
   };
