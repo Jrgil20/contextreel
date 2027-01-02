@@ -11,7 +11,7 @@ ContextReel es un **creador de videos ligero, local y *audio-first***: escribes 
 
 No es un wrapper de una API de video generativo: es un pipeline transparente y auditable que usa **[HyperFrames](https://hyperframes.heygen.com)** (composiciones HTML/CSS/GSAP) y **FFmpeg** para renderizar en tu propia máquina. Funciona sin API keys (guion local + voz neuronal local Kokoro) y mejora si conectas un LLM compatible con OpenAI (por ejemplo DeepSeek) o ElevenLabs.
 
-> **Estado:** v0.1.0 · 168 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
+> **Estado:** v0.1.0 · 197 pruebas unitarias/de servidor aprobadas + integración de render real · demo corto y video largo académico renderizados de extremo a extremo en este nodo.
 
 ---
 
@@ -104,6 +104,16 @@ El modo aislado reduce el alcance de un fallo; no es una máquina virtual. En Wi
 
 `pnpm demo` usa el brief de ejemplo (4 puntos, 20 s, 720×1280, voz Kokoro en español). En una máquina con 4 núcleos el proceso completo tarda ≈ 80 s: guion, voz, dos pasadas de `hyperframes check`, render y verificación.
 
+### Con un agente o un modelo económico
+
+Pídele que lea solo [`docs/HACER-UN-VIDEO.md`](docs/HACER-UN-VIDEO.md). Antes de crear el video, revisa el guion en un segundo, sin gastar voz ni render:
+
+```bash
+pnpm run revisar brief.json --script guion.json
+```
+
+`CORRIGE` señala lo que impediría el video o lo cambiaría sin avisar. `MEJORA` señala lo que suele hacerlo plano o difícil de leer. No juzga si la historia es buena: termina con cuatro preguntas para quien lo escribe.
+
 ---
 
 ## 3. El estudio web
@@ -188,6 +198,9 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
 - `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm run create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
 - `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el tema `brutalist-signal` (sección 4.3).
+- [`docs/videos/`](docs/videos/README.md) registra los 33 videos hechos hasta ahora, también los flojos: qué fallaba, cómo se corrigió y cuánto se detiene cada uno.
+- [`docs/PLANTILLAS-DE-PROMPTS.md`](docs/PLANTILLAS-DE-PROMPTS.md) trae ocho prompts para copiar: un video, una serie, una presentación, un diagnóstico y los textos.
+- `examples/arquitectura/` es una serie de siete videos en plano continuo, con su código, sus voces y las pruebas de las que salió.
 - `docs/PRODUCCION-SERIE-REPOS.md` reúne tiempos, fallas, método y gastos de una serie de seis Reels.
 - `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
@@ -292,6 +305,18 @@ pnpm run create examples/repos/gapto10/brief.json --script examples/repos/gapto1
 - Deja lo importante en los dos tercios superiores: abajo van los botones de la red.
 - El modo automático nunca pide una grabación: solo sale si la escribes en el guion.
 - `demo` sirve en lanzamiento y explicativo; `footage`, en los cuatro tipos. El modo aislado y el estudio web todavía no las admiten.
+
+**Plano continuo**
+
+Con `--shot-dir carpeta/`, un archivo tuyo (`plano.js`) dibuja todo el video en una sola toma, y ContextReel pone la voz, el momento de cada palabra, la música, los efectos y el render. Es lo que conviene cuando una acción debe seguir de principio a fin. Requiere programar; guía en `docs/PLANO-CONTINUO.md` y ejemplo en `examples/plano-continuo/`. Ejecuta solo un `plano.js` tuyo o que hayas leído.
+
+**Ritmo**
+
+Cada video nuevo se mide al terminar: si la imagen se detiene 2 s o más, un aviso dice dónde. También mide cualquier otro MP4:
+
+```bash
+pnpm run ritmo video.mp4
+```
 
 Otras opciones:
 
@@ -401,7 +426,7 @@ Criterios de la rúbrica: Introducción (1,5), Materiales y métodos (8), Result
 ```text
 contextreel/
 ├── src/
-│   ├── cli.js                 # serve · create · demo · doctor · projects
+│   ├── cli.js                 # serve · create · revisar · ritmo · demo · doctor · projects
 │   ├── server.js              # servidor HTTP local, API, SSE, cola de trabajos, Range
 │   ├── config.js              # .env, rutas de herramientas, detección de capacidades
 │   ├── web/                   # UI sin build: index.html, styles.css, app.js, favicon.svg
@@ -421,6 +446,7 @@ contextreel/
 │       ├── renderer.js        # elige motor de render y pasa al respaldo
 │       ├── hyperframes.js     # invocaciones check / render / doctor
 │       ├── browser-render.js  # respaldo: Chrome + FFmpeg
+│       ├── motion-check.js    # mide las pausas del MP4 terminado
 │       ├── proc.js            # ejecución de procesos y parseo de JSON
 │       ├── store.js           # persistencia de proyectos
 │       └── index.js           # orquestador del pipeline y bucle de auto-revisión
@@ -429,12 +455,15 @@ contextreel/
 │   └── sapi-tts.ps1           # respaldo de voz Windows SAPI
 ├── examples/
 │   ├── brief-demo-es.json
+│   ├── arquitectura/          # serie de siete videos en plano continuo
 │   └── articulo-discord/      # brief.json + guion.json del video académico
 ├── docs/
+│   ├── videos/                # registro de todos los videos, con medidas e imágenes
+│   ├── PLANTILLAS-DE-PROMPTS.md
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
-├── test/                      # 168 pruebas unitarias/servidor + integración de render
+├── test/                      # 197 pruebas unitarias/servidor + integración de render
 ├── .env.example
 ├── pnpm-workspace.yaml        # allowBuilds para esbuild/sharp (pnpm 12)
 └── package.json
@@ -509,7 +538,7 @@ El presupuesto de caracteres no equivale al saldo de créditos del proveedor. An
 ## 10. Pruebas y verificación
 
 ```powershell
-pnpm test               # 168 pruebas unitarias y de servidor (sin render)
+pnpm test               # 197 pruebas unitarias y de servidor (sin render)
 pnpm test:integration   # render real de un video corto silencioso (≈30–60 s)
 pnpm run doctor             # diagnóstico de motor, FFmpeg, Chrome, guion y voz
 ```

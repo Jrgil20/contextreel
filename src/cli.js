@@ -8,7 +8,9 @@ import { PRESET_IDS, summarizePresetsFreshness } from "./pipeline/social-presets
 import { createVideo } from "./pipeline/index.js";
 import { projectPaths, readStoredProject, listStoredProjects, SAFE_ID } from "./pipeline/store.js";
 import { readSpend, spendFile, summarizeSpend } from "./pipeline/spend.js";
+import { formatMotion, measureMotion } from "./pipeline/motion-check.js";
 import { voiceFromFolder } from "./pipeline/tts.js";
+import { formatReview, reviewScript } from "./pipeline/script-review.js";
 import { RENDERER_LABELS } from "./pipeline/renderer.js";
 import { runHyperframesDoctor, stripAnsi } from "./pipeline/hyperframes.js";
 
@@ -59,6 +61,7 @@ const VALUE_OPTIONS = new Set([
   "tts",
   "tts-speed",
   "voice-dir",
+  "shot-dir",
   "media-dir",
   "renderer",
   "project-id",
@@ -111,11 +114,11 @@ export function parseArgv(argv) {
 
 function readBriefJson(file) {
   const abs = path.resolve(file);
-  if (!fs.existsSync(abs)) throw new Error(`No existe el archivo de brief: ${abs}`);
+  if (!fs.existsSync(abs)) throw new Error(`No existe el archivo: ${abs}`);
   try {
     return JSON.parse(fs.readFileSync(abs, "utf8"));
   } catch (error) {
-    throw new Error(`El brief ${abs} no es JSON válido: ${error.message}`);
+    throw new Error(`El archivo ${abs} no es JSON válido: ${error.message}`);
   }
 }
 
@@ -220,6 +223,7 @@ COMANDOS
       --renderer <motor>      auto | hyperframes | browser (respaldo con Chrome y FFmpeg)
       --tts-speed <0.7-1.25>  Velocidad de la voz local Kokoro (1.0 por defecto)
       --media-dir <carpeta>   Grabaciones e imágenes de las escenas «demo» y «footage»
+      --shot-dir <carpeta>    Plano continuo: tu plano.js dibuja todo el video (docs/PLANO-CONTINUO.md)
       --voice-dir <carpeta>   Usa tu propia voz: s1.wav, s2.wav… (un audio por escena; requiere --script)
       --type <tipo>           ${TYPE_OPTIONS.join(" | ")}
       --motion <perfil>       ${MOTION_OPTIONS.join(" | ")}
@@ -231,6 +235,9 @@ COMANDOS
       --data-dir <dir>        Carpeta de proyectos
       --json                  Imprime solo el proyecto final como JSON (el progreso va a stderr)
   demo [--dense]              Atajo de create --demo
+  revisar <brief.json> --script <guion.json> [--json]
+                              Revisa el guion en un segundo, sin crear voz ni video
+  ritmo <video.mp4> [--json]  Mide cuánto se mueve un MP4 y dónde se queda quieto
   doctor [--json]             Comprueba motor, FFmpeg, Chrome, voz, guion y presets
   projects                    Lista los videos creados en la carpeta de datos
   gastos [--json]             Peticiones, caracteres, tokens y costo por video y proveedor
@@ -322,6 +329,23 @@ async function main() {
     return;
   }
 
+  if (command === "revisar") {
+    if (!argv._[1] || !argv.options.script) throw new Error("Indica los dos archivos: contextreel revisar brief.json --script guion.json");
+    const review = reviewScript(readBriefJson(argv._[1]), readBriefJson(argv.options.script), { shot: Boolean(argv.options["shot-dir"]) });
+    console.log(argv.flags.json ? JSON.stringify(review, null, 2) : formatReview(review));
+    if (!review.ok) process.exitCode = 1;
+    return;
+  }
+
+  if (command === "ritmo") {
+    if (!argv._[1]) throw new Error("Indica el video: contextreel ritmo video.mp4");
+    const file = path.resolve(argv._[1]);
+    if (!fs.existsSync(file)) throw new Error(`No existe el archivo: ${file}`);
+    const motion = await measureMotion(baseRuntime, file);
+    console.log(argv.flags.json ? JSON.stringify(motion, null, 2) : formatMotion(motion));
+    return;
+  }
+
   if (command === "projects") {
     const projects = listStoredProjects(baseRuntime);
     if (argv.flags.json) {
@@ -407,7 +431,10 @@ async function main() {
       : undefined;
     const voiceDir = argv.options["voice-dir"];
     if (voiceDir && !script) throw new Error("--voice-dir necesita --script: cada audio corresponde a una escena del guion.");
+    const shotDir = argv.options["shot-dir"] ? path.resolve(argv.options["shot-dir"]) : undefined;
+    if (shotDir && !script) throw new Error("--shot-dir necesita --script: el plano se dibuja sobre un guion concreto.");
     const project = await createVideo(baseRuntime, rawBrief, {
+      shotDir,
       // Recordings cannot be shortened, so the script has to fit as it is.
       ...(voiceDir ? { synthesizePlanImpl: voiceFromFolder(path.resolve(voiceDir)), maxPlanPasses: 1, maxVoicePasses: 1 } : {}),
       mediaDir: argv.options["media-dir"] ? path.resolve(argv.options["media-dir"]) : undefined,
@@ -440,6 +467,8 @@ async function main() {
       console.log(`  Guion:       ${paths.scriptFile}`);
       console.log(`  Duración:    ${project.timeline.totalDuration} s (objetivo ${project.brief.duration} s)`);
       console.log(`  Resolución:  ${project.video.width}x${project.video.height} · ${Math.round(project.video.sizeBytes / 1024)} KB`);
+      if (project.shot) console.log("  Imagen:      plano continuo (plano.js)");
+      if (project.motion) console.log(`  Movimiento:  casi quieta el ${project.motion.still} % del tiempo · pausa más larga ${project.motion.longestStill.toFixed(1)} s`);
       if (project.look) console.log(`  Tipo:        ${project.look.videoType} · movimiento ${project.look.motionProfile}`);
       if (project.look) console.log(`  Estilo:      ${project.look.theme} · ${project.look.sceneTypes.join(", ")}`);
       console.log(`  Voz:         ${project.voice.voiceLabel}`);

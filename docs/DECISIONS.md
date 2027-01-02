@@ -62,7 +62,7 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 
 ## Grabaciones reales y registro de gastos
 
-- **Las grabaciones se convierten en imágenes antes del render** (15 por segundo). Así cada fotograma depende solo del tiempo y el navegador no tiene que buscar dentro de un video.
+- **Las grabaciones se convierten en imágenes antes del render** (hasta 30 por segundo y 450 por escena; antes 15, que se notaba a saltos al lado del resto del video). Así cada fotograma depende solo del tiempo y el navegador no tiene que buscar dentro de un video.
 - **La carpeta se indica con `--media-dir` y el guion solo lleva el nombre del archivo:** un guion ajeno no puede leer otras rutas. Tampoco se siguen enlaces simbólicos hacia fuera de la carpeta.
 - **Las escenas con grabación no llevan caja de subtítulos.** Taparía lo que se muestra; el titular lleva el mensaje, así que conviene que diga casi lo mismo que la voz.
 - **`demo` puede bajar hasta la zona de los botones de Instagram.** Con el margen completo la grabación quedaba ilegible. Lo importante debe ir en sus dos tercios superiores.
@@ -70,6 +70,31 @@ Decisiones tomadas durante la remediación de seguridad (2026-12-31). «Tomada»
 - **El costo se calcula con precios del usuario.** Un precio fijo en el código quedaría viejo sin avisar. Lo desconocido es `null`, no cero.
 - **La voz local se anota al empezar cada pasada.** Si el guion se acorta y se vuelve a leer, cuentan las dos lecturas, porque con una voz de pago se cobrarían las dos.
 - **Una petición rechazada se anota con 0 caracteres.** Se supone que el proveedor no la cobra; [NO VERIFICADO] para cada plan.
+
+## Revisión del guion para modelos económicos (2027-01-01)
+
+- **El ahorro está en leer menos.** En la única medición con DeepSeek, cerca del 97 % de los tokens fueron lecturas de caché y el proceso de video ocupó 72 s de 24 min. Por eso hay una guía de una página y un comando que responde sin voz ni render.
+- **Reglas, no otro modelo.** Son gratis, dan siempre el mismo resultado y dicen qué cambiar.
+- **Solo bloquea lo objetivo.** Lo que el sistema recortaría o cambiaría en silencio es `CORRIGE`. El estilo es `MEJORA`.
+- **No puntúa la historia.** Un número daría una seguridad falsa; se hacen cuatro preguntas. Una prueba con DeepSeek pasó limpia con un guion plano; por eso el mensaje final ya no suena a visto bueno.
+- **`create` no cambia.** La revisión es un paso aparte y los guiones anteriores siguen funcionando.
+- **Un titular que copia la voz no es un aviso.** Se iba a marcar, pero es lo habitual en los guiones que mejor funcionaron.
+- **«Apuntes» se mide por «:» y «;».** No se analiza si la frase tiene verbo: haría falta un analizador y fallaría con frases cortas que suenan bien.
+- **Umbrales provisionales.** Se ajustaron con nueve guiones del repositorio y uno de DeepSeek: los mismos con los que se probaron. Falta medir con guiones nuevos.
+
+## Ritmo y plano continuo (2027-01-01)
+
+Una serie de seis episodios pasó todos los controles y aun así resultó plana. Su video de presentación, hecho fuera de ContextReel en un solo plano, gustó más. Al medirlos, los seis episodios se detenían más de 3 s y la presentación, 0,6 s.
+
+- **El movimiento se mide en el MP4, no en la composición.** Un cierre congelado se ve bien en cualquier imagen suelta. `ritmo` mide también videos hechos con otra herramienta.
+- **Avisa, no bloquea.** Una pausa puede ser buscada, y moverse no es lo mismo que interesar.
+- **El límite de 2 s es provisional.** Separa los seis episodios de la presentación y de las versiones finales de otros diez videos, pero son los mismos con los que se ajustó. No hay datos de retención.
+- **El plano continuo dibuja todo el video en un archivo del autor.** ContextReel pone voz, momento de cada palabra, pulso, música, efectos, render y controles. Con escenas separadas no había forma de que una acción siguiera de principio a fin.
+- **`plano.js` es código y solo entra por `--shot-dir`.** Ni el brief, ni el guion, ni el estudio web pueden pedirlo.
+- **Un plano no usa los controles de variedad ni de tema** ni entra en el historial: no tiene escenas que comparar. HyperFrames tampoco ve lo que se mueve dentro de un lienzo; eso lo cubre la medición del MP4. Contraste, márgenes y lectura del texto los revisa una persona.
+- **«El titular repite la voz» sigue sin ser un aviso.** Era un síntoma en la serie, pero también ocurre en guiones que funcionaron.
+- **Una grabación cada dos escenas sí es un aviso, desde cuatro veces.** Los ejemplos buenos llegan a tres; los seis episodios, a cuatro o cinco.
+- **Sin grabaciones a pantalla completa en la apertura y el cierre.** Se pensó, pero el plano continuo cubre esa necesidad sin cambiar las escenas.
 
 ## Reglas comunes de los respaldos (2027-01-01)
 

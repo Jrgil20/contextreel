@@ -1,0 +1,19 @@
+{
+ "title": "Cuatro poderes, dieciséis clases",
+ "bigIdea": "Para sumar capacidades, compón piezas en lugar de heredar.",
+ "audience": "desarrolladores",
+ "goal": "que prefieran piezas a más padres",
+ "context": "Ejemplo propio en TypeScript: cuatro poderes. Con herencia simple, una clase por combinación: 16. Con composición: una clase y cuatro piezas. Las dos versiones dan las mismas 16 combinaciones.",
+ "tone": "energico",
+ "language": "es",
+ "preset": "instagram-reels",
+ "duration": 30,
+ "resolution": "1080p",
+ "videoType": "explainer-breakdown",
+ "theme": "brutalist-signal",
+ "cta": "Ponle una pieza",
+ "brand": {
+  "name": "jrgil20",
+  "handle": "@jrgil20"
+ }
+}

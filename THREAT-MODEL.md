@@ -63,6 +63,7 @@ Optional outbound integrations connect to an OpenAI-compatible LLM endpoint and 
   - I7 `loadEnvFile` parses only `[A-Za-z_][A-Za-z0-9_]*` keys without executing shell syntax and never overwrites keys already present in `env`. Enforced: `src/config.js` `loadEnvFile`.
   - I8 `--tts` is restricted to `auto`, `elevenlabs`, `kokoro`, `sapi`, or `silent`, and `--tts-speed` must be a finite number in `[0.7, 1.25]`. Enforced: `src/cli.js` `setTtsOverride`, `src/cli.js` `main`.
   - I9 Python Kokoro availability probing executes a static import check via `spawnSync` without shell interpolation and with a 10 s timeout. Enforced: `src/config.js` `probeKokoro`.
+  - I23 Author drawing code runs only when the local caller passes `--shot-dir`; no brief, script or HTTP field can enable it. Its page has a Content-Security-Policy limited to the composition files, and links inside the folder are not followed. The script only adds `sound` data, checked against fixed names and ranges. Running someone else's `plano.js` is a decision of the operator, like running any script. Enforced: `src/cli.js` `main`, `src/pipeline/visual/shot.js` `shotFiles`, `readSound`, `writeShot`.
 - sinks: `fs.readFileSync` on `--context-file`/brief/script paths, `startServer`, `createVideo`, `runHyperframesDoctor`, and stdout JSON output (`--json`).
 
 ### S3 Brief normalization, presets, script authoring, and LLM client

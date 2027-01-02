@@ -1,0 +1,333 @@
+{
+ "title": "Cuatro poderes, dieciséis clases",
+ "scenes": [
+  {
+   "headline": "Cuatro poderes, dieciséis clases",
+   "voice": "Cuatro poderes para un robot. ¡Dieciséis clases!"
+  },
+  {
+   "headline": "Otra clase",
+   "voice": "Uno vuela. Otro dispara. ¿Y el que vuela y dispara? Otra clase. ¿Con ruedas? Otra más."
+  },
+  {
+   "headline": "Duplica la familia",
+   "voice": "Con herencia, cada poder nuevo puede duplicar la familia."
+  },
+  {
+   "headline": "Mejor, piezas",
+   "voice": "Mejor, piezas. Un solo robot, cuatro piezas, y salen los mismos dieciséis."
+  },
+  {
+   "headline": "Familias cortas",
+   "voice": "La herencia no es mala. Sirve para familias cortas, que casi no cambian."
+  },
+  {
+   "headline": "Ponle una pieza",
+   "voice": "Pero si solo quieres sumarle un poder, no le des otro padre. Ponle una pieza."
+  }
+ ],
+ "sound": {
+  "score": "beat",
+  "hits": [
+   {
+    "scene": "s1",
+    "after": 0.05,
+    "type": "burbuja",
+    "gain": 0.6
+   },
+   {
+    "scene": "s1",
+    "after": 2.19,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.23,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.27,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.31,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.35,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.39,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.43,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.47,
+    "type": "burbuja",
+    "gain": 0.5
+   },
+   {
+    "scene": "s1",
+    "after": 2.58,
+    "type": "impacto",
+    "gain": 0.8
+   },
+   {
+    "scene": "s2",
+    "after": 0.36,
+    "type": "paso",
+    "gain": 0.7
+   },
+   {
+    "scene": "s2",
+    "after": 1.22,
+    "type": "golpe",
+    "gain": 1.0
+   },
+   {
+    "scene": "s2",
+    "after": 2.7,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s2",
+    "after": 3.4,
+    "type": "campana",
+    "gain": 0.6
+   },
+   {
+    "scene": "s2",
+    "after": 5.08,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s3",
+    "after": 1.24,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s3",
+    "after": 1.68,
+    "type": "burbuja",
+    "gain": 0.9
+   },
+   {
+    "scene": "s3",
+    "after": 2.0,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s3",
+    "after": 2.28,
+    "type": "impacto",
+    "gain": 0.8
+   },
+   {
+    "scene": "s4",
+    "after": 0.66,
+    "type": "subida",
+    "gain": 0.6,
+    "length": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 0.66,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s4",
+    "after": 2.48,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s4",
+    "after": 2.57,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s4",
+    "after": 2.66,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s4",
+    "after": 2.75,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s4",
+    "after": 3.56,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 3.645,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 3.73,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 3.815,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 3.9,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 3.985,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.07,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.155,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.24,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.325,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.41,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.495,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.58,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.665,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.75,
+    "type": "clic",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 4.46,
+    "type": "campana",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 1.14,
+    "type": "campana",
+    "gain": 0.6
+   },
+   {
+    "scene": "s5",
+    "after": 1.76,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.01,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.72,
+    "type": "burbuja",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 3.08,
+    "type": "impacto",
+    "gain": 1.0
+   },
+   {
+    "scene": "s6",
+    "after": 3.52,
+    "type": "paso",
+    "gain": 0.9
+   },
+   {
+    "scene": "s6",
+    "after": 4.1,
+    "type": "clic",
+    "gain": 1.0
+   },
+   {
+    "scene": "s6",
+    "after": 4.15,
+    "type": "campana",
+    "gain": 0.8
+   }
+  ],
+  "drop": {
+   "scene": "s1",
+   "word": "dieciseis"
+  }
+ }
+}

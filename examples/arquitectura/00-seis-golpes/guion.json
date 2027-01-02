@@ -1,0 +1,447 @@
+{
+ "title": "Seis golpes a mi código",
+ "scenes": [
+  {
+   "headline": "Seis golpes a mi código",
+   "voice": "Le di seis golpes a mi código. ¡A ver cuál lo tumba!"
+  },
+  {
+   "headline": "Le borro la base de datos",
+   "voice": "Uno. Le borro la base de datos. ¡Y sigue en pie!"
+  },
+  {
+   "headline": "Le meto otra",
+   "voice": "Dos. Le meto otra. ¡Ni se entera!"
+  },
+  {
+   "headline": "Hola es un correo",
+   "voice": "Tres. Le digo que hola es un correo. ¡Rebota!"
+  },
+  {
+   "headline": "Cambio una palabra",
+   "voice": "Cuatro. Le cambio una palabra. ¡Y chocar sale gratis!"
+  },
+  {
+   "headline": "Dieciséis clases",
+   "voice": "Cinco. Le pido cuatro poderes. ¡Dieciséis clases!"
+  },
+  {
+   "headline": "Nadie los ve",
+   "voice": "Seis. Seis imports, donde no van. Y nadie los ve."
+  },
+  {
+   "headline": "El que no hizo ruido",
+   "voice": "Ese lo tumba. El que no hizo ruido."
+  },
+  {
+   "headline": "Empieza por el 1",
+   "voice": "Hice una miniserie de arquitectura con los seis. Empieza por el uno."
+  }
+ ],
+ "sound": {
+  "score": "beat",
+  "hits": [
+   {
+    "scene": "s1",
+    "after": 0.02,
+    "type": "impacto",
+    "gain": 0.7
+   },
+   {
+    "scene": "s1",
+    "after": 0.76,
+    "type": "paso",
+    "gain": 0.8
+   },
+   {
+    "scene": "s1",
+    "after": 1.06,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s1",
+    "after": 1.58,
+    "type": "paso",
+    "gain": 0.8
+   },
+   {
+    "scene": "s1",
+    "after": 3.13,
+    "type": "subida",
+    "gain": 0.6,
+    "length": 1.2
+   },
+   {
+    "scene": "s2",
+    "after": 0.1,
+    "type": "golpe",
+    "gain": 0.6
+   },
+   {
+    "scene": "s2",
+    "after": 1.76,
+    "type": "impacto",
+    "gain": 1.0
+   },
+   {
+    "scene": "s2",
+    "after": 1.86,
+    "type": "caida",
+    "gain": 0.7
+   },
+   {
+    "scene": "s2",
+    "after": 2.48,
+    "type": "impacto",
+    "gain": 0.9
+   },
+   {
+    "scene": "s3",
+    "after": 0.1,
+    "type": "golpe",
+    "gain": 0.6
+   },
+   {
+    "scene": "s3",
+    "after": 0.98,
+    "type": "paso",
+    "gain": 0.9
+   },
+   {
+    "scene": "s3",
+    "after": 1.22,
+    "type": "impacto",
+    "gain": 0.9
+   },
+   {
+    "scene": "s3",
+    "after": 2.26,
+    "type": "campana",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 0.1,
+    "type": "golpe",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 0.88,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s4",
+    "after": 1.32,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s4",
+    "after": 2.1,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s4",
+    "after": 2.66,
+    "type": "burbuja",
+    "gain": 1.0
+   },
+   {
+    "scene": "s4",
+    "after": 2.66,
+    "type": "paso",
+    "gain": 0.9
+   },
+   {
+    "scene": "s5",
+    "after": 0.1,
+    "type": "golpe",
+    "gain": 0.6
+   },
+   {
+    "scene": "s5",
+    "after": 1.38,
+    "type": "impacto",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.12,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.25,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.38,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.51,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.64,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.77,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.9,
+    "type": "clic",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 2.94,
+    "type": "campana",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 0.1,
+    "type": "golpe",
+    "gain": 0.6
+   },
+   {
+    "scene": "s6",
+    "after": 1.12,
+    "type": "toque",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.21,
+    "type": "toque",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.3,
+    "type": "toque",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.39,
+    "type": "toque",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 2.18,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.23,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.28,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.33,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.38,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.43,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.48,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.53,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.58,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.63,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.68,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.73,
+    "type": "golpe",
+    "gain": 0.7
+   },
+   {
+    "scene": "s6",
+    "after": 2.67,
+    "type": "impacto",
+    "gain": 0.8
+   },
+   {
+    "scene": "s8",
+    "after": 0.56,
+    "type": "impacto",
+    "gain": 1.0
+   },
+   {
+    "scene": "s8",
+    "after": 0.71,
+    "type": "caida",
+    "gain": 1.0
+   },
+   {
+    "scene": "s8",
+    "after": 1.01,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.12,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.23,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.34,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.45,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.56,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.67,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.78,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s8",
+    "after": 1.89,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s9",
+    "after": 0.64,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s9",
+    "after": 0.74,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s9",
+    "after": 0.84,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s9",
+    "after": 0.94,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s9",
+    "after": 1.04,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s9",
+    "after": 1.14,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s9",
+    "after": 3.12,
+    "type": "impacto",
+    "gain": 0.9
+   }
+  ],
+  "mute": [
+   {
+    "scene": "s7",
+    "word": "seis"
+   }
+  ],
+  "drop": {
+   "scene": "s2",
+   "word": "uno"
+  }
+ }
+}

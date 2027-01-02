@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BROWSER = fs.readFileSync(path.join(HERE, "browser.js"), "utf8");
 const TARGET_LUFS = -14;
 
-const fontsOf = (theme) => {
+export const fontsOf = (theme) => {
   const t = theme.typography;
   return [...new Set([t.displayFont, t.emphasisFont, t.bodyFont, t.monoFont])];
 };
@@ -186,6 +186,16 @@ export async function writeThemed(runtime, compositionDir, params, limits = {}) 
   if (!runtime.tools.gsapPath) throw new Error("No se encontró gsap.min.js dentro de HyperFrames; reinstala con `pnpm install`.");
   fs.copyFileSync(runtime.tools.gsapPath, path.join(compositionDir, "assets", "gsap.min.js"));
 
+  await writeSound(runtime, compositionDir, { timeline, brief, voices, voiceLead: board.voiceLead, drop: board.drop, sounds: board.sounds, score: board.score }, limits);
+  return { files, board, css, code, hasMix };
+}
+
+/** Voice, music and effects in one file. Shared by the themes and the continuous shot. */
+export async function writeSound(runtime, compositionDir, { timeline, brief, voices, voiceLead, drop, sounds, score, mutes = [] }, limits = {}) {
+  const audioDir = path.join(compositionDir, "assets", "audio");
+  fs.mkdirSync(audioDir, { recursive: true });
+  const music = brief.music !== false;
+  const hasMix = music || Object.keys(voices).length > 0;
   if (hasMix) {
     let voice = null;
     if (Object.keys(voices).length) {
@@ -193,19 +203,19 @@ export async function writeThemed(runtime, compositionDir, params, limits = {}) 
       for (const scene of timeline.scenes) {
         const clip = voices[scene.id]?.samples;
         if (!clip) continue;
-        const offset = Math.round((scene.start + board.voiceLead) * SAMPLE_RATE);
+        const offset = Math.round((scene.start + voiceLead) * SAMPLE_RATE);
         for (let i = 0; i < clip.length && offset + i < voice.length; i += 1) voice[offset + i] += clip[i];
       }
     }
     const raw = path.join(audioDir, "mezcla.raw.wav");
     try {
       await writeSoundtrack(raw, {
-        total: timeline.totalDuration, drop: board.drop, sounds: music ? board.sounds : [], seed: `${brief.title}|${brief.bigIdea}`, voice, music, score: board.score,
+        total: timeline.totalDuration, drop, sounds: music ? sounds : [], seed: `${brief.title}|${brief.bigIdea}`, voice, music, score, mutes,
       }, limits);
       await master(runtime, raw, path.join(audioDir, "mezcla.wav"), limits);
     } finally {
       fs.rmSync(raw, { force: true });
     }
   }
-  return { files, board, css, code, hasMix };
+  return { hasMix };
 }

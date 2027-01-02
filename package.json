@@ -20,6 +20,8 @@
     "start": "node src/cli.js serve",
     "dev": "node src/cli.js serve --open",
     "create": "node src/cli.js create",
+    "revisar": "node src/cli.js revisar",
+    "ritmo": "node src/cli.js ritmo",
     "demo": "node src/cli.js demo",
     "doctor": "node src/cli.js doctor",
     "preview-themes": "node scripts/preview-themes.mjs",

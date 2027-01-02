@@ -1,0 +1,16 @@
+{
+  "title": "Tu fila siempre es la lenta",
+  "bigIdea": "Con tres filas iguales, lo normal es que avance antes una de las otras dos.",
+  "audience": "cualquiera que haya esperado en una caja",
+  "goal": "que lo recuerde la próxima vez que haga fila",
+  "context": "Razonamiento de probabilidad, no un estudio: si las tres cajas son igual de rápidas y los retrasos ocurren al azar, cada fila tiene una posibilidad entre tres de ser la primera. La tuya pierde dos de cada tres veces.",
+  "tone": "cercano",
+  "language": "es",
+  "preset": "instagram-reels",
+  "duration": 22,
+  "resolution": "1080p",
+  "videoType": "explainer-breakdown",
+  "theme": "swiss-editorial",
+  "cta": "Mira las otras dos filas",
+  "brand": { "name": "Ejemplo", "handle": "@ejemplo" }
+}
