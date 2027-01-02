@@ -5,7 +5,7 @@ Todo lo que se hizo con ContextReel o a partir de él entre el 31 de diciembre d
 - **Plantillas para repetirlo:** [PLANTILLAS-DE-PROMPTS](../PLANTILLAS-DE-PROMPTS.md).
 - **Datos completos:** [`registro.json`](registro.json), con duración, movimiento y huella SHA-256 de cada archivo.
 
-Los MP4 no están en el repositorio, salvo `examples/reel-amnesia/reel.mp4`: pesan demasiado. La huella permite comprobar si un archivo es el que se midió, y las tiras de imágenes muestran cómo era.
+Los MP4 no están en el repositorio porque pesan demasiado. Hay uno solo de ejemplo, `examples/reel-amnesia/reel.mp4`, guardado con Git LFS. La huella permite comprobar si un archivo es el que se midió, y las tiras de imágenes muestran cómo era.
 
 ## Cómo leer las tablas
 
