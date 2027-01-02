@@ -23,7 +23,8 @@ test("escuchar: avisa de la palabra que suena distinta, no de una cifra", () => 
   const figure = heardWords("Son treinta y nueve pruebas que pasan", [["Son", 0, 0.3], ["39", 0.3, 1.2], ["pruebas", 1.2, 1.6], ["que", 1.6, 1.8], ["pasan", 1.8, 2]], { duration: 2 });
   assert.deepEqual(figure.doubts, []);
   const said = (text, word) => heardWords(text, text.split(" ").map((item, i) => [i === 1 ? word : item, i, i + 1]), { duration: 3 }).doubts.length;
-  assert.deepEqual([said("usa GPT4 ahora", "GPT5"), said("hay dos errores", "3"), said("hay dos errores", "2"), said("son mil euros", "1.000"), said("hay twenty-one errors", "21")], [1, 1, 0, 0, 0]);
+  assert.deepEqual([said("usa GPT4 ahora", "GPT5"), said("hay dos errores", "3"), said("hay dos errores", "2"), said("son mil euros", "1.000"), said("hay twenty-one errors", "21"), said("hay quince errores", "1,5"), said("hay 15 errores", "1,5")], [1, 1, 0, 0, 0, 1, 1]);
+  assert.deepEqual(heardWords("son seis. Seis golpes", [["son", 0, 1], ["6.", 1, 2], ["6", 2, 3], ["golpes", 3, 4]], { duration: 4 }).doubts, []);
   const other = heardWords("hoy hay dos malas noticias", [["hoy", 0, 0.3], ["hay", 0.3, 0.6], ["3", 0.6, 0.9], ["buenas", 0.9, 1.3], ["noticias", 1.3, 2]], { duration: 2 });
   assert.deepEqual(other.doubts, [{ written: "dos malas", heard: "3 buenas" }]);
   assert.deepEqual(starts(figure), [0, 0.3, 0.6, 0.9, 1.2, 1.6, 1.8]);

@@ -18,22 +18,38 @@ const NUMBERS = new Map(Object.entries({
   twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
 }));
 
-/** «treinta y nueve» heard as «39» is the same figure; anything that cannot be confirmed is a doubt. */
-function sameFigure(written, heard) {
-  const digits = heard.map(([word]) => word.replace(/[.,;:!?¿¡]/g, "")).join("");
-  if (!/^\d{1,9}$/.test(digits)) return false;
+/** Comparable form of a word. Figures keep their inner marks: «1,5» is not «15». */
+const keyOf = (word) => (/\d/.test(word) ? word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "") : plain(word));
+
+/** Value of a figure written with words, or null. */
+function valueOf(words) {
   let total = 0;
   let part = 0;
-  for (const word of written.flatMap((item) => item.split("-")).map(plain)) {
+  for (const word of words) {
     if (word === "y" || word === "and") continue;
     if (word === "mil" || word === "thousand") {
       total += (part || 1) * 1000;
       part = 0;
     } else if (word === "hundred") part = (part || 1) * 100;
     else if (NUMBERS.has(word)) part += NUMBERS.get(word);
-    else return false;
+    else return null;
   }
-  return total + part === Number(digits);
+  return total + part;
+}
+
+/**
+ * «treinta y nueve» heard as «39», or «seis, seis» as «6, 6», are the same figures. Decimals and
+ * anything else that cannot be confirmed are a doubt.
+ */
+function sameFigures(written, heard) {
+  const words = written.flatMap((word) => word.split("-")).map(plain);
+  const figures = heard.map(([word]) => keyOf(word)).map((word) => (/^(\d{1,9}|\d{1,3}(\.\d{3})+)$/.test(word) ? Number(word.replaceAll(".", "")) : null));
+  const fits = (from, n) => {
+    if (n === figures.length) return from === words.length;
+    for (let to = from + 1; to <= words.length; to += 1) if (valueOf(words.slice(from, to)) === figures[n] && fits(to, n + 1)) return true;
+    return false;
+  };
+  return figures.length > 0 && !figures.includes(null) && fits(0, 0);
 }
 
 /**
@@ -74,7 +90,7 @@ function matchWords(written, heard) {
 export function heardWords(text, heard, { duration, envelope = null }) {
   const words = String(text).split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
   const clean = heard.filter(([word]) => plain(word));
-  const match = matchWords(words.map(plain), clean.map(([word]) => plain(word)));
+  const match = matchWords(words.map(keyOf), clean.map(([word]) => keyOf(word)));
   if (match.filter((j) => j >= 0).length < words.length / 2) return null;
   const starts = match.map((j) => (j < 0 ? null : clean[j][1]));
   const doubts = [];
@@ -93,7 +109,7 @@ export function heardWords(text, heard, { duration, envelope = null }) {
     for (let k = i; k < end; k += 1) {
       starts[k] = between.length === count ? between[k - i][1] : from + ((to - from) * (k - i)) / count;
     }
-    if (!sameFigure(words.slice(i, end), between)) {
+    if (!sameFigures(words.slice(i, end), between)) {
       doubts.push({ written: words.slice(i, end).join(" "), heard: between.map(([word]) => word).join(" ") });
     }
     i = end - 1;
