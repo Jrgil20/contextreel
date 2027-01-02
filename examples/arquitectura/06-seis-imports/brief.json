@@ -1,0 +1,19 @@
+{
+ "title": "Seis imports se colaron",
+ "bigIdea": "Una regla de arquitectura que nadie ejecuta no protege.",
+ "audience": "desarrolladores",
+ "goal": "que pongan la regla de capas en el CI",
+ "context": "Arrow Maze: la regla estaba en CLAUDE.md; un cambio posterior, hecho con ayuda de IA y aprobado, añadió seis imports de application a infrastructure. ESLint con no-restricted-imports revisa 39 archivos y marca los seis.",
+ "tone": "energico",
+ "language": "es",
+ "preset": "instagram-reels",
+ "duration": 30,
+ "resolution": "1080p",
+ "videoType": "explainer-breakdown",
+ "theme": "brutalist-signal",
+ "cta": "Ponla en tu CI",
+ "brand": {
+  "name": "jrgil20",
+  "handle": "@jrgil20"
+ }
+}

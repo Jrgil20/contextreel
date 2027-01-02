@@ -1,0 +1,19 @@
+{
+ "title": "Chocar salió gratis",
+ "bigIdea": "Un resultado esperado se devuelve; la excepción es para lo inesperado.",
+ "audience": "desarrolladores",
+ "goal": "que no controlen el flujo normal con excepciones",
+ "context": "Arrow Maze: se cambió return blocked por throw en una copia. TypeScript no dio errores. El catch de AdvanceArrowUseCase lo trató como falla y no se consumió el movimiento: 7 choques y seguían 5 movimientos.",
+ "tone": "energico",
+ "language": "es",
+ "preset": "instagram-reels",
+ "duration": 30,
+ "resolution": "1080p",
+ "videoType": "explainer-breakdown",
+ "theme": "brutalist-signal",
+ "cta": "Si es parte del juego, devuélvelo",
+ "brand": {
+  "name": "jrgil20",
+  "handle": "@jrgil20"
+ }
+}

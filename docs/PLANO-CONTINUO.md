@@ -29,7 +29,7 @@ pnpm run revisar mi-video/brief.json --script mi-video/guion.json --shot-dir mi-
 pnpm run create mi-video/brief.json --script mi-video/guion.json --shot-dir mi-video/plano
 ```
 
-Ejemplo completo: `examples/plano-continuo/`.
+Ejemplo completo: `examples/plano-continuo/`. Siete más, con datos reales, 2D y 3D: `examples/arquitectura/`.
 
 ## El dibujo
 

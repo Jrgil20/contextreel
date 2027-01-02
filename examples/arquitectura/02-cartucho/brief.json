@@ -1,0 +1,19 @@
+{
+ "title": "La base de datos es un cartucho",
+ "bigIdea": "Un puerto es la ranura; un adaptador es el cartucho.",
+ "audience": "desarrolladores",
+ "goal": "que diseñen el puerto antes que la base",
+ "context": "Arrow Maze: el mismo caso de uso SaveLocalProgress, ejecutado con el repositorio SQLite real y con uno en memoria. Mismos récords: 800, 800, 950, 950.",
+ "tone": "energico",
+ "language": "es",
+ "preset": "instagram-reels",
+ "duration": 30,
+ "resolution": "1080p",
+ "videoType": "explainer-breakdown",
+ "theme": "brutalist-signal",
+ "cta": "Diseña la ranura",
+ "brand": {
+  "name": "jrgil20",
+  "handle": "@jrgil20"
+ }
+}

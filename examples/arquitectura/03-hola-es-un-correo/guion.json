@@ -1,0 +1,285 @@
+{
+ "title": "Para tu código, hola es un correo",
+ "scenes": [
+  {
+   "headline": "Hola es un correo",
+   "voice": "Para tu código, hola es un correo válido. ¡Porque es un string!"
+  },
+  {
+   "headline": "Un string acepta cualquier cosa",
+   "voice": "Y un string acepta cualquier cosa. Pepe, arroba, nada. Uno, dos, tres. O vacío."
+  },
+  {
+   "headline": "Ponle una aduana",
+   "voice": "Ahora ponle una aduana. El correo se revisa una sola vez: al nacer."
+  },
+  {
+   "headline": "Value object",
+   "voice": "Si pasa, queda limpio, sellado, y ya nadie lo cambia. Eso es un value object."
+  },
+  {
+   "headline": "Entidad",
+   "voice": "Dos correos iguales son el mismo correo. Pero dos Pepes no son la misma persona. Eso es una entidad."
+  },
+  {
+   "headline": "Busca un string",
+   "voice": "Busca un string en tu código. ¿Qué debería ser?"
+  }
+ ],
+ "sound": {
+  "score": "beat",
+  "hits": [
+   {
+    "scene": "s1",
+    "after": 1.6,
+    "type": "burbuja",
+    "gain": 0.7
+   },
+   {
+    "scene": "s1",
+    "after": 2.54,
+    "type": "caida",
+    "gain": 0.7
+   },
+   {
+    "scene": "s1",
+    "after": 3.8,
+    "type": "impacto",
+    "gain": 0.8
+   },
+   {
+    "scene": "s2",
+    "after": 0.2,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 0.37,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 0.54,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 0.71,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 0.88,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 1.05,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 1.22,
+    "type": "paso",
+    "gain": 0.5
+   },
+   {
+    "scene": "s2",
+    "after": 2.0,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s2",
+    "after": 3.66,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s2",
+    "after": 4.8,
+    "type": "golpe",
+    "gain": 0.8
+   },
+   {
+    "scene": "s3",
+    "after": 1.19,
+    "type": "burbuja",
+    "gain": 0.7
+   },
+   {
+    "scene": "s3",
+    "after": 0.48,
+    "type": "impacto",
+    "gain": 0.7
+   },
+   {
+    "scene": "s3",
+    "after": 1.3,
+    "type": "impacto",
+    "gain": 0.7
+   },
+   {
+    "scene": "s3",
+    "after": 2.12,
+    "type": "impacto",
+    "gain": 0.7
+   },
+   {
+    "scene": "s3",
+    "after": 2.94,
+    "type": "impacto",
+    "gain": 0.7
+   },
+   {
+    "scene": "s4",
+    "after": 0.05,
+    "type": "paso",
+    "gain": 0.8
+   },
+   {
+    "scene": "s4",
+    "after": 1.07,
+    "type": "subida",
+    "gain": 0.5,
+    "length": 0.5
+   },
+   {
+    "scene": "s4",
+    "after": 1.02,
+    "type": "campana",
+    "gain": 0.6
+   },
+   {
+    "scene": "s4",
+    "after": 1.68,
+    "type": "impacto",
+    "gain": 0.9
+   },
+   {
+    "scene": "s4",
+    "after": 2.73,
+    "type": "golpe",
+    "gain": 0.9
+   },
+   {
+    "scene": "s4",
+    "after": 4.06,
+    "type": "campana",
+    "gain": 0.7
+   },
+   {
+    "scene": "s5",
+    "after": 0.05,
+    "type": "paso",
+    "gain": 0.8
+   },
+   {
+    "scene": "s5",
+    "after": 1.6,
+    "type": "golpe",
+    "gain": 1.0
+   },
+   {
+    "scene": "s5",
+    "after": 2.64,
+    "type": "burbuja",
+    "gain": 0.7
+   },
+   {
+    "scene": "s5",
+    "after": 2.84,
+    "type": "burbuja",
+    "gain": 0.7
+   },
+   {
+    "scene": "s5",
+    "after": 3.48,
+    "type": "clic",
+    "gain": 0.9
+   },
+   {
+    "scene": "s5",
+    "after": 3.66,
+    "type": "clic",
+    "gain": 0.9
+   },
+   {
+    "scene": "s5",
+    "after": 5.56,
+    "type": "impacto",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 0.74,
+    "type": "tecla",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 0.9,
+    "type": "tecla",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.06,
+    "type": "tecla",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.22,
+    "type": "tecla",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.38,
+    "type": "tecla",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.78,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.85,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.92,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 1.99,
+    "type": "burbuja",
+    "gain": 0.8
+   },
+   {
+    "scene": "s6",
+    "after": 2.06,
+    "type": "burbuja",
+    "gain": 0.8
+   }
+  ],
+  "drop": {
+   "scene": "s1",
+   "word": "hola"
+  }
+ }
+}

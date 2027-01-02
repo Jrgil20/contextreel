@@ -198,6 +198,9 @@ Para videos de varios minutos, el pipeline acepta un guion explícito (`--script
 - **Pronunciación:** la voz local en español lee mal muchos términos en inglés. ContextReel corrige los más comunes (Claude Code, skills, GitHub…) solo al hablar; el texto en pantalla no cambia. Añade los tuyos en el brief: `"pronunciation": { "Vaka": "Baca" }`.
 - `examples/dev-ai-toolkit/` es un video vertical para redes: `pnpm run create examples/dev-ai-toolkit/brief.json --script examples/dev-ai-toolkit/guion.json`.
 - `examples/reel-contextreel/` es el Reel de ContextReel, hecho con el tema `brutalist-signal` (sección 4.3).
+- [`docs/videos/`](docs/videos/README.md) registra los 33 videos hechos hasta ahora, también los flojos: qué fallaba, cómo se corrigió y cuánto se detiene cada uno.
+- [`docs/PLANTILLAS-DE-PROMPTS.md`](docs/PLANTILLAS-DE-PROMPTS.md) trae ocho prompts para copiar: un video, una serie, una presentación, un diagnóstico y los textos.
+- `examples/arquitectura/` es una serie de siete videos en plano continuo, con su código, sus voces y las pruebas de las que salió.
 - `docs/PRODUCCION-SERIE-REPOS.md` reúne tiempos, fallas, método y gastos de una serie de seis Reels.
 - `examples/reel-amnesia/` es un Reel de 24 s animado a mano con HyperFrames, con su video final. No se genera con `pnpm run create`.
 - Las escenas `hook` (primera), `section` (intermedias) y `cta` (última) conservan las etiquetas que definas.
@@ -452,8 +455,11 @@ contextreel/
 │   └── sapi-tts.ps1           # respaldo de voz Windows SAPI
 ├── examples/
 │   ├── brief-demo-es.json
+│   ├── arquitectura/          # serie de siete videos en plano continuo
 │   └── articulo-discord/      # brief.json + guion.json del video académico
 ├── docs/
+│   ├── videos/                # registro de todos los videos, con medidas e imágenes
+│   ├── PLANTILLAS-DE-PROMPTS.md
 │   ├── ENCARGO-TEKHNE.md      # enunciado y rúbrica del encargo
 │   ├── PRUEBAS-WINDOWS.md      # comprobaciones pendientes en Windows
 │   └── ARTICULO-DISCORD-VIDEO.md
